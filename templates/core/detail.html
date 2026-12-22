@@ -1,0 +1,18 @@
+{% extends "core/page.html" %}
+{% block page_title %}{{ item.title }}{% endblock %}
+{% block body %}
+    <div class="meta">
+        <span class="label">{{ item.tag|default:"Соревнования" }}</span>
+        <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E Y" }}</time>
+    </div>
+    <h1>{{ item.title }}</h1>
+    {% if kind == "news" %}
+        <p><strong>{{ item.summary }}</strong></p>
+        <p>{{ item.body }}</p>
+        <a class="arrow" href="{% url 'core:archive' %}">Архив новостей</a>
+    {% else %}
+        <p>Место проведения — {{ item.city }}. Время начала и адрес площадки уточняются.</p>
+        <a class="arrow" href="{% url 'core:home' %}#calendar">Ближайшие старты</a>
+    {% endif %}
+    <a class="arrow" href="{% url 'core:documents' %}">Документы</a>
+{% endblock %}

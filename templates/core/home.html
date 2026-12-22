@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Новости федерации — ФБКО{% endblock %}
+
+{% block content %}
+<section class="container news" id="news">
+    <div class="news-heading">
+        <h1>Новости федерации</h1>
+        <nav class="categories" aria-label="Рубрики новостей">
+            {% for key, label in categories.items %}
+                <a href="{% url 'core:home' %}{% if key != 'all' %}?category={{ key }}{% endif %}"{% if category == key %} aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
+    </div>
+    {% if featured %}
+        <div class="news-layout{% if not feed %} single{% endif %}">
+            <article class="featured">
+                <a class="cover" href="{% url 'core:article' featured.slug %}" aria-label="{{ featured.title }}">
+                    <img src="{% static 'images/trophy.svg' %}" width="754" height="386" alt="">
+                </a>
+                <div class="lead">
+                    <div class="meta">
+                        <span class="label">{{ featured.tag }}</span>
+                        <time datetime="{{ featured.date|date:'Y-m-d' }}">{{ featured.date|date:"d E Y" }}</time>
+                    </div>
+                    <h2><a href="{% url 'core:article' featured.slug %}">{{ featured.title }}</a></h2>
+                    <p>{{ featured.summary }}</p>
+                    <a class="button arrow" href="{% url 'core:article' featured.slug %}">Читать новость</a>
+                </div>
+            </article>
+            {% if feed %}
+                <div class="feed">
+                    <h2>Лента новостей</h2>
+                    {% include "core/news_list.html" with items=feed %}
+                    <a class="archive-link arrow" href="{% url 'core:archive' %}">Архив новостей</a>
+                </div>
+            {% else %}
+                <a class="archive-link arrow" href="{% url 'core:archive' %}">Архив новостей</a>
+            {% endif %}
+        </div>
+    {% else %}
+        <p class="empty">Публикаций пока нет.</p>
+    {% endif %}
+</section>
+
+<section class="calendar" id="calendar">
+    <div class="container starts">
+        <div class="season">
+            {% if season %}<span class="label">Сезон {{ season }}</span>{% endif %}
+            <h2>Ближайшие старты</h2>
+        </div>
+        {% for event in events %}
+            <a class="event diagonal" href="{% url 'core:event' event.slug %}">
+                <time datetime="{{ event.date|date:'Y-m-d' }}">
+                    <span class="day">{{ event.date|date:"d" }}</span>
+                    <span class="month">{{ event.date|date:"E" }}</span>
+                    <span class="short-month">{{ event.date|date:"E"|slice:":3" }}</span>
+                </time>
+                <strong>{{ event.title }}</strong>
+                <span class="city">{{ event.city }}</span>
+            </a>
+        {% empty %}
+            <p>Даты ближайших соревнований пока не объявлены.</p>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="documents" id="documents">
+    <div class="container">
+        <div class="doc-heading">
+            <h2>Документы</h2>
+            <a class="arrow" href="{% url 'core:documents' %}" aria-label="Все документы">Все<span> документы</span></a>
+        </div>
+        <div class="doc-list">
+            {% for group in documents %}
+                <a class="doc diagonal" href="{% url 'core:documents' %}#{{ group.slug }}">
+                    <svg viewBox="-2 -1 33 42" aria-hidden="true"><path d="M0 1H19L29 11V39H0ZM19 1V11H29M6 20H22M6 27H17"/></svg>
+                    <span><strong>{{ group.title }}</strong><span>{{ group.description }}</span></span>
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

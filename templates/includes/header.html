@@ -1,10 +1,26 @@
-{% load static %}
 <header class="site-header">
-    <div class="container">
-        <a class="brand" href="{% url 'core:home' %}">
-            <img src="{% static 'images/ball.svg' %}" width="46" height="46" alt="">
-            <span class="brand-short">ФБКО</span>
-            <span class="brand-name">Федерация боулинга Калужской области</span>
+    <div class="container header-inner">
+        {% include "includes/brand.html" %}
+        <button class="icon-button theme" type="button" aria-label="Тёмная тема" aria-pressed="false" hidden>
+            <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2A10.2 10.2 0 1 0 22 15A10 10 0 0 1 15 2Z"/></svg>
+            <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="4.5" fill="currentColor"/>
+                <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>
+            </svg>
+        </button>
+        <button class="icon-button menu-toggle" type="button" aria-label="Меню" aria-controls="navigation" aria-expanded="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg>
+        </button>
+        <nav id="navigation" aria-label="Основная навигация">
+            <a href="{% url 'core:about' %}">О федерации</a>
+            <a href="{% url 'core:home' %}#calendar">Календарь</a>
+            <a href="{% url 'core:home' %}#documents">Документы</a>
+            <a href="{% url 'core:home' %}?category=team">Сборная</a>
+            <a href="{% url 'core:home' %}#news">Новости</a>
+            <a href="{% url 'core:contacts' %}">Контакты</a>
+        </nav>
+        <a class="icon-button write" href="mailto:{{ contact_email }}" aria-label="Написать в федерацию">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 4h22v16H1zM1 4l11 9 11-9"/></svg>
         </a>
     </div>
 </header>

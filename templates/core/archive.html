@@ -1,0 +1,6 @@
+{% extends "core/page.html" %}
+{% block page_title %}Архив новостей{% endblock %}
+{% block body %}
+    <h1>Архив новостей</h1>
+    {% include "core/news_list.html" with items=news archive=True %}
+{% endblock %}

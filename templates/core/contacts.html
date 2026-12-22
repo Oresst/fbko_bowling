@@ -1,0 +1,8 @@
+{% extends "core/page.html" %}
+{% block page_title %}Контакты{% endblock %}
+{% block body %}
+    <h1>Контакты</h1>
+    <p>Федерация боулинга Калужской области</p>
+    <a class="arrow" href="mailto:{{ contact_email }}">{{ contact_email }}</a>
+    <p>Адрес приведён для примера. Приём писем пока не подключён.</p>
+{% endblock %}

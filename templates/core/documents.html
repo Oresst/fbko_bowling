@@ -1,0 +1,11 @@
+{% extends "core/page.html" %}
+{% block page_title %}Документы{% endblock %}
+{% block body %}
+    <h1>Документы</h1>
+    {% for group in documents %}
+        <section id="{{ group.slug }}">
+            <h2>{{ group.title }}</h2>
+            <p>{{ group.description }}. Файлы пока не опубликованы.</p>
+        </section>
+    {% endfor %}
+{% endblock %}
