@@ -1,6 +1,10 @@
+from calendar import Calendar
+from itertools import groupby
+
 from django.core.paginator import Paginator
 from django.http import Http404, QueryDict
 from django.shortcuts import render
+from django.utils import timezone
 
 from . import content
 
@@ -15,6 +19,15 @@ def _news_by_category(request):
     return category, items
 
 
+def _events(period, today):
+    events = content.EVENTS
+    if period == 'upcoming':
+        events = [event for event in events if event['date'] >= today]
+    elif period == 'past':
+        events = [event for event in events if event['date'] < today]
+    return sorted(events, key=lambda event: event['date'], reverse=period == 'past')
+
+
 def home(request):
     category, news = _news_by_category(request)
     return render(request, 'core/home.html', {
@@ -23,8 +36,44 @@ def home(request):
         'featured': news[0] if news else None,
         'feed': news[1:5],
         'season': content.SEASON,
-        'events': content.EVENTS,
+        'events': _events('upcoming', timezone.localdate())[:3],
         'documents': content.DOCUMENTS,
+    })
+
+
+def calendar(request):
+    today = timezone.localdate()
+    periods = {'upcoming': 'Предстоящие', 'past': 'Прошедшие', 'all': 'Все'}
+    period = request.GET.get('period')
+    if period not in periods:
+        period = 'upcoming'
+    events = _events(period, today)
+    years = sorted({str(item['date'].year) for item in content.EVENTS}, reverse=True)
+    year = request.GET.get('year')
+    filters = QueryDict(mutable=True)
+    if year in years:
+        filters['year'] = year
+        events = [event for event in events if str(event['date'].year) == year]
+    if period != 'upcoming':
+        filters['period'] = period
+
+    months = []
+    for month, group in groupby(events, key=lambda event: event['date'].replace(day=1)):
+        items = list(group)
+        months.append({
+            'date': month,
+            'weeks': Calendar().monthdayscalendar(month.year, month.month),
+            'days': {event['date'].day for event in items},
+            'events': items,
+        })
+    return render(request, 'core/calendar.html', {
+        'months': months,
+        'years': years,
+        'periods': periods,
+        'period': period,
+        'filters': filters,
+        'today': today,
+        'has_events': bool(content.EVENTS),
     })
 
 
@@ -53,7 +102,18 @@ def archive(request):
 
 def detail(request, slug, kind):
     items = content.NEWS if kind == 'news' else content.EVENTS
-    for item in items:
-        if item['slug'] == slug:
-            return render(request, 'core/detail.html', {'item': item, 'kind': kind})
-    raise Http404
+    item = next((item for item in items if item['slug'] == slug), None)
+    if item is None:
+        raise Http404
+
+    context = {'item': item, 'kind': kind}
+    if kind == 'event':
+        filters = QueryDict(mutable=True)
+        if request.GET.get('year') == str(item['date'].year):
+            filters['year'] = request.GET['year']
+        if request.GET.get('period') == 'all':
+            filters['period'] = 'all'
+        elif item['date'] < timezone.localdate():
+            filters['period'] = 'past'
+        context['calendar_filters'] = filters
+    return render(request, 'core/detail.html', context)

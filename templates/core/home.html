@@ -47,8 +47,9 @@
 <section class="calendar" id="calendar">
     <div class="container starts">
         <div class="season">
-            {% if season %}<span class="label">Сезон {{ season }}</span>{% endif %}
+            {% if events and season %}<span class="label">Сезон {{ season }}</span>{% endif %}
             <h2>Ближайшие старты</h2>
+            <a class="calendar-link arrow" href="{% url 'core:calendar' %}{% if not events %}?period=all{% endif %}">Календарь турниров</a>
         </div>
         {% for event in events %}
             <a class="event diagonal" href="{% url 'core:event' event.slug %}">
@@ -61,7 +62,13 @@
                 <span class="city">{{ event.city }}</span>
             </a>
         {% empty %}
-            <p>Даты ближайших соревнований пока не объявлены.</p>
+            <div class="no-starts">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                    <rect x="4" y="8" width="40" height="36" rx="3"/>
+                    <path d="M14 3v10M34 3v10M4 19h40M16 31h16"/>
+                </svg>
+                <p>Ближайшие турниры пока не запланированы.</p>
+            </div>
         {% endfor %}
     </div>
 </section>

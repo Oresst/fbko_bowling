@@ -9,6 +9,7 @@ urlpatterns = [
     path('', views.home, name='home'),
     path('news/', views.archive, name='archive'),
     path('news/<slug:slug>/', views.detail, {'kind': 'news'}, name='article'),
+    path('calendar/', views.calendar, name='calendar'),
     path('calendar/<slug:slug>/', views.detail, {'kind': 'event'}, name='event'),
     path('documents/', TemplateView.as_view(
         template_name='core/documents.html', extra_context={'documents': content.DOCUMENTS},

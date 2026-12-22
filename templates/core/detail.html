@@ -11,8 +11,9 @@
         <p>{{ item.body }}</p>
         <a class="arrow" href="{% url 'core:archive' %}{% querystring %}">Все новости</a>
     {% else %}
-        <p>Место проведения — {{ item.city }}. Время начала и адрес площадки уточняются.</p>
-        <a class="arrow" href="{% url 'core:home' %}#calendar">Ближайшие старты</a>
+        <p><strong>{{ item.city }}</strong>{% if item.venue %} · {{ item.venue }}{% endif %}</p>
+        {% if item.format %}<p>{{ item.format }}</p>{% endif %}
+        <a class="arrow" href="{% url 'core:calendar' %}{% querystring calendar_filters %}#day-{{ item.date|date:'Y-m-j' }}">Календарь турниров</a>
     {% endif %}
     <a class="arrow" href="{% url 'core:documents' %}">Документы</a>
 {% endblock %}

@@ -1,3 +1,6 @@
+from datetime import date
+from unittest.mock import patch
+
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 from django.test import SimpleTestCase
@@ -18,7 +21,7 @@ class HomePageTests(SimpleTestCase):
         self.assertContains(response, '24 ноября 2026')
         self.assertEqual(response.context['featured'], content.NEWS[0])
         self.assertEqual(response.context['feed'], content.NEWS[1:5])
-        for item in content.NEWS[:5] + content.EVENTS + content.DOCUMENTS:
+        for item in content.NEWS[:5] + content.DOCUMENTS:
             self.assertContains(response, item['title'])
 
     def test_static_assets(self):
@@ -58,7 +61,7 @@ class HomePageTests(SimpleTestCase):
 
     def test_navigation(self):
         homepage = self.client.get('/')
-        for name in ['about', 'archive', 'documents', 'contacts', 'privacy']:
+        for name in ['about', 'archive', 'calendar', 'documents', 'contacts', 'privacy']:
             with self.subTest(name=name):
                 url = reverse(f'core:{name}')
                 self.assertContains(homepage, f'href="{url}"')
@@ -66,6 +69,69 @@ class HomePageTests(SimpleTestCase):
         documents = self.client.get(reverse('core:documents'))
         for group in content.DOCUMENTS:
             self.assertContains(documents, f'id="{group["slug"]}"')
+
+
+class CalendarTests(SimpleTestCase):
+    def setUp(self):
+        self.url = reverse('core:calendar')
+        clock = patch('apps.core.views.timezone.localdate', return_value=date(2027, 1, 17))
+        self.today = clock.start()
+        self.addCleanup(clock.stop)
+
+    def test_three_closest_including_today(self):
+        with patch.object(content, 'EVENTS', list(reversed(content.EVENTS))):
+            response = self.client.get('/')
+        self.assertEqual([event['date'] for event in response.context['events']], [
+            date(2027, 1, 17), date(2027, 1, 31), date(2027, 2, 14),
+        ])
+        self.assertContains(response, 'class="event diagonal"', count=3)
+        self.assertContains(response, f'class="calendar-link arrow" href="{self.url}"')
+
+    def test_fewer_than_three(self):
+        for day, count in [(7, 2), (21, 1), (22, 0)]:
+            with self.subTest(day=day):
+                self.today.return_value = date(2027, 3, day)
+                response = self.client.get('/')
+                self.assertContains(response, 'class="event diagonal"', count=count)
+                if not count:
+                    self.assertContains(response, 'Ближайшие турниры пока не запланированы')
+                    self.assertContains(response, f'href="{self.url}?period=all"')
+                    self.assertContains(self.client.get(self.url, {'period': 'all'}), 'Детская лига')
+
+    @patch.object(content, 'EVENTS', [])
+    def test_no_events(self):
+        self.assertContains(self.client.get('/'), 'Ближайшие турниры пока не запланированы')
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Турниров пока нет')
+        self.assertNotContains(response, 'name="year"')
+
+    def test_months_and_day_links(self):
+        response = self.client.get(self.url)
+        self.assertTemplateUsed(response, 'core/calendar.html')
+        self.assertEqual([month['date'].month for month in response.context['months']], [1, 2, 3])
+        self.assertContains(response, 'Сегодня · Личный зачёт')
+        self.assertContains(response, 'href="#day-2027-03-7"')
+        self.assertContains(response, 'id="day-2027-03-7"')
+        self.assertNotContains(response, 'Новогодний турнир')
+
+    def test_archive_and_return_from_event(self):
+        response = self.client.get(self.url, {'year': '2026', 'period': 'past'})
+        self.assertEqual([month['date'].month for month in response.context['months']], [12, 11, 9])
+        self.assertContains(response, 'value="2026" selected')
+        self.assertContains(response, 'href="/calendar/junior-new-year/?year=2026&amp;period=past"')
+        detail = self.client.get('/calendar/junior-new-year/?year=2026&period=past')
+        self.assertContains(detail, 'href="/calendar/?year=2026&amp;period=past#day-2026-12-20"')
+        direct = self.client.get('/calendar/junior-new-year/')
+        self.assertContains(direct, 'href="/calendar/?period=past#day-2026-12-20"')
+        self.assertNotContains(response, 'Первенство области среди юниоров')
+
+    def test_empty_period_and_invalid_filters(self):
+        response = self.client.get(self.url, {'year': 2026})
+        self.assertContains(response, 'Нет турниров за выбранный период')
+        self.assertContains(response, 'href="/calendar/?period=all"')
+        response = self.client.get(self.url, {'year': 'bad', 'period': 'bad'})
+        self.assertEqual(response.context['period'], 'upcoming')
+        self.assertContains(response, 'Кубок друзей')
 
 
 class ArchiveTests(SimpleTestCase):

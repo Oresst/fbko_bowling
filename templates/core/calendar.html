@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Календарь турниров{% if filters.year %} · {{ filters.year }}{% endif %} — ФБКО{% endblock %}
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'css/archive.css' %}">
+    <link rel="stylesheet" href="{% static 'css/calendar.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="container archive schedule">
+    <a class="back" href="{% url 'core:home' %}">← На главную</a>
+    <div class="archive-title">
+        <h1>Календарь турниров</h1>
+        {% if years %}
+            {% include "includes/year_filter.html" with label="Год проведения" %}
+        {% endif %}
+    </div>
+    <div class="archive-tools">
+        <nav class="categories" aria-label="Период проведения">
+            {% for key, label in periods.items %}
+                <a href="{% url 'core:calendar' %}{% querystring filters period=key %}"{% if period == key %} aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
+        <span class="result-count">Сегодня, {{ today|date:"j E Y" }}</span>
+    </div>
+
+    {% for month in months %}
+        <section class="schedule-month" aria-labelledby="month-{{ month.date|date:'Y-m' }}">
+            <div class="month-panel">
+                <h2 id="month-{{ month.date|date:'Y-m' }}">{{ month.date|date:"F" }} <span>{{ month.date|date:"Y" }}</span></h2>
+                <table aria-labelledby="month-{{ month.date|date:'Y-m' }}">
+                    <thead>
+                        <tr><th>Пн</th><th>Вт</th><th>Ср</th><th>Чт</th><th>Пт</th><th>Сб</th><th>Вс</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for week in month.weeks %}
+                            <tr>
+                                {% for day in week %}
+                                    <td>
+                                        {% if day in month.days %}
+                                            <a href="#day-{{ month.date|date:'Y-m' }}-{{ day }}" aria-label="Турниры {{ day }} {{ month.date|date:'E Y' }}">{{ day }}</a>
+                                        {% elif day %}
+                                            {{ day }}
+                                        {% endif %}
+                                    </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <ul class="schedule-events">
+                {% for event in month.events %}
+                    <li{% ifchanged event.date %} id="day-{{ event.date|date:'Y-m-j' }}"{% endifchanged %}>
+                        <a class="diagonal" href="{% url 'core:event' event.slug %}{% querystring filters %}">
+                            <time datetime="{{ event.date|date:'Y-m-d' }}">
+                                <strong>{{ event.date|date:"d" }}</strong>
+                                <span class="weekday-long">{{ event.date|date:"l" }}</span>
+                                <span class="weekday-short">{{ event.date|date:"D" }}</span>
+                            </time>
+                            <div class="tournament">
+                                <span class="label">{% if event.date == today %}Сегодня · {% endif %}{{ event.format }}</span>
+                                <h3>{{ event.title }}</h3>
+                            </div>
+                            <div class="venue">
+                                <strong>{{ event.city }}</strong>
+                                {{ event.venue }}
+                            </div>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% empty %}
+        <div class="schedule-empty">
+            <img src="{% static 'images/calendar.svg' %}" alt="" width="754" height="386">
+            <div>
+                {% if not has_events %}
+                    <h2>Турниров пока нет</h2>
+                    <p>Здесь появятся даты и места проведения соревнований.</p>
+                {% else %}
+                    <h2>Нет турниров за выбранный период</h2>
+                    <a class="arrow" href="{% url 'core:calendar' %}?period=all">Все турниры за все годы</a>
+                {% endif %}
+            </div>
+        </div>
+    {% endfor %}
+</section>
+{% endblock %}

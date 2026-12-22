@@ -425,12 +425,14 @@ svg {
 
 .starts {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding-block: 46px;
+    grid-template-columns: 25%;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    padding-block: 36px;
 }
 
 .season {
-    align-self: end;
+    align-self: center;
     padding-right: 20px;
 }
 
@@ -439,8 +441,19 @@ svg {
 }
 
 .season h2 {
-    margin-top: 14px;
+    margin-top: 8px;
     font-size: clamp(32px, 3.35vw, 44px);
+}
+
+.calendar-link {
+    width: fit-content;
+    gap: 18px;
+    margin-top: 14px;
+    font-weight: bold;
+}
+
+.calendar-link:hover {
+    color: var(--accent);
 }
 
 .event {
@@ -493,9 +506,19 @@ svg {
     line-height: 1.2;
 }
 
-.starts p {
-    grid-column: 2 / -1;
-    align-self: center;
+.no-starts {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding-left: 10%;
+    border-left: 1px solid var(--calendar-line);
+    font-size: 20px;
+}
+
+.no-starts svg {
+    color: var(--accent);
+    width: 48px;
+    flex: none;
 }
 
 /* Документы и подвал */
@@ -737,12 +760,29 @@ svg {
     }
 
     .starts {
+        grid-auto-flow: row;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         row-gap: 28px;
     }
 
-    .season, .starts p {
+    .season, .no-starts {
         grid-column: 1 / -1;
+    }
+
+    .season {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        padding-right: 0;
+    }
+
+    .season .label {
+        grid-column: 1 / -1;
+    }
+
+    .no-starts {
+        border-left: none;
+        padding-left: 0;
     }
 
     .event:first-of-type {
@@ -875,8 +915,23 @@ svg {
     }
 
     .season {
-        padding-right: 0;
+        display: block;
         padding-bottom: 15px;
+    }
+
+    .calendar-link {
+        margin-top: 10px;
+    }
+
+    .no-starts {
+        border-top: 1px solid #415764;
+        gap: 16px;
+        padding-block: 22px;
+        font-size: 17px;
+    }
+
+    .no-starts svg {
+        width: 36px;
     }
 
     .season h2, .doc-heading h2 {
