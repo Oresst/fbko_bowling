@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 754 386">
+  <defs>
+    <g id="pin">
+      <path d="M0-135C-45-135-13-73-14-39C-15 19-65 46-24 132Q0 139 24 132C65 46 15 19 14-39C13-73 45-135 0-135Z" fill="#f6f3ec" stroke="#0f1b23" stroke-width="4"/>
+      <path d="M5-132C32-88-21-64 12 15Q45 83 4 133L22 131C62 46 13 19 12-39C11-73 40-125 5-132" fill="#bdcbd1"/>
+      <path d="M-16-72Q0-68 16-72L14-58Q0-54-14-58ZM-14-51Q0-47 14-51V-37Q0-33-14-37Z" fill="#ff5a2b"/>
+    </g>
+    <path id="star" d="M0-28Q0 0 28 0Q0 0 0 28Q0 0-28 0Q0 0 0-28" fill="#fff"/>
+  </defs>
+  <path d="M0 0H754V386H0Z" fill="#ff5a2b"/>
+  <path d="M0 265 754 0v38L0 283Zm0 47L754 88v25L0 321Zm0 70 754-210v110L0 386Z" fill="#e44920"/>
+  <circle cx="389" cy="191" r="202" fill="#ffc29c"/>
+  <use href="#pin" transform="translate(227 213) rotate(-42)"/>
+  <use href="#pin" transform="translate(540 198) rotate(44)"/>
+  <use href="#pin" transform="translate(327 154) rotate(-14) scale(.96)"/>
+  <use href="#pin" transform="translate(451 145) rotate(18) scale(.95)"/>
+  <circle cx="376" cy="262" r="114" fill="#0f1b23"/>
+  <path d="M271 304C352 389 492 292 448 175A113 113 0 1 1 271 304" fill="#050f17"/>
+  <path d="M276 258Q285 166 370 160Q302 182 276 258" fill="#536a77"/>
+  <g fill="#020a10" stroke="#bdcbd1" stroke-width="6">
+    <circle cx="340" cy="224" r="14"/><circle cx="381" cy="201" r="14"/><circle cx="383" cy="251" r="16"/>
+  </g>
+  <use href="#star" x="128" y="69"/><use href="#star" x="652" y="239"/>
+  <use href="#star" transform="translate(566 46) scale(.55)"/>
+</svg>

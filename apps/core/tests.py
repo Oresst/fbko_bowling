@@ -18,7 +18,7 @@ class HomePageTests(SimpleTestCase):
         self.assertContains(response, '24 ноября 2026')
         self.assertEqual(response.context['featured'], content.NEWS[0])
         self.assertEqual(response.context['feed'], content.NEWS[1:5])
-        for item in content.NEWS + content.EVENTS + content.DOCUMENTS:
+        for item in content.NEWS[:5] + content.EVENTS + content.DOCUMENTS:
             self.assertContains(response, item['title'])
 
     def test_static_assets(self):
@@ -29,13 +29,19 @@ class HomePageTests(SimpleTestCase):
                 self.assertContains(response, static(asset))
 
     def test_categories(self):
+        self.assertEqual(list(content.CATEGORIES.values()), ['Все', 'Новости', 'Турниры'])
         for category in content.CATEGORIES:
             with self.subTest(category=category):
                 response = self.client.get('/', {'category': category})
                 self.assertContains(response, 'aria-current="page"', count=1)
                 self.assertEqual(response.context['category'], category)
+                self.assertIsNotNone(response.context['featured'])
+                visible = [
+                    item for item in content.NEWS
+                    if category == 'all' or item['category'] == category
+                ][:5]
                 for item in content.NEWS:
-                    if category == 'all' or item['category'] == category:
+                    if item in visible:
                         self.assertContains(response, item['title'])
                     else:
                         self.assertNotContains(response, item['title'])
@@ -60,3 +66,56 @@ class HomePageTests(SimpleTestCase):
         documents = self.client.get(reverse('core:documents'))
         for group in content.DOCUMENTS:
             self.assertContains(documents, f'id="{group["slug"]}"')
+
+
+class ArchiveTests(SimpleTestCase):
+    def setUp(self):
+        self.url = reverse('core:archive')
+
+    def test_archive_pages(self):
+        first = self.client.get(self.url)
+        self.assertContains(first, '<h1>Все новости</h1>')
+        self.assertEqual(first.context['years'], ['2026', '2025', '2024'])
+        self.assertContains(first, 'class="news-card"', count=6)
+        self.assertContains(first, 'rel="next"')
+        self.assertNotContains(first, 'rel="prev"')
+        items = []
+        for number in first.context['page_obj'].paginator.page_range:
+            response = self.client.get(self.url, {'page': number})
+            for item in response.context['page_obj']:
+                self.assertContains(response, item['title'])
+                self.assertIsNotNone(finders.find(item['cover']))
+                items.append(item)
+        self.assertEqual(items, sorted(content.NEWS, key=lambda item: item['date'], reverse=True))
+        self.assertNotContains(response, 'rel="next"')
+
+    def test_year_survives_pagination_and_article(self):
+        first = self.client.get(self.url, {'year': 2026})
+        self.assertContains(first, 'value="2026" selected')
+        self.assertContains(first, 'href="?year=2026&amp;page=2"')
+        second = self.client.get(self.url, {'year': 2026, 'page': 2})
+        self.assertContains(second, 'href="?year=2026&amp;page=1"')
+        self.assertContains(second, 'href="/news/?year=2026&amp;category=news"')
+        for item in second.context['page_obj']:
+            self.assertEqual(item['date'].year, 2026)
+            url = reverse('core:article', args=[item['slug']])
+            self.assertContains(second, f'href="{url}?year=2026&amp;page=2"')
+            article = self.client.get(url, {'year': 2026, 'page': 2})
+            self.assertContains(article, 'href="/news/?year=2026&amp;page=2"')
+
+    def test_year_and_category(self):
+        response = self.client.get(self.url, {'year': 2025, 'category': 'tournaments'})
+        self.assertContains(response, 'name="category" value="tournaments"')
+        self.assertNotContains(response, 'class="pagination"')
+        expected = [
+            item for item in content.NEWS
+            if item['date'].year == 2025 and item['category'] == 'tournaments'
+        ]
+        self.assertEqual(response.context['page_obj'].object_list, expected)
+
+    def test_invalid_filters(self):
+        response = self.client.get(self.url, {'year': 'none', 'category': 'unknown', 'page': 'bad'})
+        self.assertEqual(response.context['page_obj'].number, 1)
+        self.assertEqual(response.context['page_obj'].paginator.count, len(content.NEWS))
+        page = self.client.get(self.url, {'page': 999}).context['page_obj']
+        self.assertFalse(page.has_next())

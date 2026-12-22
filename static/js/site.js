@@ -38,6 +38,12 @@
             if (!preference) setTheme(event.matches ? 'dark' : 'light');
         });
 
+        const yearFilter = document.querySelector('.year-filter');
+        if (yearFilter) {
+            yearFilter.querySelector('select').addEventListener('change', () => yearFilter.submit());
+            yearFilter.querySelector('button').hidden = true;
+        }
+
         function setOpen(open) {
             menu.setAttribute('aria-expanded', String(open));
         }

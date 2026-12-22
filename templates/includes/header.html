@@ -15,8 +15,8 @@
             <a href="{% url 'core:about' %}">О федерации</a>
             <a href="{% url 'core:home' %}#calendar">Календарь</a>
             <a href="{% url 'core:home' %}#documents">Документы</a>
-            <a href="{% url 'core:home' %}?category=team">Сборная</a>
-            <a href="{% url 'core:home' %}#news">Новости</a>
+            <a href="{% url 'core:article' 'junior-team' %}">Сборная</a>
+            <a href="{% url 'core:archive' %}">Новости</a>
             <a href="{% url 'core:contacts' %}">Контакты</a>
         </nav>
         <a class="icon-button write" href="mailto:{{ contact_email }}" aria-label="Написать в федерацию">

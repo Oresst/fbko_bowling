@@ -271,7 +271,7 @@ svg {
 
 .categories {
     display: flex;
-    width: min(40%, 480px);
+    width: min(32%, 320px);
     justify-content: space-between;
     gap: 14px;
     font-size: 17px;
@@ -792,7 +792,7 @@ svg {
 
     .categories {
         gap: 8px;
-        max-width: 430px;
+        max-width: 350px;
     }
 
     .categories a {
@@ -1060,10 +1060,6 @@ svg {
     .brand img {
         width: 28px;
         height: 28px;
-    }
-
-    .categories {
-        font-size: 13px;
     }
 
     .event, .event:first-of-type {

@@ -1,6 +1,83 @@
-{% extends "core/page.html" %}
-{% block page_title %}Архив новостей{% endblock %}
-{% block body %}
-    <h1>Архив новостей</h1>
-    {% include "core/news_list.html" with items=news archive=True %}
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Все новости{% if filters.year %} за {{ filters.year }} год{% endif %}{% if page_obj.number > 1 %} · Страница {{ page_obj.number }}{% endif %} — ФБКО{% endblock %}
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'css/archive.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="container archive">
+    <a class="back" href="{% url 'core:home' %}">← На главную</a>
+    <div class="archive-title">
+        <h1>Все новости</h1>
+        <form method="get" class="year-filter" action="{% url 'core:archive' %}">
+            {% if category != 'all' %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+            <label class="year-select">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18M7 15h3m3 0h3"/></svg>
+                <select name="year" aria-label="Год публикации">
+                    <option value="">Все годы</option>
+                    {% for year in years %}
+                        <option value="{{ year }}"{% if filters.year == year %} selected{% endif %}>{{ year }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <button class="button" type="submit">Показать</button>
+        </form>
+    </div>
+    <div class="archive-tools">
+        <nav class="categories" aria-label="Рубрики новостей">
+            {% for key, label in categories.items %}
+                <a href="{% url 'core:archive' %}{% if key == 'all' %}{% querystring filters category=None %}{% else %}{% querystring filters category=key %}{% endif %}"{% if category == key %} aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
+        {% if page_obj %}
+            <span class="result-count">{{ page_obj.start_index }}–{{ page_obj.end_index }} из {{ page_obj.paginator.count }}</span>
+        {% endif %}
+    </div>
+
+    <div class="article-grid">
+        {% for item in page_obj %}
+            <article class="news-card">
+                <a href="{% url 'core:article' item.slug %}{% if page_obj.number > 1 %}{% querystring filters page=page_obj.number %}{% else %}{% querystring filters %}{% endif %}">
+                    <div class="card-art">
+                        <img src="{% static item.cover %}" width="754" height="386" alt=""{% if not forloop.first %} loading="lazy"{% endif %}>
+                    </div>
+                    <div class="meta">
+                        <span class="label">{{ item.tag }}</span>
+                        <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"j E Y" }}</time>
+                    </div>
+                    <h2 class="diagonal">{{ item.title }}</h2>
+                    <p>{{ item.summary }}</p>
+                </a>
+            </article>
+        {% empty %}
+            <div class="empty">
+                <p>За выбранный период публикаций в этой рубрике нет.</p>
+                <a class="back" href="{% url 'core:archive' %}">Сбросить фильтры</a>
+            </div>
+        {% endfor %}
+    </div>
+    {% if page_obj.has_other_pages %}
+        <nav class="pagination" aria-label="Страницы новостей">
+            {% if page_obj.has_previous %}
+                <a class="prev arrow" rel="prev" aria-label="Предыдущая страница" href="{% querystring filters page=page_obj.previous_page_number %}"><span>Назад</span></a>
+            {% endif %}
+            <div class="page-numbers">
+                {% for number in page_numbers %}
+                    {% if number == page_obj.paginator.ELLIPSIS %}
+                        <span>…</span>
+                    {% elif number == page_obj.number %}
+                        <span aria-current="page">{{ number }}</span>
+                    {% else %}
+                        <a aria-label="Страница {{ number }}" href="{% querystring filters page=number %}">{{ number }}</a>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% if page_obj.has_next %}
+                <a class="next arrow" rel="next" aria-label="Следующая страница" href="{% querystring filters page=page_obj.next_page_number %}"><span>Вперёд</span></a>
+            {% endif %}
+        </nav>
+    {% endif %}
+</section>
 {% endblock %}

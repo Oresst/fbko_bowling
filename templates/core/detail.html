@@ -9,7 +9,7 @@
     {% if kind == "news" %}
         <p><strong>{{ item.summary }}</strong></p>
         <p>{{ item.body }}</p>
-        <a class="arrow" href="{% url 'core:archive' %}">Архив новостей</a>
+        <a class="arrow" href="{% url 'core:archive' %}{% querystring %}">Все новости</a>
     {% else %}
         <p>Место проведения — {{ item.city }}. Время начала и адрес площадки уточняются.</p>
         <a class="arrow" href="{% url 'core:home' %}#calendar">Ближайшие старты</a>

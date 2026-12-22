@@ -151,15 +151,11 @@
 <circle cx="0" cy="0" r="100" fill="#0F1B23"/>
 <path d="M-99 14C-48 115 95 63 87 -49C125 17 77 100 0 100C-51 100 -92 62 -99 14" fill="#07121A"/>
 <path d="M-89 -11Q-78 -89 7 -92Q-59 -81 -89 -11M-78 -15Q-70 -46 -51 -57Q-69 -34 -78 -15" fill="#2B414F"/>
-<circle cx="-22" cy="-44" r="11" fill="#2B414F"/>
-<circle cx="-22" cy="-46" r="11" fill="#040E15"/>
-<path d="M-33 -46q11 -11 22 0a11 11 0 0 0 -22 0" fill="#07121A"/>
-<circle cx="14" cy="-46" r="11" fill="#2B414F"/>
-<circle cx="14" cy="-48" r="11" fill="#040E15"/>
-<path d="M3 -48q11 -11 22 0a11 11 0 0 0 -22 0" fill="#07121A"/>
-<circle cx="-2" cy="-15" r="13" fill="#2B414F"/>
-<circle cx="-2" cy="-17" r="13" fill="#040E15"/>
-<path d="M-15 -17q13 -13 26 0a13 13 0 0 0 -26 0" fill="#07121A"/>
+<g fill="#040E15" stroke="#BDCBD1" stroke-width="5.5">
+<circle cx="-25" cy="-47" r="12"/>
+<circle cx="17" cy="-49" r="12"/>
+<circle cx="-2" cy="-10" r="14"/>
+</g>
 </g>
 </g>
 </svg>

@@ -4,7 +4,7 @@
             <a href="{% url 'core:article' item.slug %}">
                 <span class="meta">
                     <span class="label">{{ item.tag }}</span>
-                    <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E" }}{% if archive %} {{ item.date|date:"Y" }}{% endif %}</time>
+                    <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E" }}</time>
                 </span>
                 <span class="headline diagonal">{{ item.title }}</span>
             </a>

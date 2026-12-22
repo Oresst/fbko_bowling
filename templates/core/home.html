@@ -17,7 +17,7 @@
         <div class="news-layout{% if not feed %} single{% endif %}">
             <article class="featured">
                 <a class="cover" href="{% url 'core:article' featured.slug %}" aria-label="{{ featured.title }}">
-                    <img src="{% static 'images/trophy.svg' %}" width="754" height="386" alt="">
+                    <img src="{% static featured.cover %}" width="754" height="386" alt="">
                 </a>
                 <div class="lead">
                     <div class="meta">
@@ -33,10 +33,10 @@
                 <div class="feed">
                     <h2>Лента новостей</h2>
                     {% include "core/news_list.html" with items=feed %}
-                    <a class="archive-link arrow" href="{% url 'core:archive' %}">Архив новостей</a>
+                    <a class="archive-link arrow" href="{% url 'core:archive' %}">Все новости</a>
                 </div>
             {% else %}
-                <a class="archive-link arrow" href="{% url 'core:archive' %}">Архив новостей</a>
+                <a class="archive-link arrow" href="{% url 'core:archive' %}">Все новости</a>
             {% endif %}
         </div>
     {% else %}
