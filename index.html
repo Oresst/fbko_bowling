@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0F1B23">
+<title>Федерация боулинга Калужской области — календарь, документы, контакты</title>
+<meta name="description" content="Официальная информация: календарь соревнований, регламенты, документы и реестры, сборная и тренерский состав, контакты Федерации боулинга Калужской области.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Федерация боулинга Калужской области">
+<meta property="og:description" content="Календарь соревнований, регламенты, документы и контакты — без регистрации и лишних переходов.">
+<meta property="og:locale" content="ru_RU">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   ФБКО — дизайн-токены
+   Палитра: Дорожка #0F1B23 · Сигнал #FF5A2B · Пин #F6F3EC
+   ============================================================ */
+:root{
+  --ink:#0F1B23;
+  --ink-2:#16242D;
+  --accent:#FF5A2B;
+  --accent-hover:#E84A1C;
+  --paper:#F6F3EC;
+  --white:#FFFFFF;
+  --muted:#5A6A72;
+  --body:#33434B;
+  --line:#DCD6C9;
+  --line-dark:rgba(246,243,236,.14);
+  --muted-dark:#9FB0B8;
+  --head:"Oswald","Arial Narrow",Arial,sans-serif;
+  --text:"Inter","Segoe UI",Arial,sans-serif;
+  --wrap:1200px;
+  --r:4px;
+  --ease:cubic-bezier(.2,.6,.3,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:var(--text);font-size:16px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+body.nav-open{overflow:hidden}
+img{max-width:100%;display:block}
+a{color:inherit}
+::selection{background:var(--accent);color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{width:min(100% - 40px,var(--wrap));margin-inline:auto}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+[hidden]{display:none!important}
+.skip{position:fixed;left:16px;top:-80px;z-index:100;background:var(--accent);color:var(--ink);padding:12px 18px;font-weight:600;text-decoration:none;transition:top .2s}
+.skip:focus{top:12px}
+section[id]{scroll-margin-top:88px}
+
+/* ---------- Кнопки ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  height:48px;padding:0 22px;border:1px solid transparent;border-radius:2px;
+  font:600 13.5px/1 var(--text);letter-spacing:.02em;text-decoration:none;
+  cursor:pointer;transition:background .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease),transform .16s var(--ease);
+}
+.btn--primary{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+.btn--primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn--ghost{background:transparent;border-color:rgba(246,243,236,.3);color:var(--paper)}
+.btn--ghost:hover{border-color:var(--paper);background:rgba(246,243,236,.07)}
+.btn--sm{height:40px;padding:0 16px;font-size:12.5px}
+.btn:active{transform:translateY(1px)}
+.btn svg{flex:0 0 auto}
+
+/* ---------- Шапка ---------- */
+.site-header{
+  position:sticky;top:0;z-index:50;
+  background:rgba(15,27,35,.95);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line-dark);
+  transition:border-color .2s;
+}
+.site-header.is-scrolled{border-bottom-color:rgba(246,243,236,.22)}
+.header-inner{display:flex;align-items:center;gap:28px;min-height:68px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--paper);flex:0 0 auto}
+.logo-mark{width:34px;height:34px;flex:0 0 auto}
+.brand-text{display:flex;flex-direction:column;line-height:1.15}
+.brand-text b{font-family:var(--head);font-weight:600;font-size:15px;letter-spacing:.1em;text-transform:uppercase}
+.brand-text span{font-size:10px;color:var(--muted-dark);letter-spacing:.03em;margin-top:2px}
+.nav{display:flex;align-items:center;gap:22px;margin-left:auto}
+.nav a:not(.btn){
+  font-size:13px;color:#C7D0D5;text-decoration:none;padding:6px 0;
+  border-bottom:1px solid transparent;transition:color .15s,border-color .15s;
+}
+.nav a:not(.btn):hover{color:var(--paper);border-bottom-color:var(--accent)}
+.header-cta{flex:0 0 auto}
+.burger{
+  display:none;width:44px;height:44px;margin-left:auto;padding:0;
+  background:transparent;border:1px solid rgba(246,243,236,.22);border-radius:2px;
+  cursor:pointer;position:relative;
+}
+.burger span{position:absolute;left:12px;right:12px;height:1.5px;background:var(--paper);transition:transform .2s,opacity .2s}
+.burger span:nth-child(1){top:16px}
+.burger span:nth-child(2){top:22px}
+.burger span:nth-child(3){top:28px}
+.burger[aria-expanded="true"] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.burger[aria-expanded="true"] span:nth-child(2){opacity:0}
+.burger[aria-expanded="true"] span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+
+/* ---------- Первый экран ---------- */
+.hero{
+  position:relative;overflow:hidden;background:var(--ink);color:var(--paper);
+  padding:clamp(52px,7vw,92px) 0 clamp(44px,5.5vw,68px);
+}
+.hero::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(620px 420px at 86% 12%,rgba(255,90,43,.17),transparent 72%),
+    repeating-linear-gradient(90deg,transparent 0 119px,rgba(246,243,236,.045) 119px 120px);
+}
+.hero::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:rgba(246,243,236,.12);
+}
+.hero-grid{position:relative;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:clamp(32px,5vw,64px);align-items:end}
+.eyebrow{
+  display:flex;align-items:center;gap:9px;margin:0;
+  font-size:10.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#A9B8BE;
+}
+.eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+.hero h1{
+  font-family:var(--head);font-weight:600;text-transform:uppercase;
+  font-size:clamp(36px,5.2vw,64px);line-height:.96;letter-spacing:.004em;
+  margin:16px 0 0;
+}
+.hero h1 .accent{display:block;color:var(--accent)}
+.mission{max-width:46ch;margin:24px 0 0;font-size:clamp(16px,1.35vw,18.5px);line-height:1.5;color:#C9D2D6}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+.hero-note{
+  margin:26px 0 0;font-size:11.5px;letter-spacing:.05em;color:#7E919A;
+  display:flex;align-items:center;gap:9px;text-transform:uppercase;
+}
+.hero-note::before{content:"";width:22px;height:1px;background:rgba(246,243,236,.3)}
+
+/* Карточка ближайшего старта */
+.next{
+  position:relative;background:var(--ink-2);border:1px solid var(--line-dark);
+  border-radius:var(--r);padding:24px 24px 8px;
+}
+.next::before{content:"";position:absolute;left:-1px;top:22px;bottom:22px;width:2px;background:var(--accent)}
+.next-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.next-label{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-dark);font-weight:600}
+.next-date{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:clamp(30px,3.4vw,40px);line-height:1;margin:20px 0 6px}
+.next-date small{display:block;font-family:var(--text);font-size:10.5px;font-weight:600;letter-spacing:.14em;color:var(--muted-dark);margin-bottom:9px}
+.next h3{font-size:18px;line-height:1.3;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+.next-place{margin:0 0 16px;font-size:13px;color:var(--muted-dark)}
+.next-deadline{display:flex;align-items:center;gap:8px;margin:0 0 16px;font-size:12px;color:#C9D2D6;border-top:1px solid var(--line-dark);padding-top:14px}
+.next-deadline b{color:var(--paper);font-weight:600}
+.next-links{display:flex;flex-direction:column}
+.next-links a{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 0;font-size:13px;color:var(--paper);text-decoration:none;
+  border-top:1px solid var(--line-dark);transition:color .15s;
+}
+.next-links a span{color:var(--accent);transition:transform .16s}
+.next-links a:hover span{transform:translateX(3px)}
+
+/* ---------- Цифры ---------- */
+.stats{background:var(--paper);border-bottom:1px solid var(--line)}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr)}
+.stat{padding:26px 24px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0;padding-left:0}
+.stat b{display:block;font-family:var(--head);font-weight:500;font-size:clamp(32px,3.6vw,46px);line-height:1;font-variant-numeric:tabular-nums}
+.stat span{display:block;margin-top:8px;font-size:10.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- Общие секции ---------- */
+.section{padding:clamp(46px,6.4vw,84px) 0}
+.section--white{background:var(--white)}
+.section--paper{background:var(--paper)}
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:34px}
+.kicker{display:flex;align-items:center;gap:10px;margin:0;font-size:10.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.kicker b{font-family:var(--head);font-weight:500;font-size:11px;letter-spacing:.08em;color:var(--accent)}
+.kicker::after{content:"";width:26px;height:1px;background:var(--line)}
+h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:clamp(27px,3.3vw,40px);line-height:1.04;letter-spacing:.004em;margin:12px 0 0}
+.section-sub{max-width:64ch;margin:12px 0 0;color:var(--body);font-size:15px}
+.head-links{display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding-bottom:4px}
+.arrow-link{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:3px;transition:border-color .15s}
+.arrow-link span{color:var(--accent);transition:transform .16s}
+.arrow-link:hover{border-bottom-color:var(--accent)}
+.arrow-link:hover span{transform:translateX(3px)}
+
+/* ---------- О федерации ---------- */
+.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,72px)}
+.lead{font-size:clamp(17px,1.5vw,19px);line-height:1.5;margin:16px 0 14px;max-width:50ch;color:var(--ink)}
+.about-copy{max-width:56ch;color:var(--body);font-size:14.5px;margin:0}
+.accred{margin:22px 0 0;padding:4px 0 4px 15px;border-left:2px solid var(--accent);font-size:12.5px;line-height:1.6;color:var(--muted)}
+.accred b{color:var(--ink);font-weight:600}
+.accred a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
+.accred a:hover{text-decoration-color:var(--accent)}
+.do{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:30px 1fr;gap:12px}
+.do:last-child{border-bottom:1px solid var(--line)}
+.do-num{font-family:var(--head);font-size:11px;font-weight:500;color:var(--accent);padding-top:3px;letter-spacing:.08em}
+.do h3{font-size:15px;font-weight:600;margin:0 0 3px}
+.do p{font-size:13.5px;line-height:1.5;margin:0;color:var(--muted)}
+
+/* ---------- Аудитории ---------- */
+.audience{margin-top:clamp(38px,5vw,58px)}
+.audience-top{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:22px}
+.audience-top h3{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:clamp(18px,2vw,22px);margin:0;letter-spacing:.02em}
+.audience-top p{margin:0;font-size:12.5px;color:var(--muted)}
+.aud-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}
+.aud-card{
+  display:flex;flex-direction:column;gap:8px;background:var(--white);
+  border:1px solid var(--line);border-radius:3px;padding:18px;
+  transition:border-color .16s,transform .16s;
+}
+.aud-card:hover{border-color:#BFB7A6;transform:translateY(-2px)}
+.aud-card h4{font-family:var(--head);font-weight:500;font-size:15px;text-transform:uppercase;letter-spacing:.05em;margin:0}
+.aud-card p{font-size:13px;line-height:1.5;color:var(--muted);margin:0}
+.aud-card a{margin-top:auto;padding-top:10px;font-size:11.5px;font-weight:600;text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+.aud-card a span{color:var(--accent);transition:transform .16s}
+.aud-card a:hover span{transform:translateX(3px)}
+
+/* ---------- Календарь ---------- */
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filter{
+  font:500 12px/1 var(--text);letter-spacing:.02em;color:var(--body);
+  background:transparent;border:1px solid var(--line);border-radius:2px;
+  padding:9px 14px;cursor:pointer;transition:background .15s,color .15s,border-color .15s;
+}
+.filter:hover{border-color:#BFB7A6}
+.filter[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.toolbar-note{font-size:11px;color:var(--muted);letter-spacing:.02em}
+.cal{width:100%;border-collapse:collapse}
+.cal caption{text-align:left;font-size:12px;color:var(--muted);padding-bottom:10px}
+.cal th{
+  text-align:left;font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--muted);padding:11px 14px;border-bottom:1px solid var(--ink);white-space:nowrap;
+}
+.cal td{padding:17px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.cal tbody tr{transition:background .15s}
+.cal tbody tr:hover{background:#FAF8F1}
+.cal .c-date{white-space:nowrap;font-family:var(--head);font-weight:500;font-size:17px;line-height:1.12;text-transform:uppercase}
+.cal .c-date small{display:block;font-family:var(--text);font-size:10px;font-weight:500;letter-spacing:.1em;color:var(--muted);margin-top:4px;text-transform:uppercase}
+.cal .c-event b{display:block;font-weight:600;font-size:15px;line-height:1.35}
+.cal .c-event span{display:block;font-size:11.5px;color:var(--muted);margin-top:3px}
+.cal .c-place{font-size:13px;color:var(--body);line-height:1.4}
+.cal .c-place small{display:block;font-size:11px;color:var(--muted)}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  font-size:9.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  padding:5px 8px;border:1px solid var(--line);border-radius:2px;color:var(--muted);background:transparent;
+}
+.chip::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.chip--live{color:#B23B24;border-color:#EDC9BE;background:#FDF2EE}
+.chip--live::before{background:var(--accent)}
+.chip--wait{color:#6B6250;border-color:#DDD3BE;background:#FBF8EF}
+.doc-link{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:2px;white-space:nowrap}
+.doc-link:hover{border-bottom-color:var(--accent)}
+.doc-link .pdf{font-size:9px;letter-spacing:.06em;color:#B23B24;border:1px solid #EDC9BE;padding:2px 4px;border-radius:2px;line-height:1}
+.doc-pending{color:#9A9587;font-size:12px}
+.cal-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:18px}
+.cal-foot p{margin:0;max-width:64ch;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.cal-foot a{color:var(--ink);text-underline-offset:2px;text-decoration-color:var(--line)}
+.cal-foot a:hover{text-decoration-color:var(--accent)}
+
+/* ---------- Документы ---------- */
+.docs-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.doc-group{background:var(--white);border:1px solid var(--line);border-radius:3px;padding:18px 18px 6px}
+.doc-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:10px}
+.doc-group h3{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin:0;color:var(--ink)}
+.doc-group-head span{font-size:10px;color:var(--muted)}
+.doc-item{display:flex;gap:11px;padding:13px 0;border-top:1px solid var(--line);text-decoration:none;align-items:flex-start}
+.doc-item:hover .doc-name{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+.file{
+  flex:0 0 auto;width:32px;height:40px;display:grid;place-items:center;
+  font-size:8.5px;font-weight:700;letter-spacing:.04em;
+  border:1px solid var(--line);border-radius:2px;background:#FBFAF5;color:var(--muted);
+}
+.file--pdf{color:#B23B24;border-color:#EDC9BE;background:#FDF3EF}
+.file--doc{color:#2C5C8F;border-color:#C9D8E8;background:#F2F7FC}
+.doc-name{display:block;font-size:12.5px;line-height:1.35;font-weight:500;color:var(--ink)}
+.doc-meta{display:block;font-size:10.5px;color:var(--muted);margin-top:3px}
+.docs-note{
+  display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+  margin-top:18px;padding:16px 18px;border:1px dashed #C9C1B1;border-radius:3px;
+}
+.docs-note p{margin:0;font-size:12.5px;color:var(--body)}
+.docs-note a{font-size:12.5px;font-weight:600;text-decoration:none;border-bottom:1px solid var(--accent);padding-bottom:2px;white-space:nowrap}
+
+/* ---------- Команда ---------- */
+.team-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.person{background:var(--white);border:1px solid var(--line);border-radius:3px;display:flex;flex-direction:column;overflow:hidden;transition:border-color .16s}
+.person:hover{border-color:#BFB7A6}
+.person-photo{
+  position:relative;aspect-ratio:4/5;background:
+    radial-gradient(120% 90% at 50% 0%,#22343F 0%,#16242D 70%);
+  display:grid;place-items:center;color:#F6F3EC;
+}
+.person-photo svg{width:58%;height:auto;opacity:.22}
+.person-photo::after{
+  content:"ФОТО 4:5";position:absolute;left:12px;bottom:10px;
+  font-size:8px;letter-spacing:.16em;color:rgba(246,243,236,.4);
+}
+.person-body{padding:16px 16px 18px;display:flex;flex-direction:column;flex:1;gap:4px}
+.person-role{font-size:9.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
+.person h3{font-size:15.5px;font-weight:600;line-height:1.3;margin:2px 0 4px}
+.person p{font-size:12.5px;line-height:1.5;color:var(--body);margin:0}
+.person-contact{margin-top:auto;padding-top:10px;font-size:11px;font-weight:600;text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+.person-contact span{color:var(--accent)}
+.team-foot{margin-top:18px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+.team-foot p{margin:0;font-size:11.5px;color:var(--muted)}
+
+/* ---------- Новости ---------- */
+.news-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.post{
+  background:var(--white);border:1px solid var(--line);border-top:2px solid var(--ink);
+  border-radius:0 0 3px 3px;padding:22px;display:flex;flex-direction:column;
+  transition:border-color .16s,transform .16s;
+}
+.post:hover{border-color:#BFB7A6;border-top-color:var(--accent);transform:translateY(-2px)}
+.post-meta{display:flex;align-items:center;gap:9px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.post-meta .tag{color:var(--ink);font-weight:600}
+.post-meta .dot{width:3px;height:3px;background:var(--line);border-radius:50%}
+.post h3{font-size:18px;line-height:1.34;font-weight:600;margin:13px 0 8px;letter-spacing:-.01em}
+.post p{font-size:13px;line-height:1.55;color:var(--body);margin:0 0 18px}
+.post .arrow-link{margin-top:auto;align-self:flex-start}
+
+/* ---------- Контакты ---------- */
+.contacts{background:var(--ink);color:var(--paper);position:relative;overflow:hidden}
+.contacts::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(560px 380px at 8% 0%,rgba(255,90,43,.12),transparent 70%);
+}
+.contacts .wrap{position:relative}
+.contacts .kicker{color:#8FA1A9}
+.contacts .kicker::after{background:rgba(246,243,236,.2)}
+.contacts h2{color:var(--paper)}
+.contacts .section-sub{color:#B9C5CA}
+.contacts-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(32px,5vw,64px);align-items:start}
+.c-list{margin:26px 0 0;padding:0;border-top:1px solid var(--line-dark)}
+.c-row{display:grid;grid-template-columns:118px 1fr;gap:14px;padding:13px 0;border-bottom:1px solid var(--line-dark)}
+.c-row dt{font-size:9.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#8FA1A9;padding-top:3px}
+.c-row dd{margin:0;font-size:14.5px;line-height:1.55}
+.c-row dd a{color:var(--paper);text-decoration:none;border-bottom:1px solid rgba(246,243,236,.3);padding-bottom:1px}
+.c-row dd a:hover{border-bottom-color:var(--accent)}
+.c-row dd small{display:block;font-size:11.5px;color:#8FA1A9;margin-top:2px}
+.socials{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.social{
+  display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;
+  border:1px solid rgba(246,243,236,.24);border-radius:2px;color:var(--paper);
+  font-size:11.5px;font-weight:600;letter-spacing:.04em;text-decoration:none;
+  transition:border-color .15s,background .15s;
+}
+.social:hover{border-color:var(--paper);background:rgba(246,243,236,.06)}
+.requisites{margin:18px 0 0;font-size:10.5px;line-height:1.7;color:#7E919A}
+.requisites a{color:#A9B8BE}
+
+.form{background:var(--ink-2);border:1px solid var(--line-dark);border-radius:4px;padding:clamp(20px,2.6vw,28px)}
+.form h3{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:20px;letter-spacing:.03em;margin:0 0 4px;color:var(--paper)}
+.form-intro{margin:0 0 18px;font-size:12px;color:var(--muted-dark)}
+.f-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label{font-size:9px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#A9B8BE}
+.field label .req{color:var(--accent)}
+.field input,.field select,.field textarea{
+  width:100%;font:400 13.5px/1.4 var(--text);color:var(--paper);
+  background:#0D1820;border:1px solid rgba(246,243,236,.2);border-radius:2px;
+  padding:10px 11px;min-height:42px;transition:border-color .15s,box-shadow .15s;
+}
+.field input::placeholder,.field textarea::placeholder{color:#6E828B}
+.field input:focus,.field select:focus,.field textarea:focus{
+  outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,90,43,.22);
+}
+.field textarea{min-height:96px;resize:vertical}
+.field select{
+  appearance:none;-webkit-appearance:none;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23A9B8BE' stroke-width='1.4'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 11px center;padding-right:32px;
+}
+.field select option{background:#0F1B23;color:#F6F3EC}
+.check{display:flex;gap:9px;align-items:flex-start;margin:4px 0 14px;font-size:11px;line-height:1.5;color:#A9B8BE}
+.check input{width:15px;height:15px;margin:1px 0 0;accent-color:var(--accent);flex:0 0 auto}
+.check a{color:#C9D2D6;text-underline-offset:2px}
+.form .btn{width:100%}
+.form-note{margin:11px 0 0;font-size:10.5px;line-height:1.55;color:#7E919A}
+.form-ok{
+  display:none;margin:0 0 16px;padding:12px 14px;border:1px solid rgba(255,90,43,.55);
+  background:rgba(255,90,43,.09);border-radius:2px;font-size:12.5px;line-height:1.5;color:#F2D9D1;
+}
+.form-ok.is-visible{display:block}
+.form-ok b{color:var(--paper)}
+
+/* ---------- Подвал ---------- */
+.footer{background:#0B151B;color:#8FA1A9;padding:52px 0 22px;font-size:12.5px}
+.footer-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:32px}
+.footer .brand{margin-bottom:14px}
+.footer-brand p{max-width:32ch;margin:0 0 14px;font-size:12px;line-height:1.6;color:#8FA1A9}
+.footer h4{font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--paper);margin:0 0 12px}
+.footer-links{display:flex;flex-direction:column;gap:6px}
+.footer-links a{color:#8FA1A9;text-decoration:none;font-size:12.5px}
+.footer-links a:hover{color:var(--paper)}
+.footer-contact p{margin:0 0 7px;line-height:1.55}
+.footer-contact a{color:#C9D2D6;text-decoration:none}
+.footer-contact a:hover{color:var(--paper)}
+.footer-bottom{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid rgba(246,243,236,.12);margin-top:36px;padding-top:18px;font-size:10.5px;line-height:1.6}
+.footer-bottom p{margin:0}
+.footer-bottom a{color:#8FA1A9;text-decoration:none;margin-left:14px}
+.footer-bottom a:hover{color:var(--paper)}
+
+/* ---------- Адаптив ---------- */
+@media (max-width:1100px){
+  .nav{display:none}
+  .burger{display:block}
+  .header-cta{display:none}
+  .nav.is-open{
+    display:flex;position:fixed;top:68px;left:0;right:0;
+    flex-direction:column;align-items:stretch;gap:0;
+    background:var(--ink);border-bottom:1px solid var(--line-dark);
+    padding:8px 20px 24px;max-height:calc(100dvh - 68px);overflow:auto;
+  }
+  .nav.is-open a:not(.btn){font-size:16px;padding:13px 0;border-bottom:1px solid var(--line-dark)}
+  .nav.is-open .btn{margin-top:16px;height:46px}
+  .aud-grid,.docs-grid,.team-grid{grid-template-columns:repeat(2,1fr)}
+  .news-grid{grid-template-columns:1fr 1fr}
+  .news-grid .post:last-child{grid-column:1 / -1}
+}
+@media (max-width:900px){
+  .hero-grid{grid-template-columns:1fr;align-items:start}
+  .next{max-width:520px}
+  .about-grid{grid-template-columns:1fr}
+  .contacts-grid{grid-template-columns:1fr}
+  .footer-grid{grid-template-columns:1fr 1fr}
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .stat{padding:22px 20px}
+  .stat:nth-child(odd){border-left:0;padding-left:0}
+  .stat:nth-child(n+3){border-top:1px solid var(--line)}
+}
+@media (max-width:760px){
+  .wrap{width:calc(100% - 32px)}
+  .hero{padding-top:44px}
+  .hero h1{font-size:clamp(32px,9vw,44px)}
+  .hero-actions .btn{width:100%}
+  .brand-text span{display:none}
+  .site-header .header-inner{min-height:62px}
+  .nav.is-open{top:62px;max-height:calc(100dvh - 62px)}
+  .section-head{align-items:flex-start}
+  /* Таблица → карточки */
+  .cal thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .cal,.cal tbody,.cal tr,.cal td{display:block;width:100%}
+  .cal tr{padding:16px 0;border-bottom:1px solid var(--line)}
+  .cal td{border:0;padding:0 0 6px}
+  .cal .c-date{font-size:19px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .cal .c-date small{margin:0}
+  .cal .c-event b{font-size:16px}
+  .cal .c-place{font-size:12.5px;color:var(--muted)}
+  .cal .c-place small{display:inline}
+  .cal .c-status,.cal .c-doc{display:inline-block;padding:4px 14px 0 0}
+  .cal .c-doc::before,.cal .c-status::before{content:"";display:none}
+  .team-grid,.aud-grid,.docs-grid,.news-grid{grid-template-columns:1fr}
+  .news-grid .post:last-child{grid-column:auto}
+  .f-grid{grid-template-columns:1fr}
+  .field input,.field select,.field textarea{font-size:16px}
+  .footer-grid{grid-template-columns:1fr}
+  .footer-bottom a{margin-left:0;margin-right:14px}
+  .docs-note{align-items:flex-start;flex-direction:column}
+  .c-row{grid-template-columns:1fr;gap:2px;padding:12px 0}
+  .c-row dt{padding-top:0}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+@media print{
+  .site-header,.hero::before,.hero::after,.contacts::before,.burger,.form,.hero-actions,.footer{display:none!important}
+  body{background:#fff;color:#000}
+  .section{padding:16px 0}
+  .hero{background:#fff;color:#000;padding:0 0 16px}
+  .hero h1 .accent{color:#000}
+  .mission,.hero-note{color:#333}
+  .next{display:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Перейти к содержанию</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="Федерация боулинга Калужской области — на главную">
+      <svg class="logo-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="18" fill="#FF5A2B"/>
+        <circle cx="15.5" cy="13.5" r="2.5" fill="#0F1B23"/>
+        <circle cx="23.5" cy="12.5" r="2.5" fill="#0F1B23"/>
+        <circle cx="19.5" cy="20" r="2.5" fill="#0F1B23"/>
+      </svg>
+      <span class="brand-text">
+        <b>ФБКО</b>
+        <span>Федерация боулинга Калужской области</span>
+      </span>
+    </a>
+
+    <nav class="nav" id="nav" aria-label="Основная навигация">
+      <a href="#about">О федерации</a>
+      <a href="#calendar">Календарь</a>
+      <a href="#documents">Документы</a>
+      <a href="#team">Сборная</a>
+      <a href="#news">Новости</a>
+      <a href="#contacts">Контакты</a>
+      <a class="btn btn--primary btn--sm" href="#calendar">Календарь</a>
+    </nav>
+
+    <button class="burger" type="button" aria-expanded="false" aria-controls="nav" aria-label="Открыть меню">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ============ 1. ПЕРВЫЙ ЭКРАН ============ -->
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow"><span class="dot"></span> Аккредитованная региональная федерация · Калужская область</p>
+        <h1>Федерация боулинга <span class="accent">Калужской области</span></h1>
+        <p class="mission">Развиваем боулинг в регионе как доступный вид спорта — от первого броска в клубе до сборной области на всероссийских стартах.</p>
+        <div class="hero-actions">
+          <a class="btn btn--primary" href="#calendar">Смотреть календарь <span aria-hidden="true">→</span></a>
+          <a class="btn btn--ghost" href="#documents">Документы и регламенты</a>
+        </div>
+        <p class="hero-note">Сезон 2026/2027 · календарь обновлён 30.11.2026</p>
+      </div>
+
+      <aside class="next" aria-label="Ближайший турнир">
+        <div class="next-top">
+          <span class="next-label">Ближайший старт</span>
+          <span class="chip chip--live">Приём заявок</span>
+        </div>
+        <p class="next-date"><small>Сезон 2026/2027</small>12–13<br>декабря</p>
+        <h3>Кубок Калужской области · 2-й этап</h3>
+        <p class="next-place">Боулинг-клуб «[Страйк]», Калуга · личный и парный зачёт</p>
+        <p class="next-deadline">Заявки — до <b>8 декабря, 18:00</b></p>
+        <div class="next-links">
+          <a href="#">Регламент турнира <span aria-hidden="true">→</span></a>
+          <a href="#calendar">Все соревнования сезона <span aria-hidden="true">→</span></a>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ ЦИФРЫ ============ -->
+  <div class="stats" aria-label="Федерация в цифрах">
+    <div class="wrap stats-grid">
+      <div class="stat"><b>[2011]</b><span>год основания</span></div>
+      <div class="stat"><b>[5]</b><span>клубов в [4] городах</span></div>
+      <div class="stat"><b>[420]</b><span>спортсменов</span></div>
+      <div class="stat"><b>[18]</b><span>турниров в год</span></div>
+    </div>
+  </div>
+
+  <!-- ============ 2. О ФЕДЕРАЦИИ ============ -->
+  <section class="section section--paper" id="about">
+    <div class="wrap">
+      <div class="about-grid">
+        <div>
+          <p class="kicker"><b>01</b> О федерации</p>
+          <h2>Отвечаем за боулинг в области</h2>
+          <p class="lead">Проводим официальные соревнования, формируем сборную и ведём документы, по которым спортсмен получает разряд, а клуб — право проводить турнир.</p>
+          <p class="about-copy">Федерация боулинга Калужской области — региональная общественная организация, основанная в [2011] году. В федерации — [5] клубов, [420] спортсменов, [14] тренеров и [6] судей. Соревнования проводим по правилам Федерации боулинга России.</p>
+          <p class="accred">
+            <b>Аккредитация:</b> [Министерство спорта Калужской области], свидетельство № [__] от [__], действует до [__].<br>
+            <a href="#">Свидетельство об аккредитации — PDF</a>
+          </p>
+        </div>
+
+        <div>
+          <div class="do">
+            <span class="do-num">01</span>
+            <div>
+              <h3>Календарь и соревнования</h3>
+              <p>Утверждаем календарь сезона, публикуем положения и регламенты не позднее чем за 14 дней до старта.</p>
+            </div>
+          </div>
+          <div class="do">
+            <span class="do-num">02</span>
+            <div>
+              <h3>Сборная и резерв</h3>
+              <p>Отбираем спортсменов по протоколам, проводим сборы и подаём заявки на всероссийские и межрегиональные соревнования.</p>
+            </div>
+          </div>
+          <div class="do">
+            <span class="do-num">03</span>
+            <div>
+              <h3>Разряды и реестры</h3>
+              <p>Присваиваем массовые разряды, ведём реестры спортсменов, тренеров и судей, выдаём выписки и справки.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="audience">
+        <div class="audience-top">
+          <h3>Кому мы нужны</h3>
+          <p>Четыре сценария — четыре коротких пути к нужному документу</p>
+        </div>
+        <div class="aud-grid">
+          <article class="aud-card">
+            <h4>Спортсменам</h4>
+            <p>Календарь, положения, протоколы и порядок присвоения разрядов — без поиска по чатам.</p>
+            <a href="#calendar">Календарь <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="aud-card">
+            <h4>Родителям</h4>
+            <p>Возрастные группы, допуск, расписание детских стартов и контакты тренеров юношеской сборной.</p>
+            <a href="#calendar">Детские старты <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="aud-card">
+            <h4>Тренерам</h4>
+            <p>Формы заявок, требования к допуску, семинары и судейство — в одном разделе.</p>
+            <a href="#documents">Документы <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="aud-card">
+            <h4>Партнёрам</h4>
+            <p>[420] спортсменов, [18] турниров в год, аудитория [__] подписчиков. Форматы — от этапа Кубка до детской лиги.</p>
+            <a href="#contacts">Запросить презентацию <span aria-hidden="true">→</span></a>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. КАЛЕНДАРЬ ============ -->
+  <section class="section section--white" id="calendar">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="kicker"><b>02</b> Календарь</p>
+          <h2>Ближайшие соревнования</h2>
+          <p class="section-sub">Сезон 2026/2027. Регламент публикуется за 14 дней до старта, протоколы — в течение 3 рабочих дней после турнира.</p>
+        </div>
+        <div class="head-links">
+          <a class="arrow-link" href="#">Полный календарь сезона <span aria-hidden="true">→</span></a>
+          <a class="arrow-link" href="#">Скачать .ics <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="filters" role="group" aria-label="Фильтр соревнований">
+          <button class="filter" type="button" data-filter="all" aria-pressed="true">Все</button>
+          <button class="filter" type="button" data-filter="adult" aria-pressed="false">Взрослые</button>
+          <button class="filter" type="button" data-filter="junior" aria-pressed="false">Юниоры</button>
+        </div>
+        <span class="toolbar-note">[5] турниров · обновлено 30.11.2026</span>
+      </div>
+
+      <table class="cal">
+        <caption class="sr-only">Календарь соревнований Федерации боулинга Калужской области, сезон 2026/2027</caption>
+        <thead>
+          <tr>
+            <th scope="col">Дата</th>
+            <th scope="col">Соревнование</th>
+            <th scope="col">Место</th>
+            <th scope="col">Статус</th>
+            <th scope="col">Регламент</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-cat="adult">
+            <td class="c-date">12–13 декабря<small>сб–вс · 2026</small></td>
+            <td class="c-event"><b>Кубок Калужской области · 2-й этап</b><span>Личный и парный зачёт · [60] участников</span></td>
+            <td class="c-place">Боулинг-клуб «[Страйк]»<small>Калуга, ул. [Название], [12]</small></td>
+            <td class="c-status"><span class="chip chip--live">Приём заявок</span></td>
+            <td class="c-doc"><a class="doc-link" href="#"><span class="pdf" aria-hidden="true">PDF</span> Регламент</a></td>
+          </tr>
+          <tr data-cat="junior">
+            <td class="c-date">20 декабря<small>вс · 2026</small></td>
+            <td class="c-event"><b>Детская лига: новогодний турнир</b><span>Возрастные группы [8–11] и [12–17] лет</span></td>
+            <td class="c-place">Боулинг-центр «[Пин]»<small>Обнинск, пр-т [Название], [4]</small></td>
+            <td class="c-status"><span class="chip chip--live">Регистрация открыта</span></td>
+            <td class="c-doc"><a class="doc-link" href="#"><span class="pdf" aria-hidden="true">PDF</span> Регламент</a></td>
+          </tr>
+          <tr data-cat="junior">
+            <td class="c-date">17 января<small>вс · 2027</small></td>
+            <td class="c-event"><b>Первенство области среди юниоров</b><span>Личный зачёт · отбор в юношескую сборную</span></td>
+            <td class="c-place">Боулинг-клуб «[Страйк]»<small>Калуга, ул. [Название], [12]</small></td>
+            <td class="c-status"><span class="chip chip--wait">Регламент готовится</span></td>
+            <td class="c-doc"><span class="doc-pending">до 3 января</span></td>
+          </tr>
+          <tr data-cat="adult">
+            <td class="c-date">31 янв – 1 фев<small>вс–пн · 2027</small></td>
+            <td class="c-event"><b>Чемпионат области · личный зачёт</b><span>Мужчины, женщины · [4] игры</span></td>
+            <td class="c-place">Боулинг-клуб «[Страйк]»<small>Калуга, ул. [Название], [12]</small></td>
+            <td class="c-status"><span class="chip">Заявки с 1 января</span></td>
+            <td class="c-doc"><a class="doc-link" href="#"><span class="pdf" aria-hidden="true">PDF</span> Регламент</a></td>
+          </tr>
+          <tr data-cat="adult">
+            <td class="c-date">14 февраля<small>вс · 2027</small></td>
+            <td class="c-event"><b>Межрегиональный турнир «[Кубок друзей]»</b><span>Командный зачёт · [8] команд</span></td>
+            <td class="c-place">Боулинг-центр «[Пин]»<small>Обнинск, пр-т [Название], [4]</small></td>
+            <td class="c-status"><span class="chip chip--wait">Положение согласуется</span></td>
+            <td class="c-doc"><span class="doc-pending">—</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="cal-foot">
+        <p>Даты и места могут меняться. Оперативные изменения — в <a href="#">VK</a> и <a href="#">Telegram</a>; на сайте обновляем календарь в день решения. Архив протоколов — в разделе «Документы».</p>
+        <a class="arrow-link" href="#documents">Протоколы и регламенты <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. ДОКУМЕНТЫ ============ -->
+  <section class="section section--paper" id="documents">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="kicker"><b>03</b> Документы</p>
+          <h2>Документы и реестры</h2>
+          <p class="section-sub">Первоисточники без посредников: устав, положения, протоколы и разрядные требования. Скачивание — без регистрации.</p>
+        </div>
+        <div class="head-links">
+          <a class="arrow-link" href="#">Все документы <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+
+      <div class="docs-grid">
+        <div class="doc-group">
+          <div class="doc-group-head"><h3>Федерация</h3><span>3 файла</span></div>
+          <a class="doc-item" href="#">
+            <span class="file file--pdf" aria-hidden="true">PDF</span>
+            <span><span class="doc-name">Устав ФБКО</span><span class="doc-meta">PDF · 1,2 МБ · ред. от [12.03.2025]</span></span>
+          </a>
+          <a class="doc-item" href="#">
+            <span class="file file--pdf" aria-hidden="true">PDF</span>
+            <span><span class="doc-name">Свидетельство об аккредитации</span><span class="doc-meta">PDF · 0,4 МБ · до [31.12.2027]</span></span>
+          </a>
+          <a class="doc-item" href="#">
+            <span class="file file--pdf" aria-hidden="true">PDF</span>
+            <span><span class="doc-name">Реквизиты организации</span><span class="doc-meta">PDF · 0,2 МБ</span></span>
+          </a>
+        </div>
+
+        <div class="doc-group">
+          <div class="doc-group-head"><h3>Соревнования</h3><span>3 файла</span></div>
+          <a class="doc-item" href="#">
+            <span class="file file--pdf" aria-hidden="true">PDF</span>
+            <span><span class="doc-name">Положение о календаре 2026/2027</span><span class="doc-meta">PDF · 0,8 МБ · [10.09.2026]</span></span>
+          </a>
+          <a class="doc-item" href="#">
+            <span class="file file--pdf" aria-hidden="true">PDF</span>
+            <span><span class="doc-name">Регламенты турниров</span><span class="doc-meta">PDF · архив, [5] файлов</span></span>
+          </a>
+          <a class="doc-item" href="#">
+            <span class="file file--pdf" aria-hidden="true">PDF</span>
+            <span><span class="doc-name">Протоколы соревнований</span><span class="doc-meta">PDF · архив по годам, с [2019]</span></span>
+          </a>
+        </div>
+
+        <div class="doc-group">
+          <div class="doc-group-head"><h3>Разряды и нормы</h3><span>3 файла</span></div>
+          <a class="doc-item" href="#">
+            <span class="file file--pdf" aria-hidden="true">PDF</span>
+            <span><span class="doc-name">Разрядные нормы по боулингу</span><span class="doc-meta">PDF · 0,6 МБ · [2026]</span></span>
+          </a>
+          <a class="doc-item" href="#">
+            <span class="file file--pdf" aria-hidden="true">PDF</span>
+            <span><span class="doc-name">Порядок присвоения разрядов</span><span class="doc-meta">PDF · 0,3 МБ</span></span>
+          </a>
+          <a class="doc-item" href="#">
+            <span class="file file--pdf" aria-hidden="true">PDF</span>
+            <span><span class="doc-name">Требования ЕВСК</span><span class="doc-meta">PDF · ссылка на первоисточник</span></span>
+          </a>
+        </div>
+
+        <div class="doc-group">
+          <div class="doc-group-head"><h3>Клубам и тренерам</h3><span>3 файла</span></div>
+          <a class="doc-item" href="#">
+            <span class="file file--doc" aria-hidden="true">DOCX</span>
+            <span><span class="doc-name">Заявка на соревнование</span><span class="doc-meta">DOCX · 0,1 МБ · форма</span></span>
+          </a>
+          <a class="doc-item" href="#">
+            <span class="file file--doc" aria-hidden="true">DOCX</span>
+            <span><span class="doc-name">Заявка на присвоение разряда</span><span class="doc-meta">DOCX · 0,1 МБ · форма</span></span>
+          </a>
+          <a class="doc-item" href="#">
+            <span class="file file--pdf" aria-hidden="true">PDF</span>
+            <span><span class="doc-name">Реестр аккредитованных клубов</span><span class="doc-meta">PDF · 0,2 МБ · [2026]</span></span>
+          </a>
+        </div>
+      </div>
+
+      <div class="docs-note">
+        <p>Нет нужного файла? Напишите — отправим в течение [2] рабочих дней. Архив протоколов до [2019] года — по запросу.</p>
+        <a href="#contacts">Написать в федерацию →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. КОМАНДА ============ -->
+  <section class="section section--white" id="team">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="kicker"><b>04</b> Команда</p>
+          <h2>Сборная и тренерский состав</h2>
+          <p class="section-sub">Ключевые люди, которые принимают решения по составу, календарю и документам.</p>
+        </div>
+        <div class="head-links">
+          <a class="arrow-link" href="#">Полный состав сборной <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+
+      <div class="team-grid">
+        <article class="person">
+          <div class="person-photo" aria-hidden="true">
+            <svg viewBox="0 0 100 120" fill="none"><circle cx="50" cy="40" r="19" stroke="#F6F3EC" stroke-width="1.5"/><path d="M14 112c0-20 16-36 36-36s36 16 36 36" stroke="#F6F3EC" stroke-width="1.5"/></svg>
+          </div>
+          <div class="person-body">
+            <p class="person-role">Президент федерации</p>
+            <h3>[Фамилия Имя Отчество]</h3>
+            <p>В боулинге с [2009] года, [КМС]. Инициировал [N] турниров, включая Кубок области.</p>
+          </div>
+        </article>
+
+        <article class="person">
+          <div class="person-photo" aria-hidden="true">
+            <svg viewBox="0 0 100 120" fill="none"><circle cx="50" cy="40" r="19" stroke="#F6F3EC" stroke-width="1.5"/><path d="M14 112c0-20 16-36 36-36s36 16 36 36" stroke="#F6F3EC" stroke-width="1.5"/></svg>
+          </div>
+          <div class="person-body">
+            <p class="person-role">Главный тренер сборной</p>
+            <h3>[Фамилия Имя Отчество]</h3>
+            <p>[МС России], тренерский стаж — [14] лет. Подготовил [N] кандидатов в сборную области.</p>
+          </div>
+        </article>
+
+        <article class="person">
+          <div class="person-photo" aria-hidden="true">
+            <svg viewBox="0 0 100 120" fill="none"><circle cx="50" cy="40" r="19" stroke="#F6F3EC" stroke-width="1.5"/><path d="M14 112c0-20 16-36 36-36s36 16 36 36" stroke="#F6F3EC" stroke-width="1.5"/></svg>
+          </div>
+          <div class="person-body">
+            <p class="person-role">Старший тренер юниоров</p>
+            <h3>[Фамилия Имя Отчество]</h3>
+            <p>[КМС]. Работает с группами [10–17] лет. [N] воспитанников — призёры первенства ЦФО.</p>
+          </div>
+        </article>
+
+        <article class="person">
+          <div class="person-photo" aria-hidden="true">
+            <svg viewBox="0 0 100 120" fill="none"><circle cx="50" cy="40" r="19" stroke="#F6F3EC" stroke-width="1.5"/><path d="M14 112c0-20 16-36 36-36s36 16 36 36" stroke="#F6F3EC" stroke-width="1.5"/></svg>
+          </div>
+          <div class="person-body">
+            <p class="person-role">Ответственный секретарь</p>
+            <h3>[Фамилия Имя Отчество]</h3>
+            <p>Соревнования, заявки, разряды. Отвечает на обращения по документам.</p>
+            <a class="person-contact" href="#contacts">Написать <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+      </div>
+
+      <div class="team-foot">
+        <p>Фотографии и полные биографии — по запросу в пресс-службу. Публикация фото спортсменов — только с согласия.</p>
+        <a class="arrow-link" href="#contacts">Пресс-служба <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. НОВОСТИ ============ -->
+  <section class="section section--paper" id="news">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="kicker"><b>05</b> Новости</p>
+          <h2>Что важно сейчас</h2>
+          <p class="section-sub">Только то, что влияет на старты и документы: анонсы, итоги, изменения в календаре.</p>
+        </div>
+        <div class="head-links">
+          <a class="arrow-link" href="#">Все новости <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+
+      <div class="news-grid">
+        <article class="post">
+          <div class="post-meta"><time datetime="2026-11-24">24.11.2026</time><span class="dot"></span><span class="tag">Итоги</span></div>
+          <h3>Кубок области, 1-й этап: [68] спортсменов и [11] личных рекордов</h3>
+          <p>Первое место в личном зачёте — [Имя Фамилия] с результатом [712] очков за [3] игры. Протоколы опубликованы в разделе «Документы».</p>
+          <a class="arrow-link" href="#">Читать <span aria-hidden="true">→</span></a>
+        </article>
+
+        <article class="post">
+          <div class="post-meta"><time datetime="2026-11-18">18.11.2026</time><span class="dot"></span><span class="tag">Анонс</span></div>
+          <h3>Набор в юношескую сборную на сезон 2026/2027</h3>
+          <p>Заявки — до [15 декабря]. Возраст [10–17] лет, допуск — по результатам [первенства области]. Форма заявки — в документах.</p>
+          <a class="arrow-link" href="#">Читать <span aria-hidden="true">→</span></a>
+        </article>
+
+        <article class="post">
+          <div class="post-meta"><time datetime="2026-11-10">10.11.2026</time><span class="dot"></span><span class="tag">Календарь</span></div>
+          <h3>Утверждён календарь на 2026/2027: [18] турниров</h3>
+          <p>[6] этапов Кубка области, детская лига и чемпионат. Регламенты публикуются за 14 дней до каждого старта.</p>
+          <a class="arrow-link" href="#">Читать <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7. КОНТАКТЫ ============ -->
+  <section class="section contacts" id="contacts">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="kicker"><b>06</b> Контакты</p>
+          <h2>Связаться с федерацией</h2>
+          <p class="section-sub">По вопросам соревнований, документов, сборной и партнёрства. Отвечаем в течение [2] рабочих дней.</p>
+        </div>
+      </div>
+
+      <div class="contacts-grid">
+        <div>
+          <dl class="c-list">
+            <div class="c-row">
+              <dt>Адрес</dt>
+              <dd>[248000], г. Калуга, ул. [Название], д. [12], офис [4]<small>Приём по предварительной записи</small></dd>
+            </div>
+            <div class="c-row">
+              <dt>Телефон</dt>
+              <dd><a href="tel:+74842000000">+7 (4842) [00-00-00]</a><small>Пн–пт, [10:00–18:00]</small></dd>
+            </div>
+            <div class="c-row">
+              <dt>Почта</dt>
+              <dd><a href="mailto:info@fbc40.ru">[info@fbc40.ru]</a><small>СМИ и партнёрам — [press@fbc40.ru]</small></dd>
+            </div>
+            <div class="c-row">
+              <dt>Режим работы</dt>
+              <dd>Пн–пт, [10:00–18:00]. Обед: [13:00–14:00]<small>Соревнования — по календарю, включая выходные</small></dd>
+            </div>
+          </dl>
+
+          <div class="socials">
+            <a class="social" href="#">VK <span aria-hidden="true">↗</span></a>
+            <a class="social" href="#">Telegram <span aria-hidden="true">↗</span></a>
+          </div>
+
+          <p class="requisites">
+            Реквизиты: ОГРН [__], ИНН [__], КПП [__].<br>
+            Полные реквизиты — <a href="#">PDF</a>. Политика обработки персональных данных — <a href="#">здесь</a>.
+          </p>
+        </div>
+
+        <form class="form" id="contact-form" novalidate>
+          <h3>Написать в федерацию</h3>
+          <p class="form-intro">Коротко о задаче — ответим на указанный контакт.</p>
+
+          <div class="form-ok" id="form-ok" role="status" aria-live="polite">
+            <b>Обращение получено.</b> Ответим в течение [2] рабочих дней на указанный контакт.
+          </div>
+
+          <div class="f-grid">
+            <div class="field">
+              <label for="name">Имя <span class="req" aria-hidden="true">*</span></label>
+              <input id="name" name="name" type="text" autocomplete="name" placeholder="Как к вам обращаться" required>
+            </div>
+            <div class="field">
+              <label for="contact">Email или телефон <span class="req" aria-hidden="true">*</span></label>
+              <input id="contact" name="contact" type="text" autocomplete="email" placeholder="Для ответа" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="topic">Тема обращения <span class="req" aria-hidden="true">*</span></label>
+            <select id="topic" name="topic" required>
+              <option value="" selected disabled>Выберите тему</option>
+              <option>Соревнования и заявки</option>
+              <option>Документы и разряды</option>
+              <option>Сборная и тренировки</option>
+              <option>Партнёрство и спонсорство</option>
+              <option>СМИ</option>
+              <option>Другое</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="message">Сообщение</label>
+            <textarea id="message" name="message" placeholder="Что нужно и к какому сроку"></textarea>
+          </div>
+
+          <label class="check" for="consent">
+            <input id="consent" name="consent" type="checkbox" required>
+            <span>Согласен на обработку персональных данных в соответствии с <a href="#">политикой</a>. Данные используются только для ответа на обращение.</span>
+          </label>
+
+          <button class="btn btn--primary" type="submit">Отправить обращение</button>
+          <p class="form-note">Не передаём данные третьим лицам. Без рассылок и звонков без вашего запроса.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="Наверх">
+          <svg class="logo-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="18" fill="#FF5A2B"/>
+            <circle cx="15.5" cy="13.5" r="2.5" fill="#0F1B23"/>
+            <circle cx="23.5" cy="12.5" r="2.5" fill="#0F1B23"/>
+            <circle cx="19.5" cy="20" r="2.5" fill="#0F1B23"/>
+          </svg>
+          <span class="brand-text"><b>ФБКО</b><span>Федерация боулинга<br>Калужской области</span></span>
+        </a>
+        <p>Официальный боулинг в Калужской области: календарь, документы, сборная.</p>
+      </div>
+
+      <div>
+        <h4>Разделы</h4>
+        <nav class="footer-links" aria-label="Разделы сайта">
+          <a href="#about">О федерации</a>
+          <a href="#calendar">Календарь</a>
+          <a href="#documents">Документы</a>
+          <a href="#team">Сборная</a>
+          <a href="#news">Новости</a>
+          <a href="#contacts">Контакты</a>
+        </nav>
+      </div>
+
+      <div>
+        <h4>Документы</h4>
+        <nav class="footer-links" aria-label="Документы">
+          <a href="#">Устав</a>
+          <a href="#">Аккредитация</a>
+          <a href="#">Регламенты</a>
+          <a href="#">Протоколы</a>
+          <a href="#">Разрядные нормы</a>
+        </nav>
+      </div>
+
+      <div class="footer-contact">
+        <h4>Контакты</h4>
+        <p>[248000], г. Калуга,<br>ул. [Название], д. [12], оф. [4]</p>
+        <p><a href="tel:+74842000000">+7 (4842) [00-00-00]</a></p>
+        <p><a href="mailto:info@fbc40.ru">[info@fbc40.ru]</a></p>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p>© 2026 Федерация боулинга Калужской области · ОГРН [__]</p>
+      <p>
+        <a href="#">Политика конфиденциальности</a>
+        <a href="#">Карта сайта</a>
+        <a href="#">При использовании материалов — ссылка на источник</a>
+      </p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  // Демо-прототип: ссылки-заглушки не должны прыгать наверх страницы.
+  document.addEventListener('click', function (e) {
+    var stub = e.target.closest('a[href="#"]');
+    if (stub) e.preventDefault();
+  });
+
+  // Мобильное меню
+  var burger = document.querySelector('.burger');
+  var nav = document.getElementById('nav');
+  function closeNav() {
+    nav.classList.remove('is-open');
+    burger.setAttribute('aria-expanded', 'false');
+    burger.setAttribute('aria-label', 'Открыть меню');
+    document.body.classList.remove('nav-open');
+  }
+  burger.addEventListener('click', function () {
+    var open = nav.classList.toggle('is-open');
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Закрыть меню' : 'Открыть меню');
+    document.body.classList.toggle('nav-open', open);
+  });
+  nav.addEventListener('click', function (e) {
+    if (e.target.closest('a')) closeNav();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('is-open')) {
+      closeNav();
+      burger.focus();
+    }
+  });
+
+  // Тень/граница шапки при скролле
+  var header = document.querySelector('.site-header');
+  var onScroll = function () {
+    header.classList.toggle('is-scrolled', window.scrollY > 8);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // Фильтр календаря
+  var filters = Array.prototype.slice.call(document.querySelectorAll('.filter'));
+  var rows = Array.prototype.slice.call(document.querySelectorAll('.cal tbody tr'));
+  filters.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      filters.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      var f = btn.dataset.filter;
+      rows.forEach(function (row) {
+        row.hidden = f !== 'all' && row.dataset.cat !== f;
+      });
+    });
+  });
+
+  // Форма: демонстрация успешного состояния без отправки на сервер
+  var form = document.getElementById('contact-form');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+    var ok = document.getElementById('form-ok');
+    ok.classList.add('is-visible');
+    form.reset();
+    ok.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+})();
+</script>
+</body>
+</html>

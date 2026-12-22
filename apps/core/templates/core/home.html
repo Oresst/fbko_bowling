@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Новости федерации — ФБКО{% endblock %}
+
+{% block content %}
+<section class="container news">
+    <h1>Новости федерации</h1>
+    <div class="news-empty">
+        <img src="{% static 'images/trophy.svg' %}" width="754" height="386" alt="">
+        <div>
+            <h2>Публикаций пока нет</h2>
+            <p>Здесь появятся анонсы турниров, результаты соревнований и новости сборной Калужской области.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

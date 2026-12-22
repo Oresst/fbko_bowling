@@ -1,0 +1,21 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0F1B23">
+    <title>{% block title %}Федерация боулинга Калужской области{% endblock %}</title>
+    <link rel="icon" href="{% static 'images/ball.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'css/site.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    {% include "includes/header.html" %}
+    <main id="main">
+        {% block content %}{% endblock %}
+    </main>
+    {% include "includes/footer.html" %}
+    {% block scripts %}{% endblock %}
+</body>
+</html>
