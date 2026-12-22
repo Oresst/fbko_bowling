@@ -9,7 +9,7 @@
 
 {% block content %}
 <section class="container archive schedule">
-    <a class="back" href="{% url 'core:home' %}">← На главную</a>
+    {% include "includes/breadcrumbs.html" with current="Календарь турниров" %}
     <div class="archive-title">
         <h1>Календарь турниров</h1>
         {% if years %}
@@ -53,21 +53,28 @@
             <ul class="schedule-events">
                 {% for event in month.events %}
                     <li{% ifchanged event.date %} id="day-{{ event.date|date:'Y-m-j' }}"{% endifchanged %}>
-                        <a class="diagonal" href="{% url 'core:event' event.slug %}{% querystring filters %}">
-                            <time datetime="{{ event.date|date:'Y-m-d' }}">
-                                <strong>{{ event.date|date:"d" }}</strong>
-                                <span class="weekday-long">{{ event.date|date:"l" }}</span>
-                                <span class="weekday-short">{{ event.date|date:"D" }}</span>
-                            </time>
-                            <div class="tournament">
-                                <span class="label">{% if event.date == today %}Сегодня · {% endif %}{{ event.format }}</span>
-                                <h3>{{ event.title }}</h3>
-                            </div>
-                            <div class="venue">
-                                <strong>{{ event.city }}</strong>
-                                {{ event.venue }}
-                            </div>
-                        </a>
+                        <time datetime="{{ event.date|date:'Y-m-d' }}">
+                            <strong>{{ event.date|date:"d" }}</strong>
+                            <span class="weekday-long">{{ event.date|date:"l" }}</span>
+                            <span class="weekday-short">{{ event.date|date:"D" }}</span>
+                        </time>
+                        <div class="tournament">
+                            <span class="label">{% if event.date == today %}Сегодня · {% endif %}{{ event.format }}</span>
+                            <h3>{{ event.title }}</h3>
+                        </div>
+                        <div class="venue">
+                            <strong>{{ event.city }}</strong>
+                            {{ event.venue }}
+                        </div>
+                        {% if event.slug in regulations %}
+                            <a class="icon-button regulation" href="{% static 'documents/'|add:event.slug|add:'.pdf' %}"
+                               target="_blank" rel="noopener" title="Открыть регламент (PDF)"
+                               aria-label="Открыть регламент турнира «{{ event.title }}» (PDF, новая вкладка)">
+                                <svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round">
+                                    <path d="M14 2H5v20h14V7l-5-5ZM14 2v5h5M9 12h6M9 16h6"/>
+                                </svg>
+                            </a>
+                        {% endif %}
                     </li>
                 {% endfor %}
             </ul>

@@ -1,6 +1,7 @@
 {% extends "core/page.html" %}
 {% block page_title %}Контакты{% endblock %}
 {% block body %}
+    {% include "includes/breadcrumbs.html" with current="Контакты" %}
     <h1>Контакты</h1>
     <p>Федерация боулинга Калужской области</p>
     <a class="arrow" href="mailto:{{ contact_email }}">{{ contact_email }}</a>

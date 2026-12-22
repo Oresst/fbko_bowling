@@ -81,7 +81,7 @@
         </div>
         <div class="doc-list">
             {% for group in documents %}
-                <a class="doc diagonal" href="{% url 'core:documents' %}#{{ group.slug }}">
+                <a class="doc diagonal" href="{% if group.tab %}{% url 'core:documents' %}?tab={{ group.tab }}{% else %}{% url 'core:results' %}{% endif %}">
                     <svg viewBox="-2 -1 33 42" aria-hidden="true"><path d="M0 1H19L29 11V39H0ZM19 1V11H29M6 20H22M6 27H17"/></svg>
                     <span><strong>{{ group.title }}</strong><span>{{ group.description }}</span></span>
                 </a>

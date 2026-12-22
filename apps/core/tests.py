@@ -21,7 +21,7 @@ class HomePageTests(SimpleTestCase):
         self.assertContains(response, '24 ноября 2026')
         self.assertEqual(response.context['featured'], content.NEWS[0])
         self.assertEqual(response.context['feed'], content.NEWS[1:5])
-        for item in content.NEWS[:5] + content.DOCUMENTS:
+        for item in content.NEWS[:5] + content.DOCUMENT_LINKS:
             self.assertContains(response, item['title'])
 
     def test_static_assets(self):
@@ -61,14 +61,104 @@ class HomePageTests(SimpleTestCase):
 
     def test_navigation(self):
         homepage = self.client.get('/')
-        for name in ['about', 'archive', 'calendar', 'documents', 'contacts', 'privacy']:
+        for name in ['about', 'archive', 'calendar', 'documents', 'results', 'contacts']:
             with self.subTest(name=name):
                 url = reverse(f'core:{name}')
                 self.assertContains(homepage, f'href="{url}"')
                 self.assertEqual(self.client.get(url).status_code, 200)
-        documents = self.client.get(reverse('core:documents'))
-        for group in content.DOCUMENTS:
-            self.assertContains(documents, f'id="{group["slug"]}"')
+        self.assertNotContains(homepage, 'href="/privacy/"')
+        self.assertEqual(self.client.get(reverse('core:privacy')).status_code, 200)
+
+
+class DocumentTests(SimpleTestCase):
+    def test_home_links(self):
+        response = self.client.get('/')
+        self.assertNotContains(response, 'Разряды')
+        for url in ['/documents/', '/documents/?tab=general', '/documents/?tab=rules', '/results/']:
+            self.assertContains(response, f'href="{url}"')
+
+    def test_document_tabs_and_downloads(self):
+        general = self.client.get('/documents/?tab=general')
+        self.assertContains(general, 'aria-current="page">Документы федерации</a>')
+        self.assertContains(general, '<h2>Документы федерации</h2>')
+        for tab in content.DOCUMENT_TABS:
+            with self.subTest(tab=tab):
+                response = self.client.get('/documents/', {'tab': tab})
+                self.assertEqual(response.context['tab'], tab)
+                for doc in content.DOCUMENTS:
+                    path = f'documents/{doc["file"]}.pdf'
+                    if tab in ('all', doc['group']):
+                        self.assertContains(response, doc['title'])
+                        self.assertContains(response, static(path))
+                        self.assertIsNotNone(finders.find(path))
+                    else:
+                        self.assertNotContains(response, doc['title'])
+        self.assertEqual(self.client.get('/documents/?tab=unknown').context['tab'], 'all')
+
+
+class ResultTests(SimpleTestCase):
+    def test_results_link_to_news_without_loading_standings(self):
+        with patch('apps.core.views._standings') as standings:
+            response = self.client.get('/results/?year=2026')
+            standings.assert_not_called()
+        self.assertNotContains(response, '<table')
+        self.assertNotContains(response, 'Алексей Орлов')
+        self.assertContains(response, '/news/doubles-final/?from=results&amp;year=2026#results')
+        self.assertContains(response, '/news/junior-league/?from=results&amp;year=2026#results')
+        self.assertContains(response, 'Кубок Калужской области. Первый этап')
+        self.assertNotContains(response, 'Новогодний турнир семейных пар')
+
+    def test_all_results_have_their_own_report(self):
+        response = self.client.get('/results/')
+        self.assertEqual(len(response.context['tournaments']), len(content.RESULTS))
+        for event in response.context['tournaments']:
+            with self.subTest(slug=event['slug']):
+                article_url = reverse('core:article', args=[event['article_slug']])
+                self.assertContains(response, f'href="{article_url}?from=results#results"')
+                article = self.client.get(article_url, {'from': 'results'})
+                self.assertContains(article, '<table', count=1)
+                self.assertContains(article, f'href="/results/#{event["slug"]}"')
+                self.assertContains(article, content.RESULTS[event['slug']][0][0])
+                calendar = self.client.get(reverse('core:event', args=[event['slug']]))
+                self.assertNotContains(calendar, '<table')
+                self.assertContains(calendar, f'href="{article_url}#results"')
+        self.assertNotContains(self.client.get('/news/junior-team/'), '<table')
+
+    def test_article_results_and_csv(self):
+        response = self.client.get('/news/cup-first-stage/?from=results&year=2026')
+        self.assertContains(response, 'href="/results/?year=2026#cup-first-stage"')
+        self.assertContains(response, 'Алексей Орлов')
+        self.assertContains(response, '<td>712</td>')
+        self.assertContains(response, 'href="/results/cup-first-stage.csv"')
+        download = self.client.get('/results/cup-first-stage.csv')
+        self.assertEqual(download['Content-Type'], 'text/csv; charset=utf-8')
+        self.assertIn('1;Алексей Орлов;236;244;232;712', download.content.decode('utf-8-sig'))
+        self.assertEqual(self.client.get('/results/unknown.csv').status_code, 404)
+
+    @patch.dict(content.RESULTS, {'cup-first-stage': [('Участник', *([200] * 12))]})
+    def test_long_series_in_article_and_csv(self):
+        article = self.client.get('/news/cup-first-stage/')
+        self.assertContains(article, 'aria-label="Игра 12"')
+        self.assertContains(article, '<td>2400</td>')
+        download = self.client.get('/results/cup-first-stage.csv')
+        header, row = download.content.decode('utf-8-sig').splitlines()
+        self.assertTrue(header.endswith('Игра 12;Сумма'))
+        self.assertEqual(row.split(';'), ['1', 'Участник'] + ['200'] * 12 + ['2400'])
+
+
+class BreadcrumbTests(SimpleTestCase):
+    def test_breadcrumbs(self):
+        for url in ['/news/', '/calendar/', '/documents/', '/results/', '/about/', '/contacts/']:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertTemplateUsed(response, 'includes/breadcrumbs.html')
+                self.assertContains(response, '<a href="/">Главная</a>')
+                self.assertNotContains(response, '← На главную')
+                self.assertNotContains(response, 'href="/privacy/"')
+        article = self.client.get('/news/cup-first-stage/?category=tournaments&page=2')
+        self.assertContains(article, '<a href="/news/?category=tournaments&amp;page=2">Все новости</a>')
+        self.assertContains(article, f'<li aria-current="page">{content.NEWS[0]["title"]}</li>')
+        self.assertContains(article, 'id="results"')
 
 
 class CalendarTests(SimpleTestCase):
@@ -114,11 +204,28 @@ class CalendarTests(SimpleTestCase):
         self.assertContains(response, 'id="day-2027-03-7"')
         self.assertNotContains(response, 'Новогодний турнир')
 
+    def test_calendar_links_to_regulations_only_instead_of_event_pages(self):
+        response = self.client.get(self.url, {'period': 'all'})
+        self.assertContains(response, 'title="Открыть регламент (PDF)"', count=len(content.EVENTS))
+        for event in content.EVENTS:
+            with self.subTest(slug=event['slug']):
+                url = reverse('core:event', args=[event['slug']])
+                self.assertNotContains(response, f'href="{url}')
+                pdf = static(f'documents/{event["slug"]}.pdf')
+                self.assertContains(response, f'href="{pdf}"', count=1)
+
+    @patch.object(content, 'DOCUMENTS', [])
+    def test_event_without_regulation(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Первенство области среди юниоров')
+        self.assertNotContains(response, 'Открыть регламент')
+        self.assertNotContains(response, '.pdf')
+
     def test_archive_and_return_from_event(self):
         response = self.client.get(self.url, {'year': '2026', 'period': 'past'})
         self.assertEqual([month['date'].month for month in response.context['months']], [12, 11, 9])
         self.assertContains(response, 'value="2026" selected')
-        self.assertContains(response, 'href="/calendar/junior-new-year/?year=2026&amp;period=past"')
+        self.assertContains(response, 'href="/static/documents/junior-new-year.pdf"')
         detail = self.client.get('/calendar/junior-new-year/?year=2026&period=past')
         self.assertContains(detail, 'href="/calendar/?year=2026&amp;period=past#day-2026-12-20"')
         direct = self.client.get('/calendar/junior-new-year/')

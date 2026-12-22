@@ -1,6 +1,7 @@
 {% extends "core/page.html" %}
 {% block page_title %}О федерации{% endblock %}
 {% block body %}
+    {% include "includes/breadcrumbs.html" with current="О федерации" %}
     <h1>Федерация боулинга Калужской области</h1>
     <p>Федерация проводит соревнования по боулингу в Калужской области, формирует сборную региона и помогает спортсменам оформлять разряды.</p>
     <a class="arrow" href="{% url 'core:calendar' %}">Календарь соревнований</a>

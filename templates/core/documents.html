@@ -1,11 +1,49 @@
-{% extends "core/page.html" %}
-{% block page_title %}Документы{% endblock %}
-{% block body %}
-    <h1>Документы</h1>
-    {% for group in documents %}
-        <section id="{{ group.slug }}">
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Документы — ФБКО{% endblock %}
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'css/archive.css' %}">
+    <link rel="stylesheet" href="{% static 'css/documents.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="container archive library">
+    {% include "includes/breadcrumbs.html" with current="Документы" %}
+    <div class="archive-title">
+        <h1>Документы</h1>
+        <a class="related-link arrow" href="{% url 'core:results' %}">Результаты турниров</a>
+    </div>
+    <div class="archive-tools">
+        <nav class="categories" aria-label="Разделы документов">
+            {% for key, title in tabs.items %}
+                <a href="{% url 'core:documents' %}{% if key != 'all' %}?tab={{ key }}{% endif %}"{% if key == tab %} aria-current="page"{% endif %}>{{ title }}</a>
+            {% endfor %}
+        </nav>
+    </div>
+    {% for group in groups %}
+        <section class="file-group">
             <h2>{{ group.title }}</h2>
-            <p>{{ group.description }}. Файлы пока не опубликованы.</p>
+            <ul>
+                {% for doc in group.files %}
+                    <li>
+                        <a class="file" href="{% static 'documents/'|add:doc.file|add:'.pdf' %}" download>
+                            <span class="pdf-icon">PDF</span>
+                            <span>
+                                <strong>{{ doc.title }}</strong>
+                                <span class="file-meta">Образец · <time datetime="{{ doc.date|date:'Y-m-d' }}">{{ doc.date|date:"j E Y" }}</time></span>
+                            </span>
+                            <span class="download">
+                                <span>Скачать</span>
+                                {% include "includes/download_icon.html" %}
+                            </span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
         </section>
+    {% empty %}
+        <p class="empty">В этом разделе пока нет документов.</p>
     {% endfor %}
+</section>
 {% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Результаты{% if filters.year %} за {{ filters.year }} год{% endif %} — ФБКО{% endblock %}
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'css/archive.css' %}">
+    <link rel="stylesheet" href="{% static 'css/documents.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="container archive results">
+    {% include "includes/breadcrumbs.html" with current="Результаты" %}
+    <div class="archive-title">
+        <h1>Результаты</h1>
+        {% if years %}{% include "includes/year_filter.html" with label="Год проведения" %}{% endif %}
+    </div>
+    <div class="archive-tools">
+        <p>Выберите турнир, чтобы открыть новость с результатами.</p>
+        <a class="related-link arrow" href="{% url 'core:calendar' %}?period=past">Прошедшие турниры</a>
+    </div>
+    <ul class="result-list">
+        {% for tournament in tournaments %}
+            <li id="{{ tournament.slug }}">
+                <a class="result-link diagonal" href="{% url 'core:article' tournament.article_slug %}?from=results{% if filters.year %}&amp;year={{ filters.year }}{% endif %}#results">
+                    <time datetime="{{ tournament.date|date:'Y-m-d' }}">{{ tournament.date|date:"j E Y" }}</time>
+                    <span>
+                        <span class="label">{{ tournament.format }}</span>
+                        <strong>{{ tournament.title }}</strong>
+                    </span>
+                    <span class="result-city">{{ tournament.city }}</span>
+                </a>
+            </li>
+        {% empty %}
+            <li class="empty">Результаты соревнований пока не опубликованы.</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endblock %}

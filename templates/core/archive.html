@@ -8,7 +8,7 @@
 
 {% block content %}
 <section class="container archive">
-    <a class="back" href="{% url 'core:home' %}">← На главную</a>
+    {% include "includes/breadcrumbs.html" with current="Все новости" %}
     <div class="archive-title">
         <h1>Все новости</h1>
         {% include "includes/year_filter.html" with label="Год публикации" %}

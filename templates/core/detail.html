@@ -1,6 +1,11 @@
 {% extends "core/page.html" %}
+{% load static %}
+{% block extra_head %}
+    {% if standings %}<link rel="stylesheet" href="{% static 'css/standings.css' %}">{% endif %}
+{% endblock %}
 {% block page_title %}{{ item.title }}{% endblock %}
 {% block body %}
+    {% include "includes/breadcrumbs.html" with current=item.title %}
     <div class="meta">
         <span class="label">{{ item.tag|default:"Соревнования" }}</span>
         <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E Y" }}</time>
@@ -9,11 +14,14 @@
     {% if kind == "news" %}
         <p><strong>{{ item.summary }}</strong></p>
         <p>{{ item.body }}</p>
-        <a class="arrow" href="{% url 'core:archive' %}{% querystring %}">Все новости</a>
     {% else %}
         <p><strong>{{ item.city }}</strong>{% if item.venue %} · {{ item.venue }}{% endif %}</p>
         {% if item.format %}<p>{{ item.format }}</p>{% endif %}
-        <a class="arrow" href="{% url 'core:calendar' %}{% querystring calendar_filters %}#day-{{ item.date|date:'Y-m-j' }}">Календарь турниров</a>
+    {% endif %}
+    {% if standings %}
+        {% include "core/standings.html" %}
+    {% elif result_article %}
+        <a class="arrow" href="{% url 'core:article' result_article %}#results">Результаты турнира</a>
     {% endif %}
     <a class="arrow" href="{% url 'core:documents' %}">Документы</a>
 {% endblock %}
