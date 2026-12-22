@@ -7,21 +7,14 @@
 {% block body %}
     {% include "includes/breadcrumbs.html" with current=item.title %}
     <div class="meta">
-        <span class="label">{{ item.tag|default:"Соревнования" }}</span>
+        <span class="label">{{ item.tag }}</span>
         <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E Y" }}</time>
     </div>
     <h1>{{ item.title }}</h1>
-    {% if kind == "news" %}
-        <p><strong>{{ item.summary }}</strong></p>
-        <p>{{ item.body }}</p>
-    {% else %}
-        <p><strong>{{ item.city }}</strong>{% if item.venue %} · {{ item.venue }}{% endif %}</p>
-        {% if item.format %}<p>{{ item.format }}</p>{% endif %}
-    {% endif %}
+    <p><strong>{{ item.summary }}</strong></p>
+    <p>{{ item.body }}</p>
     {% if standings %}
         {% include "core/standings.html" %}
-    {% elif result_article %}
-        <a class="arrow" href="{% url 'core:article' result_article %}#results">Результаты турнира</a>
     {% endif %}
     <a class="arrow" href="{% url 'core:documents' %}">Документы</a>
 {% endblock %}

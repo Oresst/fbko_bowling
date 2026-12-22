@@ -111,38 +111,25 @@ def _result_articles():
     }
 
 
-def detail(request, slug, kind):
-    items = content.NEWS if kind == 'news' else content.EVENTS
-    item = next((item for item in items if item['slug'] == slug), None)
+def article(request, slug):
+    item = next((item for item in content.NEWS if item['slug'] == slug), None)
     if item is None:
         raise Http404
 
-    context = {'item': item, 'kind': kind}
-    if kind == 'event':
-        context['result_article'] = _result_articles().get(slug)
-        filters = QueryDict(mutable=True)
-        if request.GET.get('year') == str(item['date'].year):
-            filters['year'] = request.GET['year']
-        if request.GET.get('period') == 'all':
-            filters['period'] = 'all'
-        elif item['date'] < timezone.localdate():
-            filters['period'] = 'past'
-        context['parent'] = 'Календарь турниров'
-        context['parent_url'] = reverse(
-            'core:calendar', query=filters, fragment=f"day-{item['date'].isoformat()[:7]}-{item['date'].day}",
-        )
-    else:
-        context['parent'] = 'Все новости'
-        context['parent_url'] = reverse('core:archive', query=request.GET)
-        event_slug = item.get('event_slug')
-        if content.RESULTS.get(event_slug):
-            context['standings'] = _standings(event_slug)
-            if request.GET.get('from') == 'results':
-                context['parent'] = 'Результаты'
-                year = request.GET.get('year')
-                context['parent_url'] = reverse(
-                    'core:results', query={'year': year} if year else None, fragment=event_slug,
-                )
+    context = {
+        'item': item,
+        'parent': 'Все новости',
+        'parent_url': reverse('core:archive', query=request.GET),
+    }
+    event_slug = item.get('event_slug')
+    if content.RESULTS.get(event_slug):
+        context['standings'] = _standings(event_slug)
+        if request.GET.get('from') == 'results':
+            context['parent'] = 'Результаты'
+            year = request.GET.get('year')
+            context['parent_url'] = reverse(
+                'core:results', query={'year': year} if year else None, fragment=event_slug,
+            )
     return render(request, 'core/detail.html', context)
 
 

@@ -52,7 +52,7 @@
             <a class="calendar-link arrow" href="{% url 'core:calendar' %}{% if not events %}?period=all{% endif %}">Календарь турниров</a>
         </div>
         {% for event in events %}
-            <a class="event diagonal" href="{% url 'core:event' event.slug %}">
+            <article class="event">
                 <time datetime="{{ event.date|date:'Y-m-d' }}">
                     <span class="day">{{ event.date|date:"d" }}</span>
                     <span class="month">{{ event.date|date:"E" }}</span>
@@ -60,7 +60,7 @@
                 </time>
                 <strong>{{ event.title }}</strong>
                 <span class="city">{{ event.city }}</span>
-            </a>
+            </article>
         {% empty %}
             <div class="no-starts">
                 <svg viewBox="0 0 48 48" aria-hidden="true">
