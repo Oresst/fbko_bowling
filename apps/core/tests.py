@@ -323,6 +323,21 @@ class ResultTests(SimpleTestCase):
         self.assertIn('<b>1021</b>', breakdown)
         self.assertEqual(breakdown.count('<dt>Игра 6</dt>'), 2)
 
+    def test_qualification_compares_team_games_from_last_to_first(self):
+        first = [('aleksey-orlov', (200,) * 6), ('aleksey-lugov', (200,) * 6)]
+        second = [
+            ('aleksandr-belov', (200, 200, 200, 200, 210, 190)),
+            ('andrey-leskov', (200, 200, 200, 195, 195, 210)),
+        ]
+        rows = protocols._qualify([first, second])
+        self.assertEqual(rows[0].total, rows[1].total)
+        self.assertEqual(rows[0].players[0].slug, 'aleksandr-belov')
+
+    def test_identical_six_games_have_no_fallback_rank(self):
+        games = (210, 180, 170, 190, 200, 210)
+        with self.assertRaisesRegex(ValueError, 'Полное совпадение'):
+            protocols._qualify([[('aleksey-orlov', games)], [('aleksey-lugov', games)]])
+
     def test_qualification_and_progression(self):
         for build, division, size, count, cutoff, winner in [
             (protocols.singles, 'men', 1, 30, 8, 'Алексей Орлов'),
@@ -363,6 +378,32 @@ class ResultTests(SimpleTestCase):
 
 
 class FivesTests(SimpleTestCase):
+    def test_head_to_head_precedes_total_for_two_teams(self):
+        tours = [
+            [(1, 2, (150, 150), (151, 148))],
+            [(1, 3, (100, 100), (200, 200))],
+            [(2, 3, (195, 200), (194, 210))],
+        ]
+        rows = fives.qualify('women', FIVES['women']['rosters'], tours)
+        self.assertEqual([row.points for row in rows], [10, 4, 4])
+        self.assertEqual([row.total for row in rows[1:]], [500, 694])
+
+    def test_three_tied_teams_use_pins_without_fallback_rank(self):
+        tours = [
+            [(1, 2, (200, 200), (190, 190))],
+            [(2, 3, (220, 220), (190, 190))],
+            [(3, 1, (210, 210), (190, 190))],
+        ]
+        rows = fives.qualify('women', FIVES['women']['rosters'], tours)
+        self.assertEqual([row.total for row in rows], [820, 800, 780])
+        tours[2] = [(3, 1, (200, 200), (190, 190))]
+        with self.assertRaisesRegex(ValueError, 'Полное равенство'):
+            fives.qualify('women', FIVES['women']['rosters'], tours)
+
+    def test_tied_head_to_head_and_pins_have_no_fallback_rank(self):
+        with self.assertRaisesRegex(ValueError, 'Полное равенство'):
+            fives.qualify('women', FIVES['women']['rosters'][:2], [[(1, 2, (190, 210), (210, 190))]])
+
     def test_round_robin_and_ranking(self):
         report = fives.fives()
         rows = report['rows']
@@ -405,6 +446,38 @@ class FivesTests(SimpleTestCase):
         for throws in [None, ('Х999', 'X9999'), ('X999?', 'X9999'), ('XXXXX', 'XXXXX')]:
             with self.subTest(throws=throws), self.assertRaises(ValueError):
                 fives.playoff(a, b, *games, throws)
+
+    def test_tied_game_awards_one_point_and_preserves_pins(self):
+        a, b = fives.fives()['rows'][:2]
+        match = fives.playoff(a, b, (915, 920), (915, 910), game_rolloffs=(([10], [9]), None))
+        self.assertEqual([side['score'] for side in match['sides']], [2, 0])
+        self.assertEqual(match['sides'][0]['games'], (915, 920))
+        self.assertIs(match['winner'], a)
+        self.assertFalse(match['rolloff'])
+        match = fives.playoff(a, b, (915, 920), (900, 920), ('8', '9'), (None, ('9', 'X')))
+        self.assertEqual([side['score'] for side in match['sides']], [1, 1])
+        self.assertIs(match['winner'], b)
+
+    def test_both_games_tied_and_match_rolloff(self):
+        final = ((200, 190), (200, 190), ('X9', 'XX'), (('X', '9'), ('8', '9')))
+        data = {**FIVES['men'], 'playoffs': [*FIVES['men']['playoffs'][:2], final]}
+        with patch.dict(FIVES, men=data):
+            response = self.client.get('/news/team-fives/')
+        match = response.context['report']['final']
+        self.assertEqual([side['score'] for side in match['sides']], [1, 1])
+        self.assertIs(match['winner'], match['sides'][1]['entry'])
+        self.assertContains(response, 'Игра 1 · Ролл-офф', count=2)
+        self.assertContains(response, 'Игра 2 · Ролл-офф', count=2)
+        self.assertContains(response, 'Матч · Ролл-офф', count=4)
+
+    def test_game_rolloff_required_only_for_tied_games(self):
+        a, b = fives.fives()['rows'][:2]
+        for throws in [None, ('X', 'X'), ('X', '99'), ('9', 'X')]:
+            with self.subTest(throws=throws), self.assertRaises(ValueError):
+                # Победа второй команды в ролл-оффе первой игры требует решения матча при 1:1.
+                fives.playoff(a, b, (200, 190), (200, 180), game_rolloffs=(throws, None))
+        with self.assertRaises(ValueError):
+            fives.playoff(a, b, (201, 190), (200, 180), game_rolloffs=(('X', '9'), None))
 
     def test_invalid_rosters_and_fixtures(self):
         rosters, tours = FIVES['women']['rosters'], FIVES['women']['tours']

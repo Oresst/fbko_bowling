@@ -65,10 +65,10 @@
             {% endfor %}
         </table>
     </div>
-    <p class="five-note">В каждом туре указаны номер соперника, результаты двух игр, сумма и очки за встречу. При равенстве очков выше стоит пятёрка с большей суммой кеглей.</p>
+    <p class="five-note">В каждом туре указаны номер соперника, результаты двух игр, сумма и очки за встречу. При равенстве очков у двух пятёрок выше стоит победитель личной встречи. Если она закончилась 3:3 или очки равны у трёх и более пятёрок, сравнивают сумму кеглей за квалификацию.</p>
 {% endblock %}
 {% block advance %}Участники полуфинала{% endblock %}
-{% block playoff_note %}При счёте 1:1 каждая пятёрка выполняет пять бросков в ролл-оффе. X — страйк, 10 кеглей. Побеждает пятёрка с большей суммой.{% endblock %}
+{% block playoff_note %}За каждую игру дают одно очко. При равенстве кеглей его разыгрывают в ролл-оффе. При счёте 1:1 отдельный ролл-офф решает исход матча. Побеждает пятёрка с большей суммой бросков. X — страйк, 10 кеглей.{% endblock %}
 {% block playoff_bracket %}
     {% for title, matches in report.rounds %}
         <section class="five-round{% if forloop.last %} five-final{% endif %}">
@@ -87,13 +87,13 @@
                                     {% if side.entry == match.winner %}<strong>Победа</strong>{% endif %}
                                 </div>
                                 <span>{{ side.games.0 }}</span><span>{{ side.games.1 }}</span><b>{{ side.score }}</b>
-                                {% if match.rolloff %}
+                                {% for rolloff in side.rolloffs %}
                                     <div class="rolloff">
-                                        <span>Ролл-офф</span>
-                                        {% for throw in side.throws %}<b{% if throw == 'X' %} class="strike"{% endif %}>{{ throw }}</b>{% endfor %}
-                                        <strong>{{ side.pins }}</strong>
+                                        <span>{{ rolloff.label }} · Ролл-офф</span>
+                                        {% for throw in rolloff.throws %}<b{% if throw == 'X' %} class="strike"{% endif %}>{{ throw }}</b>{% endfor %}
+                                        <strong>{{ rolloff.pins }}</strong>
                                     </div>
-                                {% endif %}
+                                {% endfor %}
                             </div>
                         {% endfor %}
                     </div>

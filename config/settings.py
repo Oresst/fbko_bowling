@@ -110,7 +110,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = '/static/'
-CSS_VERSION = '30'
+CSS_VERSION = '31'
 JS_VERSION = '4'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
@@ -119,3 +119,6 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Сколько правок суммарно допускаем в имени и фамилии для проверки опечатки.
+SPORTSMAN_NAME_MAX_EDITS = 3

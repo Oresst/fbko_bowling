@@ -45,11 +45,16 @@ class Entry:
 
 
 def _qualify(groups):
-    entries = [
-        Entry(tuple(Player(slug, *ATHLETES[slug], games) for slug, games in group))
-        for group in groups
-    ]
-    entries.sort(key=lambda entry: entry.total, reverse=True)
+    rankings = {}
+    for group in groups:
+        entry = Entry(tuple(Player(slug, *ATHLETES[slug], games) for slug, games in group))
+        games = zip(*(player.games for player in entry.players), strict=True)
+        totals = tuple(sum(game) for game in games)
+        key = (sum(totals), totals[::-1])
+        if key in rankings:
+            raise ValueError('Квалификация. Полное совпадение результатов всех шести игр.')
+        rankings[key] = entry
+    entries = [rankings[key] for key in sorted(rankings, reverse=True)]
     for seed, entry in enumerate(entries, 1):
         entry.seed = seed
     return entries
