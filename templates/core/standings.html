@@ -14,7 +14,7 @@
                 {% for row in standings %}
                     <tr>
                         <td>{{ forloop.counter }}</td>
-                        <th scope="row">{{ row.name }}</th>
+                        <th scope="row">{% if row.slug %}{% include "includes/athlete_link.html" with player=row %}{% else %}{{ row.name }}{% endif %}</th>
                         {% for score in row.games %}<td>{{ score }}</td>{% endfor %}
                         <td>{{ row.total }}</td>
                     </tr>

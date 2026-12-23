@@ -1,5 +1,6 @@
 import re
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
@@ -37,7 +38,7 @@ class HomePageTests(SimpleTestCase):
     @override_settings(CSS_VERSION='42')
     def test_versioned_stylesheets(self):
         for path in ['/', '/news/', '/calendar/', '/documents/', '/results/',
-                     '/news/cup-first-stage/', '/news/junior-league/']:
+                     '/news/cup-first-stage/', '/news/junior-league/', '/athletes/anna-belova/']:
             with self.subTest(path=path):
                 html = self.client.get(path).content.decode()
                 urls = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
@@ -192,7 +193,7 @@ class ResultTests(SimpleTestCase):
                 self.assertContains(article, '<table', count=1)
                 self.assertContains(article, f'href="/results/#{event["slug"]}"')
                 if event['slug'] in content.RESULTS:
-                    self.assertContains(article, content.RESULTS[event['slug']][0][0])
+                    self.assertContains(article, article.context['standings'][0]['name'])
                 else:
                     self.assertContains(article, 'id="playoffs"')
         self.assertNotContains(self.client.get('/news/junior-team/'), '<table')
@@ -326,6 +327,90 @@ class ResultTests(SimpleTestCase):
         article = self.client.get('/news/junior-league/')
         self.assertContains(article, 'aria-label="Игра 12"')
         self.assertContains(article, '<td>2400</td>')
+
+
+class AthleteTests(SimpleTestCase):
+    def test_yearly_totals_include_personal_games_in_both_formats(self):
+        response = self.client.get('/athletes/anna-belova/')
+        self.assertContains(response, '<h1>Анна Белова</h1>')
+        self.assertContains(response, 'Кандидат в мастера спорта (КМС)')
+        self.assertContains(response, 'value="2026" selected')
+        self.assertNotContains(response, 'Все годы')
+        self.assertEqual(response.context['total'], 3255)
+        self.assertEqual(response.context['game_count'], 17)
+        self.assertEqual(response.context['average'], Decimal('191.5'))
+        self.assertEqual(response.context['best'], 216)
+        self.assertEqual(response.context['worst'], 167)
+        self.assertContains(response, '191,5')
+        singles, doubles = response.context['tournaments']
+        self.assertEqual((singles['total'], doubles['total']), (1783, 1472))
+        self.assertEqual((singles['place'], doubles['place']), (1, 2))
+        self.assertContains(response, 'Средний <b>198,1</b>')
+        self.assertContains(response, 'Средний <b>184,0</b>')
+        self.assertContains(response, 'Место <b>2</b>')
+        self.assertEqual(doubles['games'][-2:], [('1/2 финала', 201), ('Финал', 186)])
+        self.assertContains(response, 'href="/news/doubles-final/?division=women#results"')
+        self.assertContains(response, '<details class="athlete-event">', count=2)
+        self.assertContains(response, 'class="personal-best"', count=2)
+        for score in [216, 212]:
+            self.assertContains(response, f'<dd>{score}<small>Лучшая игра</small>')
+
+    def test_years_are_separate_and_default_to_latest_participation(self):
+        url = reverse('core:athlete', args=['aleksey-orlov'])
+        response = self.client.get(url)
+        self.assertEqual(response.context['years'], ['2026', '2024'])
+        self.assertEqual(response.context['total'], 1707)
+        self.assertEqual(response.context['best'], 249)
+        archive = self.client.get(url, {'year': 2024})
+        self.assertContains(archive, 'value="2024" selected')
+        self.assertContains(archive, 'href="/results/?year=2024"')
+        self.assertContains(archive, 'href="/news/regional-final-2024/"')
+        self.assertNotContains(archive, 'Первый этап')
+        self.assertEqual(archive.context['total'], 1405)
+        self.assertEqual(archive.context['game_count'], 7)
+        self.assertEqual(archive.context['best'], 235)
+        self.assertContains(archive, 'Место <b>5–8</b>')
+        self.assertContains(archive, 'Средний <b>200,7</b>')
+        self.assertEqual(self.client.get(url, {'year': 'bad'}).context['total'], 1707)
+        self.assertEqual(self.client.get('/athletes/unknown/').status_code, 404)
+
+    def test_bronze_is_counted_once(self):
+        response = self.client.get('/athletes/denis-vetrov/')
+        self.assertEqual(response.context['total'], 1632)
+        self.assertEqual(response.context['game_count'], 9)
+        self.assertContains(response, 'За 3-е место', count=1)
+        self.assertContains(response, 'Место <b>3</b>')
+
+    def test_places_follow_playoffs_and_preserve_unresolved_ranges(self):
+        singles = protocols.singles()
+        self.assertEqual(protocols.player_result(singles, 'andrey-leskov')[0], 4)
+        self.assertEqual(protocols.player_result(singles, 'roman-vlasov')[0], '5–8')
+        ninth = singles['rows'][8].players[0]
+        self.assertEqual(protocols.player_result(singles, ninth.slug)[0], 9)
+        doubles = protocols.doubles()
+        for slug in ('mikhail-sokolov', 'pavel-safonov'):
+            self.assertEqual(protocols.player_result(doubles, slug)[0], '3–4')
+
+    def test_links_and_short_standings(self):
+        for path, slug in [
+            ('cup-first-stage/', 'aleksey-orlov'),
+            ('doubles-final/?division=women', 'anna-belova'),
+            ('junior-league/', 'alisa-melnikova'),
+        ]:
+            response = self.client.get('/news/' + path)
+            self.assertGreaterEqual(response.content.count(f'/athletes/{slug}/?year=2026'.encode()), 2)
+        self.assertNotContains(self.client.get('/news/winter-pairs/'), '/athletes/')
+        junior = self.client.get('/athletes/alisa-melnikova/')
+        self.assertContains(junior, 'Разряд не указан')
+        self.assertEqual(junior.context['total'], 580)
+        self.assertEqual(junior.context['game_count'], 3)
+        self.assertContains(junior, 'Место <b>1</b>')
+        self.assertContains(junior, 'Средний <b>193,3</b>')
+
+    @patch.dict(content.RESULTS, {'junior-new-year': [('alisa-melnikova', 200, 150, 200)]})
+    def test_equal_best_games_are_both_highlighted(self):
+        response = self.client.get('/athletes/alisa-melnikova/')
+        self.assertContains(response, '<dd>200<small>Лучшая игра</small>', count=2)
 
 
 class BreadcrumbTests(SimpleTestCase):

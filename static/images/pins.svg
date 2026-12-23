@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 32">
+  <defs>
+    <g id="pin">
+      <path d="M0 0C-6 0-2 7-2 10C-2 15-8 19-4 28Q0 29 4 28C8 19 2 15 2 10C2 7 6 0 0 0Z" fill="#f6f3ec" stroke="#0f1b23" stroke-width="1.5"/>
+      <path d="M-2.5 8H2.5M-2.5 11H2.5" stroke="#ff5a2b" stroke-width="2"/>
+    </g>
+  </defs>
+  <use href="#pin" transform="translate(5 2) rotate(-17) scale(.9)"/>
+  <use href="#pin" transform="translate(31 2) rotate(17) scale(.9)"/>
+  <use href="#pin" transform="translate(18 2)"/>
+</svg>

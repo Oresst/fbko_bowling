@@ -1,0 +1,1 @@
+<a class="athlete-link" href="{% url 'core:athlete' player.slug %}?year={{ event.date|date:'Y' }}">{{ link_label|default:player.name }}</a>

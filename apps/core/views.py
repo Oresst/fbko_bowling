@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import content, protocols
+from .protocol_data import ARCHIVE_GAMES, ATHLETES
 
 
 def _news_by_category(request):
@@ -141,6 +142,8 @@ def article(request, slug):
     }
     event_slug = item.get('event_slug')
     template = 'core/detail.html'
+    if _has_results(event_slug):
+        context['event'] = next(event for event in content.EVENTS if event['slug'] == event_slug)
     if event_slug in protocols.REPORTS:
         division = request.GET.get('division')
         if division not in protocols.DIVISIONS:
@@ -151,7 +154,6 @@ def article(request, slug):
         context['division_name'] = protocols.DIVISIONS[division]
         template = report['template']
         context['report'] = report
-        context['event'] = next(event for event in content.EVENTS if event['slug'] == event_slug)
     elif content.RESULTS.get(event_slug):
         context['standings'] = _standings(event_slug)
     if request.GET.get('from') == 'results' and (item.get('protocol') or _has_results(event_slug)):
@@ -183,8 +185,13 @@ def documents(request):
 
 def _standings(slug):
     rows = [
-        {'name': name, 'games': games, 'total': sum(games)}
-        for name, *games in content.RESULTS[slug]
+        {
+            'name': ATHLETES[key].name if key in ATHLETES else key,
+            'slug': key if key in ATHLETES else None,
+            'games': games,
+            'total': sum(games),
+        }
+        for key, *games in content.RESULTS[slug]
     ]
     return sorted(rows, key=lambda row: row['total'], reverse=True)
 
@@ -201,4 +208,64 @@ def results(request):
         'years': years,
         'filters': filters,
         'tournaments': events,
+    })
+
+
+def _athlete_tournaments(slug):
+    for event in _result_articles():
+        key = event['slug']
+        division = None
+        games = []
+        if key in protocols.REPORTS:
+            for division in protocols.DIVISIONS:
+                place, games = protocols.player_result(protocols.REPORTS[key](division), slug)
+                if games:
+                    break
+        elif key in content.RESULTS:
+            for place, row in enumerate(_standings(key), 1):
+                if row['slug'] == slug:
+                    games = list(protocols.numbered_games(row['games']))
+                    break
+        elif slug in ARCHIVE_GAMES.get(key, {}):
+            place, scores, matches = ARCHIVE_GAMES[key][slug]
+            games = [*protocols.numbered_games(scores), *matches]
+        if not games:
+            continue
+        scores = [score for _, score in games]
+        total = sum(scores)
+        yield {
+            **event, 'games': games, 'best': max(scores), 'total': total,
+            'place': place, 'average': protocols.average_score(total, len(scores)),
+            'url': reverse(
+                'core:article', args=[event['article_slug']],
+                query={'division': division} if division else None,
+                fragment='results' if event['has_table'] else None,
+            ),
+        }
+
+
+def athlete(request, slug):
+    if slug not in ATHLETES:
+        raise Http404
+    history = sorted(_athlete_tournaments(slug), key=lambda event: event['date'], reverse=True)
+    years = sorted({str(event['date'].year) for event in history}, reverse=True)
+    year = request.GET.get('year')
+    if year not in years:
+        year = years[0] if years else None
+    tournaments = [event for event in history if str(event['date'].year) == year]
+    scores = [score for event in tournaments for _, score in event['games']]
+    total = sum(scores)
+    return render(request, 'core/athlete.html', {
+        'athlete': ATHLETES[slug],
+        'years': years,
+        'filters': {'year': year},
+        'tournaments': tournaments,
+        'total': total,
+        'game_count': len(scores),
+        'average': protocols.average_score(total, len(scores)),
+        'best': max(scores, default=None),
+        'worst': min(scores, default=None),
+        'parent': 'Результаты',
+        'parent_url': reverse('core:results', query={'year': year} if year else None),
+        'current': ATHLETES[slug].name,
     })

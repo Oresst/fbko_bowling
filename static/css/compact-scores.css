@@ -24,6 +24,23 @@
     overflow: hidden;
 }
 
+.athlete-link {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+}
+
+.athlete-link:hover {
+    text-decoration-thickness: 2px;
+}
+
+.score-breakdown > .athlete-link {
+    display: inline-block;
+    margin-block: 10px;
+    font-weight: bold;
+}
+
 .compact-scores {
     font-size: 15px;
     line-height: 1.4;

@@ -29,11 +29,16 @@
                 </div>
                 {% for player in entry.players %}
                     {% if entry.players|length > 1 %}
-                        <div class="score-player"><b>{{ player.name }}</b><b>{{ player.total }}</b></div>
+                        <div class="score-player"><b>{% include "includes/athlete_link.html" %}</b><b>{{ player.total }}</b></div>
+                    {% else %}
+                        {% include "includes/athlete_link.html" with link_label="Статистика спортсмена" %}
                     {% endif %}
                     <div class="score-meta">{{ player.grade }} · {{ player.city }}</div>
                     {% include "includes/game_scores.html" with games=player.games %}
                 {% empty %}
+                    {% if entry.slug %}
+                        {% include "includes/athlete_link.html" with player=entry link_label="Статистика спортсмена" %}
+                    {% endif %}
                     {% include "includes/game_scores.html" with games=entry.games %}
                 {% endfor %}
             </div>

@@ -1,3 +1,3 @@
-<th scope="row" class="athlete">{{ player.name }}<small>{{ player.city }}</small></th>
+<th scope="row" class="athlete">{% include "includes/athlete_link.html" %}<small>{{ player.city }}</small></th>
 <td class="grade">{{ player.grade }}</td>
 {% for score in player.games %}<td>{{ score }}</td>{% endfor %}

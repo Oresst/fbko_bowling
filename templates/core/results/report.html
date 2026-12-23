@@ -31,7 +31,7 @@
                             <path d="M6 3h16v6c0 6-4 10-8 10s-8-4-8-10zM6 6H2c0 6 2 8 6 8m14-8h4c0 6-2 8-6 8M14 19v5m-6 1h12"/>
                         </svg>
                     {% endif %}
-                    <strong>{% for player in side.entry.players %}{{ player.name }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</strong>
+                    <strong>{% for player in side.entry.players %}{% include "includes/athlete_link.html" %}{% if not forloop.last %}<br>{% endif %}{% endfor %}</strong>
                     <b>{{ side.score }}</b>
                 </div>
             {% endfor %}

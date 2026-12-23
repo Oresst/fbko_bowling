@@ -4,7 +4,7 @@
             <span class="seed">{{ side.entry.seed }}</span>
             <div>
                 {% for player, score in side.players %}
-                    <div class="match-player">{{ player.name }}{% if side.players|length > 1 %}<small>{{ score }}</small>{% endif %}</div>
+                    <div class="match-player">{% include "includes/athlete_link.html" %}{% if side.players|length > 1 %}<small>{{ score }}</small>{% endif %}</div>
                 {% endfor %}
             </div>
             <strong>{{ side.score }}</strong>

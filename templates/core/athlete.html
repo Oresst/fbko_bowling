@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load assets %}
+
+{% block title %}{{ athlete.name }} — статистика{% if filters.year %} за {{ filters.year }} год{% endif %} — ФБКО{% endblock %}
+{% block extra_head %}
+    {% stylesheet 'css/archive.css' %}
+    {% stylesheet 'css/athlete.css' %}
+{% endblock %}
+
+{% block content %}
+<article class="container archive athlete-stats">
+    {% include "includes/breadcrumbs.html" %}
+    <header class="archive-title">
+        <div>
+            <span class="label">Статистика спортсмена</span>
+            <h1>{{ athlete.name }}</h1>
+            <p class="athlete-grade">
+                {% if athlete.grade == 'МС' %}Мастер спорта (МС)
+                {% elif athlete.grade == 'КМС' %}Кандидат в мастера спорта (КМС)
+                {% elif athlete.grade %}{{ athlete.grade }} спортивный разряд
+                {% else %}Разряд не указан{% endif %}
+                {% if athlete.city %} · {{ athlete.city }}{% endif %}
+            </p>
+        </div>
+        {% if years %}
+            {% include "includes/year_filter.html" with label="Год статистики" single_year=True %}
+        {% endif %}
+    </header>
+    {% if tournaments %}
+        <dl class="year-stats" aria-label="Статистика за {{ filters.year }} год">
+            <div><dt>Очки за год</dt><dd>{{ total }}</dd></div>
+            <div><dt>Количество игр</dt><dd>{{ game_count }}</dd></div>
+            <div><dt>Средний балл</dt><dd>{{ average|floatformat:1 }}</dd></div>
+            <div><dt>Лучшая игра</dt><dd>{{ best }}</dd></div>
+            <div><dt>Худшая игра</dt><dd>{{ worst }}</dd></div>
+        </dl>
+        <h2>Турниры <span>{{ filters.year }}</span></h2>
+        {% for tournament in tournaments %}
+            <details class="athlete-event">
+                <summary>
+                    <span class="athlete-date">
+                        <time datetime="{{ tournament.date|date:'Y-m-d' }}">{{ tournament.date|date:"j E" }}</time>
+                        {% if tournament.city %}<span>{{ tournament.city }}</span>{% endif %}
+                    </span>
+                    <span class="athlete-tournament">
+                        <span class="label">{{ tournament.format }}</span>
+                        <strong>{{ tournament.title }}</strong>
+                    </span>
+                    <span class="athlete-totals">
+                        <span class="athlete-subtotal">Место <b>{{ tournament.place }}</b></span>
+                        <span class="athlete-subtotal">Игр <b>{{ tournament.games|length }}</b></span>
+                        <span class="athlete-subtotal">Средний <b>{{ tournament.average|floatformat:1 }}</b></span>
+                        <span class="athlete-subtotal">Очки <b>{{ tournament.total }}</b></span>
+                    </span>
+                </summary>
+                <div class="athlete-breakdown">
+                    <dl>
+                        {% for title, score in tournament.games %}
+                            <div{% if score == tournament.best %} class="personal-best"{% endif %}>
+                                <dt>{{ title }}</dt>
+                                <dd>{{ score }}{% if score == tournament.best %}<small>Лучшая игра</small>{% endif %}</dd>
+                            </div>
+                        {% endfor %}
+                    </dl>
+                    <a href="{{ tournament.url }}" class="arrow">К турниру</a>
+                </div>
+            </details>
+        {% endfor %}
+    {% else %}
+        <p class="empty">Результаты спортсмена пока не опубликованы.</p>
+    {% endif %}
+</article>
+{% endblock %}

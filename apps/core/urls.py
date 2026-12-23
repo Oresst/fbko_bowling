@@ -12,6 +12,7 @@ urlpatterns = [
     path('calendar/', views.calendar, name='calendar'),
     path('documents/', views.documents, name='documents'),
     path('results/', views.results, name='results'),
+    path('athletes/<slug:slug>/', views.athlete, name='athlete'),
     path('about/', TemplateView.as_view(template_name='core/about.html'), name='about'),
     path('contacts/', TemplateView.as_view(template_name='core/contacts.html'), name='contacts'),
     path('privacy/', TemplateView.as_view(template_name='core/privacy.html'), name='privacy'),

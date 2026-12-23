@@ -3,13 +3,20 @@
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-from .protocol_data import MEN_DOUBLES, MEN_SINGLES, WOMEN_DOUBLES, WOMEN_SINGLES
+from .protocol_data import ATHLETES, MEN_DOUBLES, MEN_SINGLES, WOMEN_DOUBLES, WOMEN_SINGLES
 
 DIVISIONS = {'men': 'Мужчины', 'women': 'Женщины'}
 
 
+def average_score(total, game_count):
+    if not game_count:
+        return None
+    return (Decimal(total) / game_count).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
+
+
 @dataclass(frozen=True)
 class Player:
+    slug: str
     name: str
     grade: str
     city: str
@@ -32,11 +39,14 @@ class Entry:
     @property
     def average(self):
         games = sum(len(player.games) for player in self.players)
-        return (Decimal(self.total) / games).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
+        return average_score(self.total, games)
 
 
 def _qualify(groups):
-    entries = [Entry(tuple(Player(*row) for row in group)) for group in groups]
+    entries = [
+        Entry(tuple(Player(slug, *ATHLETES[slug], games) for slug, games in group))
+        for group in groups
+    ]
     entries.sort(key=lambda entry: entry.total, reverse=True)
     for seed, entry in enumerate(entries, 1):
         entry.seed = seed
@@ -119,3 +129,45 @@ def doubles(division='men'):
 
 
 REPORTS = {'cup-first-stage': singles, 'autumn-pairs': doubles}
+
+
+def _final_place(report, entry):
+    if entry.seed > report['cutoff']:
+        return entry.seed
+    for match, place in ((report['final'], 1), (report.get('bronze'), 3)):
+        if match:
+            if entry is match['winner']:
+                return place
+            if entry is match['loser']:
+                return place + 1
+    # Без дополнительных матчей известен только диапазон мест выбывших.
+    for _, matches in report['rounds']:
+        if any(entry is match['loser'] for match in matches):
+            return f'{len(matches) + 1}–{2 * len(matches)}'
+
+
+def player_result(report, slug):
+    for row in report['rows']:
+        for player in row.players:
+            if player.slug == slug:
+                games = [*numbered_games(player.games), *_playoff_scores(report, slug)]
+                return _final_place(report, row), games
+    return None, []
+
+
+def _playoff_scores(report, slug):
+    """Личные игры в порядке проведения. Финал уже входит в rounds."""
+    rounds = list(report['rounds'])
+    if report.get('bronze'):
+        rounds.append(('За 3-е место', [report['bronze']]))
+    for title, matches in rounds:
+        for match in matches:
+            for side in match['sides']:
+                for player, score in side['players']:
+                    if player.slug == slug:
+                        yield title, score
+
+
+def numbered_games(scores):
+    for number, score in enumerate(scores, 1):
+        yield f'Игра {number}', score
