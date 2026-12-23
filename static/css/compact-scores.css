@@ -1,0 +1,152 @@
+/* До измерения и при отключённом JavaScript на узких экранах доступен список. */
+[data-score-table][data-layout="compact"], [data-score-table][data-layout="table"] + .compact-scores {
+    display: none;
+}
+
+@media (max-width: 660px) {
+    [data-score-table]:not([data-layout]) {
+        display: none;
+    }
+}
+
+@media (min-width: 661px) {
+    [data-score-table]:not([data-layout]) + .compact-scores {
+        display: none;
+    }
+}
+
+.compact-scores {
+    font-size: 15px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+
+.score-titles, .compact-scores summary, .score-meta, .score-player {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.score-titles {
+    padding: 12px 16px;
+    background: var(--calendar);
+    color: var(--paper);
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.score-titles span:last-child {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.pair-position {
+    flex: 0 0 2ch;
+    text-align: center;
+    font-size: 14px;
+}
+
+.doubles .compact-scores :is(summary, .score-titles) {
+    gap: 10px;
+    padding-left: 12px;
+}
+
+.compact-scores details {
+    border-bottom: 1px solid var(--line);
+}
+
+.compact-scores .qualified {
+    background: var(--qualified);
+    box-shadow: inset 4px 0 var(--accent);
+}
+
+.compact-scores .cutoff {
+    border-color: var(--accent);
+}
+
+.compact-scores summary {
+    min-height: 54px;
+    padding: 14px 16px;
+    list-style: none;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.compact-scores summary::-webkit-details-marker {
+    display: none;
+}
+
+.score-name {
+    display: block;
+}
+
+.compact-scores summary strong {
+    margin-left: auto;
+    font-size: 17px;
+    color: var(--label);
+}
+
+.compact-scores summary::after {
+    content: "";
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin: -4px 2px 0;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.compact-scores details[open] summary::after {
+    margin-top: 4px;
+    transform: rotate(225deg);
+}
+
+.score-breakdown {
+    margin-inline: 16px;
+    padding-block: 10px 16px;
+    border-top: 1px solid var(--line);
+}
+
+.score-meta {
+    color: var(--muted);
+    font-size: 13px;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.score-player {
+    margin-block: 12px 2px;
+}
+
+.game-scores {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    margin: 10px 0 0;
+    text-align: center;
+}
+
+.game-scores div {
+    padding: 6px 2px;
+    background: var(--documents);
+}
+
+.game-scores dt {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.game-scores dd {
+    font-weight: bold;
+    margin: 2px 0 0;
+}
+
+@media (min-width: 520px) {
+    .game-scores:has(> div:nth-child(6)) {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}

@@ -1,0 +1,42 @@
+<div class="compact-scores">
+    <div class="score-titles">
+        {% if entries.0.players|length > 1 %}
+            <span class="pair-position">№</span><span>Состав пары</span><span>Сумма пары</span>
+        {% else %}
+            <span>Участник</span><span>Сумма</span>
+        {% endif %}
+    </div>
+    {% for entry in entries %}
+        <details{% if entry.players %} data-names="{% for player in entry.players %}{{ player.name }} {% endfor %}"{% endif %}
+                 {% if report and entry.seed <= report.cutoff %}class="qualified{% if entry.seed == report.cutoff %} cutoff{% endif %}"{% endif %}>
+            <summary>
+                {% if entry.players|length > 1 %}
+                    <span class="pair-position" aria-label="Место в квалификации">{{ entry.seed }}</span>
+                {% endif %}
+                <span>
+                    {% for player in entry.players %}
+                        <span class="score-name">{{ player.name }}</span>
+                    {% empty %}
+                        {{ entry.name }}
+                    {% endfor %}
+                </span>
+                <strong>{{ entry.total }}</strong>
+            </summary>
+            <div class="score-breakdown">
+                <div class="score-meta">
+                    <span>{{ forloop.counter }}-е место</span>
+                    {% if entry.average != None %}<span>Средний{% if entry.players|length > 1 %} пары{% endif %} <b>{{ entry.average|floatformat:1 }}</b></span>{% endif %}
+                </div>
+                {% for player in entry.players %}
+                    {% if entry.players|length > 1 %}
+                        <div class="score-player"><b>{{ player.name }}</b><b>{{ player.total }}</b></div>
+                    {% endif %}
+                    <div class="score-meta">{{ player.grade }} · {{ player.city }}</div>
+                    {% include "includes/game_scores.html" with games=player.games %}
+                {% empty %}
+                    {% include "includes/game_scores.html" with games=entry.games %}
+                {% endfor %}
+            </div>
+        </details>
+    {% endfor %}
+</div>

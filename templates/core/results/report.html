@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ item.title }} — ФБКО{% endblock %}
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'css/protocol.css' %}">
+    <link rel="stylesheet" href="{% static 'css/compact-scores.css' %}">
+{% endblock %}
+
+{% block content %}
+<article class="container report {% block discipline %}{% endblock %}">
+    {% include "includes/breadcrumbs.html" %}
+    <header class="report-hero">
+        <div>
+            <div class="report-meta">
+                <span class="label">{% block format %}{% endblock %}</span>
+                <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"j E Y" }}</time>
+            </div>
+            <h1>{{ item.title }}</h1>
+            <p>{{ item.body }}</p>
+        </div>
+        <aside class="scoreboard" aria-label="Результат финала">
+            <div class="score-heading">
+                <h2>Финал</h2>
+                <span>{{ event.city }} · {{ event.date|date:"j E" }}</span>
+            </div>
+            {% for side in report.final.sides %}
+                <div class="score-side{% if side.entry == report.final.winner %} champion{% endif %}">
+                    {% if side.entry == report.final.winner %}
+                        <svg width="28" height="28" viewBox="0 0 28 28" aria-label="Победитель" role="img">
+                            <path d="M6 3h16v6c0 6-4 10-8 10s-8-4-8-10zM6 6H2c0 6 2 8 6 8m14-8h4c0 6-2 8-6 8M14 19v5m-6 1h12"/>
+                        </svg>
+                    {% endif %}
+                    <strong>{% for player in side.entry.players %}{{ player.name }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</strong>
+                    <b>{{ side.score }}</b>
+                </div>
+            {% endfor %}
+        </aside>
+    </header>
+
+    <div id="results" class="protocol">
+        <nav class="stage-links" aria-label="Этапы турнира">
+            <a href="#qualification">Квалификация</a>
+            <a href="#playoffs">Стыковые матчи</a>
+        </nav>
+        <section id="qualification" aria-label="Квалификация">
+            <div class="qualification-tools">
+                <p>{% block rules %}{% endblock %}</p>
+                <label class="player-search" hidden>
+                    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                    </svg>
+                    <input type="search" aria-label="Найти игрока" placeholder="Поиск игрока">
+                </label>
+            </div>
+            <div class="scores" data-score-table tabindex="0" role="region" aria-label="Результаты квалификации">
+                <table aria-label="Результаты квалификации">
+                    <thead>
+                        <tr>
+                            <th scope="col" aria-label="Место">№</th>
+                            <th scope="col" class="athlete">{% block participant %}{% endblock %}</th>
+                            <th scope="col" class="grade">Разряд</th>
+                            {% for game in report.rows.0.players.0.games %}
+                                <th scope="col" aria-label="Игра {{ forloop.counter }}">Игра {{ forloop.counter }}</th>
+                            {% endfor %}
+                            {% block total_head %}{% endblock %}
+                        </tr>
+                    </thead>
+                    {% for entry in report.rows %}
+                        <tbody data-names="{% for player in entry.players %}{{ player.name }} {% endfor %}"
+                               class="{% if entry.seed <= report.cutoff %}qualified{% endif %}{% if entry.seed == report.cutoff %} cutoff{% endif %}">
+                            {% block entry %}{% endblock %}
+                        </tbody>
+                    {% endfor %}
+                </table>
+            </div>
+            {% include "includes/compact_scores.html" with entries=report.rows %}
+            <p class="no-player" hidden role="status">Игроков с таким именем или фамилией нет.</p>
+            <div class="table-note">
+                <span>{% block advance %}{% endblock %}</span>
+                <a class="arrow" href="#playoffs">К стыковым матчам</a>
+            </div>
+        </section>
+        <section id="playoffs" aria-label="Стыковые матчи">
+            <p class="playoff-note">{% block playoff_note %}{% endblock %} Номер слева — место в квалификации.</p>
+            <div class="bracket">
+                {% for title, matches in report.rounds %}
+                    <section class="round{% if forloop.last %} final{% endif %}">
+                        <h2>{{ title }}</h2>
+                        <div class="matches">
+                            {% for match in matches %}
+                                <div class="fixture">
+                                    {% include "core/results/match.html" %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+                {% endfor %}
+                {% if report.bronze %}
+                    <section class="bronze">
+                        <h2>Матч за 3-е место</h2>
+                        {% include "core/results/match.html" with match=report.bronze %}
+                    </section>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+    {% if item.protocol %}
+        {% include "includes/protocol_download.html" %}
+    {% endif %}
+</article>
+{% endblock %}
+{% block scripts %}
+    <script src="{% static 'js/protocol.js' %}"></script>
+    <script src="{% static 'js/compact-scores.js' %}"></script>
+{% endblock %}

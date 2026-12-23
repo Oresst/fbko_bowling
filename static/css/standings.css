@@ -7,25 +7,8 @@
     color: var(--text);
 }
 
-.standings-header, .standings-header a {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    font-weight: bold;
-}
-
 .standings-header {
-    justify-content: space-between;
     margin-bottom: 16px;
-}
-
-.standings-header a {
-    min-height: 44px;
-}
-
-.standings-header svg {
-    color: var(--accent);
 }
 
 .standings-scroll {
@@ -84,28 +67,4 @@
 .standings td:last-child {
     font-weight: bold;
     color: var(--label);
-}
-
-.standings small {
-    display: block;
-    margin-top: 10px;
-    color: var(--muted);
-}
-
-@media (max-width: 660px) {
-    .standings table {
-        font-size: 13px;
-    }
-
-    .standings td, .standings th {
-        padding: 11px 5px;
-    }
-
-    .standings th:nth-child(2) {
-        min-width: 7rem;
-    }
-
-    .standings thead span {
-        display: none;
-    }
 }

@@ -1,17 +1,12 @@
 <section id="results" class="standings" aria-labelledby="results-title">
-    <div class="standings-header">
-        <h2 id="results-title">Результаты турнира</h2>
-        <a href="{% url 'core:results_csv' item.event_slug %}" download>
-            {% include "includes/download_icon.html" %} Скачать CSV
-        </a>
-    </div>
-    <div class="standings-scroll" tabindex="0" role="region" aria-label="Таблица результатов">
+    <h2 class="standings-header" id="results-title">Результаты турнира</h2>
+    <div class="standings-scroll" data-score-table tabindex="0" role="region" aria-label="Таблица результатов">
         <table aria-labelledby="results-title">
             <thead>
                 <tr>
                     <th scope="col">Место</th>
                     <th scope="col">Участники</th>
-                    {% for game in standings.0.games %}<th scope="col" aria-label="Игра {{ forloop.counter }}"><span>Игра </span>{{ forloop.counter }}</th>{% endfor %}
+                    {% for game in standings.0.games %}<th scope="col" aria-label="Игра {{ forloop.counter }}">Игра {{ forloop.counter }}</th>{% endfor %}
                     <th scope="col">Сумма</th>
                 </tr>
             </thead>
@@ -27,5 +22,5 @@
             </tbody>
         </table>
     </div>
-    <small>Данные для примера</small>
+    {% include "includes/compact_scores.html" with entries=standings %}
 </section>

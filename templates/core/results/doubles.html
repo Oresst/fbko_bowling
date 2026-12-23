@@ -1,0 +1,25 @@
+{% extends "core/results/report.html" %}
+{% block discipline %}doubles{% endblock %}
+{% block format %}Парные соревнования{% endblock %}
+{% block rules %}{{ report.rows|length }} пар · По 6 игр у каждого. <strong>Четыре лучшие пары</strong> по сумме 12 игр выходят в полуфинал.{% endblock %}
+{% block participant %}Состав пары{% endblock %}
+{% block total_head %}
+    <th scope="col">Личная<br>сумма</th>
+    <th scope="col" class="total">Сумма<br>пары</th>
+    <th scope="col">Средний<br>пары</th>
+{% endblock %}
+{% block entry %}
+    {% for player in entry.players %}
+        <tr>
+            {% if forloop.first %}<td class="seed" rowspan="2">{{ entry.seed }}</td>{% endif %}
+            {% include "core/results/player.html" %}
+            <td>{{ player.total }}</td>
+            {% if forloop.first %}
+                <td class="total" rowspan="2">{{ entry.total }}</td>
+                <td rowspan="2">{{ entry.average|floatformat:1 }}</td>
+            {% endif %}
+        </tr>
+    {% endfor %}
+{% endblock %}
+{% block advance %}Пары, вышедшие в полуфинал{% endblock %}
+{% block playoff_note %}Каждый играет одну игру. Счёт пары равен сумме очков обоих игроков.{% endblock %}

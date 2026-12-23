@@ -1,0 +1,19 @@
+{% extends "core/results/report.html" %}
+{% block discipline %}singles{% endblock %}
+{% block format %}Личные соревнования{% endblock %}
+{% block rules %}{{ report.rows|length }} участников · 6 игр. <strong>Восемь лучших</strong> выходят в четвертьфинал.{% endblock %}
+{% block participant %}Спортсмен{% endblock %}
+{% block total_head %}
+    <th scope="col" class="total">Сумма</th>
+    <th scope="col">Средний</th>
+{% endblock %}
+{% block entry %}
+    <tr>
+        <td class="seed">{{ entry.seed }}</td>
+        {% include "core/results/player.html" with player=entry.players.0 %}
+        <td class="total">{{ entry.total }}</td>
+        <td>{{ entry.average|floatformat:1 }}</td>
+    </tr>
+{% endblock %}
+{% block advance %}Участники четвертьфинала{% endblock %}
+{% block playoff_note %}В каждом матче победителя определяет одна игра.{% endblock %}

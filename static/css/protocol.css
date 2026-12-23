@@ -1,0 +1,523 @@
+.report {
+    padding-block: 34px 56px;
+    font-variant-numeric: tabular-nums;
+    --qualified: color-mix(in srgb, var(--accent) 7%, var(--background));
+}
+
+.report-hero {
+    display: grid;
+    grid-template-columns: 1.65fr 1fr;
+    align-items: center;
+    gap: clamp(28px, 5vw, 76px);
+    padding-block: 12px 38px;
+}
+
+.report-meta, .score-heading, .score-side, .stage-links, .qualification-tools,
+.player-search, .table-note, .match-player {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.report-meta, .table-note, .playoff-note, .qualification-tools {
+    color: var(--muted);
+    font-size: 15px;
+}
+
+.report-meta {
+    flex-wrap: wrap;
+    gap: 4px 18px;
+}
+
+.report h1 {
+    margin-block: 14px 18px;
+    font-size: clamp(36px, 4vw, 56px);
+    text-wrap: balance;
+}
+
+.report-hero p {
+    font-size: 18px;
+    line-height: 1.55;
+}
+
+.scoreboard {
+    padding: 20px 26px;
+    color: var(--paper);
+    background: var(--calendar);
+    border-top: 4px solid var(--accent);
+}
+
+.score-heading, .table-note, .match-player {
+    justify-content: space-between;
+}
+
+.score-heading {
+    color: #b7c7ce;
+    font-size: 14px;
+    padding-bottom: 12px;
+}
+
+.scoreboard h2 {
+    font-size: 26px;
+    color: var(--paper);
+}
+
+.score-side {
+    border-top: 1px solid #40515c;
+    font-size: clamp(16px, 1.45vw, 21px);
+    line-height: 1.35;
+    padding: 12px 0 12px 42px;
+}
+
+.score-side:last-child {
+    padding-bottom: 0;
+}
+
+.score-side b {
+    margin-left: auto;
+    font: 700 42px/1.1 var(--heading);
+}
+
+.champion {
+    padding-left: 0;
+}
+
+.champion svg {
+    flex: none;
+    stroke-linejoin: round;
+}
+
+.champion svg, .champion b {
+    color: var(--accent);
+}
+
+.protocol {
+    scroll-margin-top: 16px;
+}
+
+.protocol section[id] {
+    scroll-margin-top: 94px;
+}
+
+.stage-links {
+    gap: clamp(16px, 3vw, 40px);
+    border-bottom: 1px solid var(--line);
+}
+
+.stage-links a {
+    font: 700 clamp(24px, 3vw, 34px)/1.2 var(--heading);
+    text-transform: uppercase;
+    padding: 8px 0 16px;
+    border-bottom: 4px solid transparent;
+    margin-bottom: -1px;
+    color: var(--muted);
+}
+
+.stage-links [aria-current="location"] {
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+.stage-links a:hover, .report a.arrow:hover {
+    color: var(--label);
+}
+
+.qualification-tools {
+    padding-block: 20px;
+    flex-wrap: wrap;
+}
+
+.qualification-tools p {
+    flex: 1 1 350px;
+}
+
+.qualification-tools strong, .report a.arrow {
+    color: var(--text);
+    font-weight: bold;
+}
+
+.player-search {
+    position: relative;
+}
+
+.player-search svg {
+    position: absolute;
+    left: 12px;
+    pointer-events: none;
+}
+
+.player-search input {
+    appearance: none;
+    background: var(--documents);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: var(--button-radius);
+    font: 16px/1.25 Arial, sans-serif;
+    padding: 11px 8px 11px 38px;
+    width: 218px;
+}
+
+.player-search input::placeholder {
+    color: var(--muted);
+}
+
+/* У каждой пары свой tbody. Вся пара остаётся на экране при поиске. */
+.scores {
+    max-height: 66vh;
+    overflow: auto;
+    border-bottom: 1px solid var(--line);
+}
+
+.scores table {
+    width: 100%;
+    border-spacing: 0;
+    text-align: center;
+    font-size: 16px;
+}
+
+.scores th, .scores td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--row, var(--background));
+    line-height: 1.3;
+}
+
+.scores td {
+    white-space: nowrap;
+}
+
+.scores .athlete {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 190px;
+    text-align: left;
+}
+
+.scores small {
+    display: block;
+    font-weight: normal;
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.scores thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding-block: 14px;
+    background: var(--calendar);
+    color: var(--paper);
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.scores thead .athlete {
+    z-index: 3;
+}
+
+.scores .total {
+    font-weight: bold;
+    color: var(--label);
+}
+
+.scores thead .total {
+    color: #ff966e;
+}
+
+.seed {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.qualified {
+    --row: var(--qualified);
+}
+
+.qualified .seed {
+    box-shadow: inset 4px 0 var(--accent);
+    color: var(--text);
+}
+
+.doubles {
+    --pair-line: color-mix(in srgb, var(--muted) 48%, var(--background));
+}
+
+.doubles .scores tbody tr:last-child > *,
+.doubles .scores tbody [rowspan],
+.doubles .compact-scores details {
+    border-bottom: 2px solid var(--pair-line);
+}
+
+.doubles .scores tbody tr:first-child > :not([rowspan]) {
+    border-bottom-style: dashed;
+}
+
+.doubles .cutoff {
+    --pair-line: var(--accent);
+}
+
+.cutoff tr:last-child > *, .cutoff [rowspan] {
+    border-color: var(--accent);
+}
+
+.scores tbody:hover {
+    --row: color-mix(in srgb, var(--accent) 14%, var(--background));
+}
+
+.no-player {
+    padding-block: 18px;
+}
+
+.table-note {
+    margin-top: 18px;
+    flex-wrap: wrap;
+}
+
+.table-note span {
+    padding-left: 10px;
+    border-left: 4px solid var(--accent);
+}
+
+/* Стыковые матчи */
+.playoff-note {
+    margin-block: 24px;
+}
+
+.bracket {
+    --gap: clamp(22px, 3vw, 42px);
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--gap);
+    position: relative;
+}
+
+.round {
+    display: flex;
+    flex-direction: column;
+}
+
+.round h2, .bronze h2 {
+    font-size: 26px;
+    margin-bottom: 16px;
+}
+
+.matches {
+    display: grid;
+    flex: 1;
+    grid-auto-rows: 1fr;
+}
+
+.fixture {
+    display: grid;
+    align-items: center;
+    padding-block: 9px;
+    position: relative;
+}
+
+.round:not(.final) .fixture::after, .round + .round .fixture::before {
+    content: "";
+    position: absolute;
+    width: calc(var(--gap) / 2);
+    height: 50%;
+    border: solid var(--muted);
+    border-width: 1px 1px 0 0;
+    top: 50%;
+    left: 100%;
+}
+
+.round:not(.final) .fixture:nth-child(even)::after {
+    border-width: 0 1px 1px 0;
+    top: 0;
+}
+
+.round + .round .fixture::before {
+    left: auto;
+    right: 100%;
+    height: 0;
+    border-width: 1px 0 0;
+}
+
+.match {
+    background: var(--documents);
+    border: 1px solid var(--line);
+}
+
+.side {
+    display: grid;
+    grid-template-columns: 24px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 16px;
+}
+
+.side + .side {
+    border-top: 1px solid var(--line);
+}
+
+.side strong {
+    font: 700 26px/1.2 var(--heading);
+}
+
+.side.won {
+    font-weight: bold;
+    box-shadow: inset 4px 0 var(--accent);
+    background: var(--qualified);
+}
+
+.match-player small {
+    color: var(--muted);
+    font-size: 15px;
+}
+
+.doubles .side {
+    padding-block: 14px;
+    column-gap: 20px;
+}
+
+.doubles .match-player + .match-player {
+    margin-top: 5px;
+}
+
+.round.final .match {
+    border-color: var(--calendar);
+    background: var(--calendar);
+    color: var(--paper);
+}
+
+.round.final .seed, .round.final small {
+    color: #bccbd2;
+}
+
+.round.final .side {
+    border-color: #40515c;
+    background: none;
+}
+
+.round.final .won strong {
+    color: var(--accent);
+}
+
+.bronze {
+    position: absolute;
+    bottom: 9px;
+    right: 0;
+    width: calc((100% - 2 * var(--gap)) / 3);
+}
+
+@media (max-width: 980px) {
+    .report-hero {
+        grid-template-columns: 1.3fr 1fr;
+    }
+
+    .scoreboard {
+        padding-inline: 16px;
+    }
+
+    .scores th, .scores td {
+        padding-inline: 8px;
+    }
+
+    .side, .doubles .side {
+        column-gap: 7px;
+        padding-inline: 10px;
+        grid-template-columns: 18px 1fr auto;
+        font-size: 15px;
+    }
+
+    .bracket {
+        --gap: 18px;
+    }
+}
+
+@media (max-width: 800px) {
+    .report-hero {
+        grid-template-columns: auto;
+        padding-block: 4px 18px;
+        gap: 20px;
+    }
+
+    .score-side {
+        padding-block: 8px;
+    }
+
+    .score-side b {
+        font-size: 34px;
+    }
+
+    .qualification-tools p {
+        flex-basis: 100%;
+    }
+
+    .bracket {
+        display: block;
+    }
+
+    .fixture {
+        padding-block: 5px;
+    }
+
+    .fixture::after, .fixture::before {
+        display: none;
+    }
+
+    .round + .round, .bronze {
+        position: static;
+        margin-top: 22px;
+        width: auto;
+    }
+
+    .round h2, .bronze h2 {
+        margin-bottom: 6px;
+    }
+}
+
+@media (max-width: 660px) {
+    .report {
+        padding-block: 24px 40px;
+    }
+
+    .report-meta, .qualification-tools, .playoff-note {
+        font-size: 14px;
+    }
+
+    .report h1 {
+        font-size: clamp(29px, 8.4vw, 38px);
+        margin-block: 10px 12px;
+    }
+
+    .report-hero p {
+        font-size: 16px;
+    }
+
+    .scoreboard {
+        padding-block: 12px;
+    }
+
+    .score-heading {
+        padding-bottom: 8px;
+    }
+
+    .stage-links a {
+        font-size: clamp(17px, 5.4vw, 24px);
+        padding-bottom: 12px;
+    }
+
+    .qualification-tools {
+        gap: 10px;
+        padding-block: 14px;
+    }
+
+    .player-search {
+        flex: 1;
+    }
+
+    .player-search input {
+        width: 100%;
+        min-width: 0;
+        padding-inline: 34px 2px;
+    }
+}

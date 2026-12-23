@@ -1,14 +1,13 @@
-import csv
 from calendar import Calendar
 from itertools import groupby
 
 from django.core.paginator import Paginator
-from django.http import Http404, HttpResponse, QueryDict
+from django.http import Http404, QueryDict
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from . import content
+from . import content, protocols
 
 
 def _news_by_category(request):
@@ -103,11 +102,15 @@ def archive(request):
     })
 
 
+def _has_results(slug):
+    return slug in protocols.REPORTS or bool(content.RESULTS.get(slug))
+
+
 def _result_articles():
     return {
         article['event_slug']: article['slug']
         for article in content.NEWS
-        if article.get('event_slug') and content.RESULTS.get(article['event_slug'])
+        if _has_results(article.get('event_slug'))
     }
 
 
@@ -118,19 +121,26 @@ def article(request, slug):
 
     context = {
         'item': item,
+        'current': None if item['category'] == 'tournaments' else item['title'],
         'parent': 'Все новости',
         'parent_url': reverse('core:archive', query=request.GET),
     }
     event_slug = item.get('event_slug')
-    if content.RESULTS.get(event_slug):
+    template = 'core/detail.html'
+    if event_slug in protocols.REPORTS:
+        report = protocols.REPORTS[event_slug]()
+        template = report['template']
+        context['report'] = report
+        context['event'] = next(event for event in content.EVENTS if event['slug'] == event_slug)
+    elif content.RESULTS.get(event_slug):
         context['standings'] = _standings(event_slug)
-        if request.GET.get('from') == 'results':
-            context['parent'] = 'Результаты'
-            year = request.GET.get('year')
-            context['parent_url'] = reverse(
-                'core:results', query={'year': year} if year else None, fragment=event_slug,
-            )
-    return render(request, 'core/detail.html', context)
+    if request.GET.get('from') == 'results' and _has_results(event_slug):
+        context['parent'] = 'Результаты'
+        year = request.GET.get('year')
+        context['parent_url'] = reverse(
+            'core:results', query={'year': year} if year else None, fragment=event_slug,
+        )
+    return render(request, template, context)
 
 
 def documents(request):
@@ -176,18 +186,3 @@ def results(request):
             for event in sorted(events, key=lambda event: event['date'], reverse=True)
         ],
     })
-
-
-def results_csv(request, slug):
-    if not content.RESULTS.get(slug):
-        raise Http404
-    response = HttpResponse(content_type='text/csv; charset=utf-8')
-    response['Content-Disposition'] = f'attachment; filename="{slug}.csv"'
-    response.write('\ufeff')
-    writer = csv.writer(response, delimiter=';')
-    rows = _standings(slug)
-    games = [f'Игра {n}' for n in range(1, len(rows[0]['games']) + 1)]
-    writer.writerow(['Место', 'Участники', *games, 'Сумма'])
-    for place, row in enumerate(rows, 1):
-        writer.writerow([place, row['name'], *row['games'], row['total']])
-    return response

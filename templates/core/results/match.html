@@ -1,0 +1,13 @@
+<div class="match">
+    {% for side in match.sides %}
+        <div class="side{% if side.entry == match.winner %} won{% endif %}">
+            <span class="seed">{{ side.entry.seed }}</span>
+            <div>
+                {% for player, score in side.players %}
+                    <div class="match-player">{{ player.name }}{% if side.players|length > 1 %}<small>{{ score }}</small>{% endif %}</div>
+                {% endfor %}
+            </div>
+            <strong>{{ side.score }}</strong>
+        </div>
+    {% endfor %}
+</div>

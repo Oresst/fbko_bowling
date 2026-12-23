@@ -1,11 +1,17 @@
 {% extends "core/page.html" %}
 {% load static %}
 {% block extra_head %}
-    {% if standings %}<link rel="stylesheet" href="{% static 'css/standings.css' %}">{% endif %}
+    {% if standings %}
+        <link rel="stylesheet" href="{% static 'css/standings.css' %}">
+        <link rel="stylesheet" href="{% static 'css/compact-scores.css' %}">
+    {% endif %}
+{% endblock %}
+{% block scripts %}
+    {% if standings %}<script src="{% static 'js/compact-scores.js' %}"></script>{% endif %}
 {% endblock %}
 {% block page_title %}{{ item.title }}{% endblock %}
 {% block body %}
-    {% include "includes/breadcrumbs.html" with current=item.title %}
+    {% include "includes/breadcrumbs.html" %}
     <div class="meta">
         <span class="label">{{ item.tag }}</span>
         <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E Y" }}</time>
@@ -16,5 +22,9 @@
     {% if standings %}
         {% include "core/standings.html" %}
     {% endif %}
-    <a class="arrow" href="{% url 'core:documents' %}">Документы</a>
+    {% if item.protocol %}
+        {% include "includes/protocol_download.html" %}
+    {% else %}
+        <a class="arrow" href="{% url 'core:documents' %}">Документы</a>
+    {% endif %}
 {% endblock %}

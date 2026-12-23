@@ -297,7 +297,7 @@ svg {
 }
 
 .categories a:hover, .lead h2 a:hover, .news-list a:hover .headline,
-.archive-link:hover, .documents a:hover strong, .doc-heading a:hover, .page a:hover {
+.archive-link:hover, .documents a:hover strong, .doc-heading a:hover, .page a:not(.button):hover {
     color: var(--label);
 }
 
@@ -716,6 +716,22 @@ svg {
     color: var(--label);
 }
 
+.protocol-download {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+}
+
+.protocol-download .button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 16px;
+}
+
 .page .news-list a {
     min-height: auto;
     padding-block: 22px;
@@ -1085,6 +1101,10 @@ svg {
 }
 
 @media (max-width: 660px) {
+    .protocol-download .button {
+        width: 100%;
+    }
+
     .header-inner {
         min-height: 67px;
     }

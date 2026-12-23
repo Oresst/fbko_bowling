@@ -12,7 +12,6 @@ urlpatterns = [
     path('calendar/', views.calendar, name='calendar'),
     path('documents/', views.documents, name='documents'),
     path('results/', views.results, name='results'),
-    path('results/<slug:slug>.csv', views.results_csv, name='results_csv'),
     path('about/', TemplateView.as_view(template_name='core/about.html'), name='about'),
     path('contacts/', TemplateView.as_view(template_name='core/contacts.html'), name='contacts'),
     path('privacy/', TemplateView.as_view(template_name='core/privacy.html'), name='privacy'),

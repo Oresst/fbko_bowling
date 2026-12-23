@@ -1,0 +1,5 @@
+<dl class="game-scores">
+    {% for score in games %}
+        <div><dt>Игра {{ forloop.counter }}</dt><dd>{{ score }}</dd></div>
+    {% endfor %}
+</dl>

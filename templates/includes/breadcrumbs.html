@@ -2,6 +2,6 @@
     <ol>
         <li><a href="{% url 'core:home' %}">Главная</a></li>
         {% if parent_url %}<li><a href="{{ parent_url }}">{{ parent }}</a></li>{% endif %}
-        <li aria-current="page">{{ current }}</li>
+        {% if current %}<li aria-current="page">{{ current }}</li>{% endif %}
     </ol>
 </nav>

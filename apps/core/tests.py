@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.staticfiles import finders
@@ -6,7 +7,7 @@ from django.templatetags.static import static
 from django.test import SimpleTestCase
 from django.urls import reverse
 
-from . import content
+from . import content, protocols
 
 
 class HomePageTests(SimpleTestCase):
@@ -110,7 +111,10 @@ class ResultTests(SimpleTestCase):
 
     def test_all_results_have_their_own_report(self):
         response = self.client.get('/results/')
-        self.assertEqual(len(response.context['tournaments']), len(content.RESULTS))
+        self.assertCountEqual(
+            [event['slug'] for event in response.context['tournaments']],
+            [*content.RESULTS, *protocols.REPORTS],
+        )
         for event in response.context['tournaments']:
             with self.subTest(slug=event['slug']):
                 article_url = reverse('core:article', args=[event['article_slug']])
@@ -118,29 +122,108 @@ class ResultTests(SimpleTestCase):
                 article = self.client.get(article_url, {'from': 'results'})
                 self.assertContains(article, '<table', count=1)
                 self.assertContains(article, f'href="/results/#{event["slug"]}"')
-                self.assertContains(article, content.RESULTS[event['slug']][0][0])
+                if event['slug'] in content.RESULTS:
+                    self.assertContains(article, content.RESULTS[event['slug']][0][0])
+                else:
+                    self.assertContains(article, 'id="playoffs"')
         self.assertNotContains(self.client.get('/news/junior-team/'), '<table')
 
-    def test_article_results_and_csv(self):
+    def test_article_results(self):
         response = self.client.get('/news/cup-first-stage/?from=results&year=2026')
         self.assertContains(response, 'href="/results/?year=2026#cup-first-stage"')
         self.assertContains(response, 'Алексей Орлов')
-        self.assertContains(response, '<td>712</td>')
-        self.assertContains(response, 'href="/results/cup-first-stage.csv"')
-        download = self.client.get('/results/cup-first-stage.csv')
-        self.assertEqual(download['Content-Type'], 'text/csv; charset=utf-8')
-        self.assertIn('1;Алексей Орлов;236;244;232;712', download.content.decode('utf-8-sig'))
-        self.assertEqual(self.client.get('/results/unknown.csv').status_code, 404)
+        self.assertTemplateUsed(response, 'core/results/singles.html')
+        self.assertContains(response, '<td class="total">1095</td>')
+        self.assertContains(response, 'Матч за 3-е место')
+        self.assertContains(response, '182,5')
 
-    @patch.dict(content.RESULTS, {'cup-first-stage': [('Участник', *([200] * 12))]})
-    def test_long_series_in_article_and_csv(self):
-        article = self.client.get('/news/cup-first-stage/')
+    def test_protocol_downloads(self):
+        for item in content.NEWS:
+            with self.subTest(slug=item['slug']):
+                response = self.client.get(reverse('core:article', args=[item['slug']]))
+                self.assertContains(response, '>Все новости</a>', count=1)
+                self.assertNotContains(response, 'Скачать CSV')
+                if item['category'] == 'tournaments':
+                    self.assertContains(response, 'Скачать протокол (PDF)', count=1)
+                    self.assertContains(response, f'href="{static(item["protocol"])}" download')
+                    self.assertTrue(Path(finders.find(item['protocol'])).read_bytes().startswith(b'%PDF-'))
+                else:
+                    self.assertNotContains(response, 'Скачать протокол')
+        self.assertEqual(self.client.get('/results/cup-first-stage.csv').status_code, 404)
+
+    def test_doubles_report(self):
+        response = self.client.get('/news/doubles-final/')
+        self.assertTemplateUsed(response, 'core/results/doubles.html')
+        self.assertContains(response, 'class="total" rowspan="2">2230</td>')
+        self.assertContains(response, '185,8')
+        self.assertNotContains(response, '1/4 финала')
+        self.assertNotContains(response, 'Матч за 3-е место')
+        self.assertContains(response, 'aria-label="Место в квалификации">2</span>')
+        self.assertContains(response, 'class="pair-position"', count=17)
+
+    def test_compact_scores(self):
+        for slug, entries, games in [
+            ('cup-first-stage', 30, 180),
+            ('doubles-final', 16, 192),
+            ('junior-league', 3, 9),
+            ('winter-pairs', 3, 9),
+        ]:
+            with self.subTest(slug=slug):
+                response = self.client.get(f'/news/{slug}/')
+                self.assertTemplateUsed(response, 'includes/compact_scores.html')
+                self.assertContains(response, static('js/compact-scores.js'))
+                self.assertContains(response, static('css/compact-scores.css'))
+                self.assertContains(response, '<summary>', count=entries)
+                self.assertContains(response, '<dd>', count=games)
+        self.assertNotContains(self.client.get('/news/junior-team/'), 'compact-scores')
+
+    def test_compact_pair_has_one_summary_and_two_series(self):
+        response = self.client.get('/news/doubles-final/')
+        pair = response.content.decode().split('<summary>', 1)[1].split('</details>', 1)[0]
+        summary, breakdown = pair.split('</summary>')
+        self.assertIn('Вера Климова', summary)
+        self.assertIn('Игорь Минин', summary)
+        self.assertIn('<strong>2230</strong>', summary)
+        self.assertNotIn('Калуга', summary)
+        self.assertIn('<b>1209</b>', breakdown)
+        self.assertIn('<b>1021</b>', breakdown)
+        self.assertEqual(breakdown.count('<dt>Игра 6</dt>'), 2)
+
+    def test_qualification_and_progression(self):
+        for build, size, count, cutoff, winner in [
+            (protocols.singles, 1, 30, 8, 'Алексей Орлов'),
+            (protocols.doubles, 2, 16, 4, 'Анна Белова'),
+        ]:
+            with self.subTest(report=build.__name__):
+                report = build()
+                rows = report['rows']
+                self.assertEqual(len(rows), count)
+                self.assertEqual(report['cutoff'], cutoff)
+                self.assertEqual(rows, sorted(rows, key=lambda row: row.total, reverse=True))
+                for row in rows:
+                    self.assertEqual(len(row.players), size)
+                    self.assertTrue(all(len(player.games) == 6 for player in row.players))
+                seeds = list(range(1, cutoff + 1))
+                for title, matches in report['rounds']:
+                    self.assertCountEqual(
+                        [side['entry'].seed for match in matches for side in match['sides']], seeds, title,
+                    )
+                    for match in matches:
+                        self.assertEqual(match['winner'], max(match['sides'], key=lambda side: side['score'])['entry'])
+                    seeds = [match['winner'].seed for match in matches]
+                self.assertEqual(len(seeds), 1)
+                self.assertEqual(report['final']['winner'].players[0].name, winner)
+                if size == 1:
+                    self.assertCountEqual(
+                        [side['entry'].seed for side in report['bronze']['sides']],
+                        [match['loser'].seed for match in report['rounds'][1][1]],
+                    )
+
+    @patch.dict(content.RESULTS, {'junior-new-year': [('Участник', *([200] * 12))]})
+    def test_long_series_in_article(self):
+        article = self.client.get('/news/junior-league/')
         self.assertContains(article, 'aria-label="Игра 12"')
         self.assertContains(article, '<td>2400</td>')
-        download = self.client.get('/results/cup-first-stage.csv')
-        header, row = download.content.decode('utf-8-sig').splitlines()
-        self.assertTrue(header.endswith('Игра 12;Сумма'))
-        self.assertEqual(row.split(';'), ['1', 'Участник'] + ['200'] * 12 + ['2400'])
 
 
 class BreadcrumbTests(SimpleTestCase):
@@ -154,8 +237,16 @@ class BreadcrumbTests(SimpleTestCase):
                 self.assertNotContains(response, 'href="/privacy/"')
         article = self.client.get('/news/cup-first-stage/?category=tournaments&page=2')
         self.assertContains(article, '<a href="/news/?category=tournaments&amp;page=2">Все новости</a>')
-        self.assertContains(article, f'<li aria-current="page">{content.NEWS[0]["title"]}</li>')
         self.assertContains(article, 'id="results"')
+        for item in content.NEWS:
+            with self.subTest(slug=item['slug']):
+                response = self.client.get(reverse('core:article', args=[item['slug']]))
+                self.assertContains(response, f'<h1>{item["title"]}</h1>')
+                current = f'<li aria-current="page">{item["title"]}</li>'
+                if item['category'] == 'tournaments':
+                    self.assertNotContains(response, current)
+                else:
+                    self.assertContains(response, current)
 
 
 class CalendarTests(SimpleTestCase):
