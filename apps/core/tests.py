@@ -598,11 +598,9 @@ class BreadcrumbTests(SimpleTestCase):
             with self.subTest(slug=item['slug']):
                 response = self.client.get(reverse('core:article', args=[item['slug']]))
                 self.assertContains(response, f'<h1>{item["title"]}</h1>')
-                current = f'<li aria-current="page">{item["title"]}</li>'
-                if item['category'] == 'tournaments':
-                    self.assertNotContains(response, current)
-                else:
-                    self.assertContains(response, current)
+                crumbs = response.content.decode().split('<nav class="breadcrumbs"', 1)[1].split('</nav>', 1)[0]
+                self.assertIn('>Все новости</a>', crumbs)
+                self.assertNotIn(item['title'], crumbs)
 
 
 class CalendarTests(SimpleTestCase):

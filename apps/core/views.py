@@ -140,7 +140,6 @@ def article(request, slug):
     archive_filters.pop('division', None)
     context = {
         'item': item,
-        'current': None if item['category'] == 'tournaments' else item['title'],
         'parent': 'Все новости',
         'parent_url': reverse('core:archive', query=archive_filters),
     }
