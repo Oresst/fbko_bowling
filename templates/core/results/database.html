@@ -1,0 +1,40 @@
+<section id="results" class="standings">
+    <h2>{{ item.tournament.title }}</h2>
+    <p>{{ item.tournament.starts_on|date:"j E Y" }} · {{ item.tournament.venue }} · {{ item.tournament.protocol.get_tournament_type_display }}</p>
+    {% include "core/results/divisions.html" with stage="results" %}
+    {% for table in tables %}
+        <h3>{{ table.label }}</h3>
+        <div class="standings-scroll" tabindex="0">
+            <table>
+                <thead><tr>
+                    <th>{% if table.qualification %}№{% else %}Матч{% endif %}</th>
+                    <th>Участники</th><th>Игры</th><th>Сумма</th>
+                    {% if table.qualification and table.rows.0.rounds %}<th>Очки</th>{% endif %}
+                    {% if not table.qualification %}<th>Исход</th>{% endif %}
+                    <th>Место в турнире</th>
+                </tr></thead>
+                <tbody>
+                    {% for row in table.rows %}
+                        <tr>
+                            <td>{% if table.qualification %}{{ forloop.counter }}{% else %}{{ row.result.match_no }}{% endif %}</td>
+                            <th scope="row">{{ row.names|join:", " }}</th>
+                            <td>{{ row.games|join:" · " }}
+                                {% for r in row.rounds %}
+                                    {% if r.rolof_1 %}<br>Ролл-офф за игру 1 · {{ r.rolof_1|join:" " }}{% endif %}
+                                    {% if r.rolof_2 %}<br>Ролл-офф за игру 2 · {{ r.rolof_2|join:" " }}{% endif %}
+                                {% endfor %}
+                                {% if row.result.rolof %}<br>Ролл-офф за матч · {{ row.result.rolof|join:" " }}{% endif %}
+                            </td>
+                            <td>{{ row.result.official_total }}</td>
+                            {% if table.qualification and table.rows.0.rounds %}<td>{{ row.points }}</td>{% endif %}
+                            {% if not table.qualification %}<td>{{ row.result.get_outcome_display }}</td>{% endif %}
+                            <td>{{ row.result.final_place|default:"—" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% empty %}
+        <p>Результаты доступны в протоколе турнира.</p>
+    {% endfor %}
+</section>

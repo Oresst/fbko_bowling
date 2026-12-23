@@ -1392,3 +1392,12 @@ svg {
         margin-left: 0;
     }
 }
+
+.news-heading, .archive-tools { flex-wrap: wrap; }
+.news-heading .categories, .archive-tools .categories {
+    width: auto;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 24px;
+}

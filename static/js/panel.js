@@ -55,3 +55,14 @@
         applyFilters();
     });
 })();
+
+document.addEventListener('submit', event => {
+    const form = event.target;
+    if (!form.matches('.publication-form')) return;
+    const publish = event.submitter.value === 'publish';
+    let question = publish ? 'Опубликовать новость?' : 'Снять новость с публикации?';
+    if (form.hasAttribute('data-tournament')) {
+        question += publish ? ' Турнир тоже будет опубликован.' : ' Статус турнира сохранится.';
+    }
+    if (!window.confirm(question)) event.preventDefault();
+});

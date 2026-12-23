@@ -4,14 +4,14 @@
     <ul>
         {% for doc in files %}
             <li>
-                <a class="file" href="{% static 'documents/'|add:doc.file|add:'.pdf' %}" download>
+                <a class="file" href="{% if doc.url %}{{ doc.url }}{% else %}{% static 'documents/'|add:doc.file|add:'.pdf' %}{% endif %}" {% if doc.url %}target="_blank" rel="noopener"{% else %}download{% endif %}>
                     <span class="pdf-icon">PDF</span>
                     <span>
                         <strong>{{ doc.title }}</strong>
-                        <span class="file-meta">Образец · <time datetime="{{ doc.date|date:'Y-m-d' }}">{{ doc.date|date:"j E Y" }}</time></span>
+                        <span class="file-meta">{% if doc.url %}{{ doc.size|filesizeformat }}{% else %}Образец · <time datetime="{{ doc.date|date:'Y-m-d' }}">{{ doc.date|date:"j E Y" }}</time>{% endif %}</span>
                     </span>
                     <span class="download">
-                        <span>Скачать</span>
+                        <span>{% if doc.url %}Открыть{% else %}Скачать{% endif %}</span>
                         {% include "includes/download_icon.html" %}
                     </span>
                 </a>

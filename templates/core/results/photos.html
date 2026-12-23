@@ -1,21 +1,16 @@
-{% load static %}
-{% if item.photos %}
-    <div class="tournament-photos">
-        {% for path, description in item.photos %}
-            <a href="{% static path %}">
-                <img src="{% static path %}" alt="{{ description }}" loading="lazy">
-            </a>
-        {% endfor %}
+<div class="tournament-photos">
+    {% for photo in photos %}
+        <a href="{{ photo.url }}" target="_blank" rel="noopener">
+            <img src="{{ photo.cropped_url }}" alt="Фотография {{ forloop.counter }}" loading="lazy">
+        </a>
+    {% endfor %}
+</div>
+<dialog class="photo-viewer" aria-label="Просмотр фотографий">
+    <img alt="">
+    <div>
+        <button type="button" aria-label="Предыдущая фотография" data-step="-1">←</button>
+        <span aria-live="polite"></span>
+        <button type="button" aria-label="Следующая фотография" data-step="1">→</button>
+        <button type="button" class="close-photo" autofocus>Закрыть</button>
     </div>
-    <dialog class="photo-viewer" aria-label="Просмотр фотографий">
-        <img alt="">
-        <div>
-            <button type="button" aria-label="Предыдущая фотография" data-step="-1">←</button>
-            <span aria-live="polite"></span>
-            <button type="button" aria-label="Следующая фотография" data-step="1">→</button>
-            <button type="button" class="close-photo" autofocus>Закрыть</button>
-        </div>
-    </dialog>
-{% else %}
-    <p class="empty">Фотографии турнира ещё не опубликованы.</p>
-{% endif %}
+</dialog>

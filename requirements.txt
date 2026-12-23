@@ -1,3 +1,4 @@
 Django>=5.2,<5.3
 psycopg[binary]>=3.2,<4
 minio>=7.2.20,<8
+Pillow>=11.3,<13

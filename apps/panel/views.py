@@ -1,20 +1,31 @@
+import logging
 from collections import Counter
 from itertools import groupby
 
+from django.contrib import messages
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.views import LoginView
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.http import QueryDict
-from django.shortcuts import redirect, render
+from django.db import IntegrityError, transaction
+from django.db.models.functions import Coalesce
+from django.http import HttpResponseBadRequest, JsonResponse, QueryDict
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
+from minio.error import MinioException
+from urllib3.exceptions import HTTPError
 
 from apps.core import content
 from apps.core.results import result_articles
+from apps.core.models import News
+from apps.core.news import news_blocks
 
 from . import data
+from .forms import CategoryCreateForm, NewsCreateForm
+
+logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 15
 
@@ -33,8 +44,11 @@ class PanelLoginView(LoginView):
 
 def _news():
     return [
-        *({**item, 'published': True} for item in content.NEWS),
-        *({**item, 'published': False} for item in content.NEWS_DRAFTS),
+        {'id': item.pk, 'title': item.title, 'published': item.is_published,
+         'date': item.date, 'tag': item.category.name, 'tournament': item.tournament_id}
+        for item in News.objects.select_related('category').defer('content', 'summary').order_by(
+            Coalesce('published_at', 'created_at').desc(), '-pk',
+        )
     ]
 
 
@@ -64,7 +78,7 @@ def _years():
     }
     return [
         {'year': year, **{key: count[year] for key, count in counts.items()}}
-        for year in data.YEARS
+        for year in sorted(set(data.YEARS) | counts['news'].keys(), reverse=True)
     ]
 
 
@@ -174,3 +188,63 @@ def backups(request):
     context = _panel_context(request.user, 'backups')
     context.update(_list_context('backups', data.BACKUPS, request.GET))
     return render(request, 'panel/backups.html', context)
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+def news_create(request):
+    form = NewsCreateForm(request.POST, request.FILES) if request.method == 'POST' else NewsCreateForm()
+    if request.method == 'POST' and form.is_valid():
+        try:
+            item = form.save(request.user)
+        except ValidationError as error:
+            form.add_error(None, error)
+        except IntegrityError:
+            logger.exception('Конфликт при создании новости')
+            form.add_error(None, 'Не удалось сохранить новость. Проверьте рубрику и доступность турнира.')
+        except (MinioException, HTTPError, OSError):
+            logger.exception('Не удалось загрузить вложения')
+            form.add_error(None, 'Не удалось загрузить файлы. Проверьте вложения и повторите попытку.')
+        else:
+            messages.success(request, 'Новость опубликована.' if item.is_published else 'Черновик сохранён.')
+            return redirect('panel:news')
+    return render(request, 'panel/news_create.html', {
+        **_panel_context(request.user, 'news'), 'title': 'Создание новости', 'form': form,
+        'category_form': CategoryCreateForm(), 'covers': form.fields['cover_template'].queryset,
+    })
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_POST
+def category_create(request):
+    form = CategoryCreateForm(request.POST)
+    if not form.is_valid():
+        return JsonResponse({'error': form.errors['name'][0]}, status=400)
+    category, created = form.save(request.user)
+    return JsonResponse({'id': category.pk, 'name': category.name}, status=201 if created else 200)
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_POST
+def news_preview(request):
+    return render(request, 'includes/news_body.html', {'blocks': news_blocks(request.POST.get('content', ''))})
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_POST
+@transaction.atomic
+def news_publication(request, pk):
+    item = get_object_or_404(News, pk=pk)
+    if request.POST.get('action') == 'publish':
+        item.publish(request.user)
+        messages.success(request, 'Новость опубликована.')
+    elif request.POST.get('action') == 'unpublish':
+        item.unpublish(request.user)
+        messages.success(request, 'Новость снята с публикации.')
+    else:
+        return HttpResponseBadRequest()
+    return redirect('panel:news')

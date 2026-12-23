@@ -1,45 +1,40 @@
 {% extends "core/page.html" %}
 {% load static assets %}
 {% block extra_head %}
+    {% if photos or item.tournament %}{% stylesheet 'css/protocol.css' %}{% endif %}
     {% if attachments %}{% stylesheet 'css/documents.css' %}{% endif %}
-    {% if standings %}
+    {% if standings or item.tournament %}
         {% stylesheet 'css/standings.css' %}
         {% stylesheet 'css/compact-scores.css' %}
     {% endif %}
 {% endblock %}
 {% block scripts %}
+    {% if photos %}{% script 'js/news-photos.js' %}{% endif %}
     {% if standings %}<script src="{% static 'js/compact-scores.js' %}"></script>{% endif %}
 {% endblock %}
 {% block page_title %}{{ item.title }}{% endblock %}
-{% block page_class %}{% if item.category == 'news' %} page-wide{% endif %}{% endblock %}
+{% block page_class %} page-wide{% endblock %}
 {% block body %}
     {% include "includes/breadcrumbs.html" %}
     <div class="meta">
         {% if is_draft %}<span class="label">Не опубликована</span>{% endif %}
-        <span class="label">{{ item.tag }}</span>
+        <span class="label">{{ item.category }}</span>
         <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E Y" }}</time>
     </div>
     <h1>{{ item.title }}</h1>
     {% if item.summary %}<p><strong>{{ item.summary }}</strong></p>{% endif %}
-    {% if item.category == 'news' %}
-        <div class="news-body">
-            {% for tag, lines in blocks %}
-                {% if tag == 'ul' or tag == 'ol' %}
-                    <{{ tag }}>
-                        {% for line in lines %}<li>{{ line }}</li>{% endfor %}
-                    </{{ tag }}>
-                {% else %}
-                    <{{ tag }}>{{ lines|join:" " }}</{{ tag }}>
-                {% endif %}
-            {% endfor %}
-        </div>
-    {% else %}
-        <p>{{ item.body }}</p>
+    {% if blocks %}{% include "includes/news_body.html" %}{% endif %}
+    {% if item.tournament %}{% include "core/results/database.html" %}{% endif %}
+    {% if photos %}
+        <section>
+            <h2>Фотографии</h2>
+            {% include "core/results/photos.html" %}
+        </section>
     {% endif %}
     {% if standings %}
         {% include "core/standings.html" %}
     {% endif %}
-    {% if item.protocol %}
+    {% if item.protocol or item.tournament %}
         {% include "includes/protocol_download.html" %}
     {% endif %}
     {% if attachments %}

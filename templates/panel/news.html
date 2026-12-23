@@ -1,16 +1,28 @@
 {% extends "panel/base.html" %}
+{% block actions %}
+    <a class="panel-action" href="{% url 'panel:news_create' %}"><span aria-hidden="true">＋</span> Создать новость</a>
+{% endblock %}
 {% block columns %}
     <th scope="col">Заголовок</th><th scope="col">Рубрика</th><th scope="col">Дата</th><th scope="col">Статус</th>
 {% endblock %}
 {% block row %}
     <tr data-status="{% if row.published %}published{% else %}draft{% endif %}">
         <th scope="row">
-            <a href="{% url 'core:article' row.slug %}">
+            <a href="{% url 'core:article' row.id %}">
                 {{ row.title }} {% include 'panel/icon.html' with icon='external' %}
             </a>
         </th>
         <td data-label="Рубрика">{{ row.tag }}</td>
         <td data-label="{% if row.published %}Дата публикации{% else %}Дата создания{% endif %}">{{ row.date|date:"d.m.Y" }}</td>
-        <td data-label="Статус"><span class="status">{% if row.published %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span></td>
+        <td data-label="Статус"><span class="status">{% if row.published %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span>
+            <form method="post" class="publication-form" action="{% url 'panel:news_publication' row.id %}"{% if row.tournament %} data-tournament{% endif %}>
+                {% csrf_token %}
+                {% if row.published %}
+                    <button name="action" value="unpublish">Снять с публикации</button>
+                {% else %}
+                    <button name="action" value="publish">Опубликовать</button>
+                {% endif %}
+            </form>
+        </td>
     </tr>
 {% endblock %}

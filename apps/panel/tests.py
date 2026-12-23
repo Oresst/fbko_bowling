@@ -1,16 +1,17 @@
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
-from django.test import Client, RequestFactory, SimpleTestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from apps.core import content
+from apps.core.testing import NewsFixture
 
 from . import data, views
 
 
 @override_settings(DEBUG=True)
-class PanelTests(SimpleTestCase):
+class PanelTests(NewsFixture):
     def setUp(self):
         staff = User(is_staff=True, username='staff', first_name='Анна', last_name='Петрова')
         self.enterContext(patch('django.contrib.auth.middleware.get_user', return_value=staff))
@@ -33,10 +34,10 @@ class PanelTests(SimpleTestCase):
                 self.assertContains(response, 'method="post" action="/panel/logout/"', count=1)
                 with self.assertLogs('django.request', level='WARNING'):
                     self.assertEqual(self.client.post(url).status_code, 405)
-                    self.assertEqual(self.client.get(url + 'create/').status_code, 404)
+                self.assertEqual(self.client.get(url + 'create/').status_code, 200 if key == 'news' else 404)
 
     def test_panel_lists_use_site_records(self):
-        news = content.NEWS + content.NEWS_DRAFTS
+        news = views._news()
         for key, items in [('news', news), ('documents', content.DOCUMENTS), ('calendar', content.EVENTS)]:
             with self.subTest(key=key):
                 response = self.client.get(f'/panel/{key}/')
@@ -60,9 +61,9 @@ class PanelTests(SimpleTestCase):
         self.assertContains(first, 'href="?status=published&amp;page=2"')
         second = self.client.get('/panel/news/?status=published&page=2')
         self.assertContains(second, 'href="?status=published&amp;page=1"')
-        self.assertContains(second, '<tr data-status="published">', count=len(content.NEWS) - 15)
+        self.assertContains(second, '<tr data-status="published">', count=len(self.items) - 15)
         titles = [row['title'] for page in (first, second) for row in page.context['rows']]
-        self.assertEqual(titles, [row['title'] for row in content.NEWS])
+        self.assertEqual(titles, [row.title for row in self.items])
         title = second.context['rows'][0]['title']
         found = self.client.get('/panel/news/', {'q': title, 'status': 'published'})
         self.assertContains(found, title)
@@ -74,33 +75,33 @@ class PanelTests(SimpleTestCase):
         response = self.client.get('/panel/news/')
         self.assertContains(response, '<option value="published">Опубликована</option>')
         self.assertContains(response, '<option value="draft">Не опубликована</option>')
-        self.assertContains(response, '<span class="status">Опубликована</span>', count=15 - len(content.NEWS_DRAFTS))
-        self.assertContains(response, '<span class="status">Не опубликована</span>', count=len(content.NEWS_DRAFTS))
-        draft = content.NEWS_DRAFTS[0]
-        self.assertContains(response, draft['title'])
-        self.assertContains(response, f'href="/news/{draft["slug"]}/"')
-        self.assertNotContains(response, draft['summary'])
-        self.assertNotContains(self.client.get('/'), draft['title'])
-        self.assertNotContains(self.client.get('/news/'), draft['title'])
+        self.assertContains(response, '<span class="status">Опубликована</span>', count=15 - 1)
+        self.assertContains(response, '<span class="status">Не опубликована</span>', count=1)
+        draft = self.draft
+        self.assertContains(response, draft.title)
+        self.assertContains(response, f'href="/news/{draft.pk}/"')
+        self.assertNotContains(response, draft.summary)
+        self.assertNotContains(self.client.get('/'), draft.title)
+        self.assertNotContains(self.client.get('/news/'), draft.title)
         years = self.client.get('/panel/years/').context['rows']
         self.assertEqual(sum(row['news'] for row in years), response.context['page_obj'].paginator.count)
 
     @override_settings(DEBUG=False)
     def test_staff_can_open_draft_from_panel(self):
-        draft = content.NEWS_DRAFTS[0]
-        url = reverse('core:article', args=[draft['slug']])
+        draft = self.draft
+        url = reverse('core:article', args=[draft.pk])
         with patch('django.contrib.auth.middleware.get_user', return_value=User(is_staff=True)):
             panel = self.client.get('/panel/news/?status=draft')
             self.assertContains(panel, f'href="{url}"')
             response = self.client.get(url)
             self.assertTemplateUsed(response, 'core/detail.html')
-            self.assertContains(response, draft['summary'])
+            self.assertContains(response, draft.summary)
             self.assertContains(response, '<h2>Расписание занятий</h2>')
             self.assertContains(response, 'Не опубликована')
             self.assertContains(response, 'href="/panel/news/?status=draft"')
             self.assertIn('no-store', response['Cache-Control'])
             self.assertIn('private', response['Cache-Control'])
-            self.assertNotContains(self.client.get('/news/'), draft['title'])
+            self.assertNotContains(self.client.get('/news/'), draft.title)
 
     def test_protocol_versions_and_published_results(self):
         response = self.client.get('/panel/protocols/')
@@ -113,7 +114,7 @@ class PanelTests(SimpleTestCase):
         self.assertEqual(len(response.context['rows']), len(data.PROTOCOLS))
         results = self.client.get('/panel/results/')
         self.assertNotContains(results, '.xlsx')
-        self.assertContains(results, 'href="/news/team-fives/#results"')
+        self.assertContains(results, 'href="/results/team-fives/#results"')
         self.assertCountEqual(results.context['rows'], self.client.get('/results/').context['tournaments'])
 
     def test_dated_lists_have_separate_months_in_reverse_order(self):
@@ -147,7 +148,7 @@ class PanelTests(SimpleTestCase):
         self.assertRedirects(self.client.get('/panel/login/'), '/panel/news/')
 
 
-class BackupTests(SimpleTestCase):
+class BackupTests(TestCase):
     def setUp(self):
         self.admin = User(username='admin', is_superuser=True, is_staff=True)
         self.url = reverse('panel:backups')
@@ -187,18 +188,18 @@ class BackupTests(SimpleTestCase):
             self.assertEqual(filtered.context['rows'], [data.BACKUPS[-1]])
 
 
-class PanelAccessTests(SimpleTestCase):
+class PanelAccessTests(NewsFixture):
     def test_draft_url_requires_active_staff_even_in_debug(self):
-        draft = content.NEWS_DRAFTS[0]
-        url = reverse('core:article', args=[draft['slug']])
+        draft = self.draft
+        url = reverse('core:article', args=[draft.pk])
         for debug in (True, False):
             with self.settings(DEBUG=debug), self.assertLogs('django.request', level='WARNING'):
                 self.assertEqual(self.client.get(url).status_code, 404)
                 for user in (User(is_staff=False), User(is_staff=True, is_active=False)):
                     with patch('django.contrib.auth.middleware.get_user', return_value=user):
                         response = self.client.get(url, {'preview': '1'})
-                        self.assertNotContains(response, draft['summary'], status_code=404)
-        published = self.client.get('/news/junior-team/')
+                        self.assertNotContains(response, draft.summary, status_code=404)
+        published = self.client.get(f'/news/{self.items[0].pk}/')
         self.assertNotContains(published, 'Не опубликована')
 
     def test_anonymous_panel_redirect_including_filters(self):
@@ -230,7 +231,7 @@ class PanelAccessTests(SimpleTestCase):
     def test_staff_login_redirect(self):
         for target, expected in (
             ('/panel/news/?page=2', '/panel/news/?page=2'),
-            ('/news/january-training/', '/news/january-training/'),
+            ('/news/123/', '/news/123/'),
             ('https://example.org/', '/panel/news/'),
         ):
             with patch('django.contrib.auth.forms.authenticate', return_value=User(is_staff=True)), \

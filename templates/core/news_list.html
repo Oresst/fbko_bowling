@@ -1,9 +1,9 @@
 <ul class="news-list">
     {% for item in items %}
         <li>
-            <a href="{% url 'core:article' item.slug %}">
+            <a href="{% url 'core:article' item.pk %}">
                 <span class="meta">
-                    <span class="label">{{ item.tag }}</span>
+                    <span class="label">{{ item.category }}</span>
                     <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E" }}</time>
                 </span>
                 <span class="headline diagonal">{{ item.title }}</span>

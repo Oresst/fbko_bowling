@@ -8,10 +8,11 @@ app_name = 'core'
 urlpatterns = [
     path('', views.home, name='home'),
     path('news/', views.archive, name='archive'),
-    path('news/<slug:slug>/', views.article, name='article'),
+    path('news/<int:pk>/', views.article, name='article'),
     path('calendar/', views.calendar, name='calendar'),
     path('documents/', views.documents, name='documents'),
     path('results/', views.results, name='results'),
+    path('results/<slug:slug>/', views.report, name='report'),
     path('statistics/', views.statistics, name='statistics'),
     path('athletes/<slug:slug>/', views.athlete, name='athlete'),
     path('about/', TemplateView.as_view(template_name='core/about.html'), name='about'),

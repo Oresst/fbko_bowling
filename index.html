@@ -309,21 +309,6 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
 .team-foot{margin-top:18px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
 .team-foot p{margin:0;font-size:11.5px;color:var(--muted)}
 
-/* ---------- Новости ---------- */
-.news-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.post{
-  background:var(--white);border:1px solid var(--line);border-top:2px solid var(--ink);
-  border-radius:0 0 3px 3px;padding:22px;display:flex;flex-direction:column;
-  transition:border-color .16s,transform .16s;
-}
-.post:hover{border-color:#BFB7A6;border-top-color:var(--accent);transform:translateY(-2px)}
-.post-meta{display:flex;align-items:center;gap:9px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
-.post-meta .tag{color:var(--ink);font-weight:600}
-.post-meta .dot{width:3px;height:3px;background:var(--line);border-radius:50%}
-.post h3{font-size:18px;line-height:1.34;font-weight:600;margin:13px 0 8px;letter-spacing:-.01em}
-.post p{font-size:13px;line-height:1.55;color:var(--body);margin:0 0 18px}
-.post .arrow-link{margin-top:auto;align-self:flex-start}
-
 /* ---------- Контакты ---------- */
 .contacts{background:var(--ink);color:var(--paper);position:relative;overflow:hidden}
 .contacts::before{
@@ -420,8 +405,6 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
   .nav.is-open a:not(.btn){font-size:16px;padding:13px 0;border-bottom:1px solid var(--line-dark)}
   .nav.is-open .btn{margin-top:16px;height:46px}
   .aud-grid,.docs-grid,.team-grid{grid-template-columns:repeat(2,1fr)}
-  .news-grid{grid-template-columns:1fr 1fr}
-  .news-grid .post:last-child{grid-column:1 / -1}
 }
 @media (max-width:900px){
   .hero-grid{grid-template-columns:1fr;align-items:start}
@@ -455,8 +438,7 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
   .cal .c-place small{display:inline}
   .cal .c-status,.cal .c-doc{display:inline-block;padding:4px 14px 0 0}
   .cal .c-doc::before,.cal .c-status::before{content:"";display:none}
-  .team-grid,.aud-grid,.docs-grid,.news-grid{grid-template-columns:1fr}
-  .news-grid .post:last-child{grid-column:auto}
+  .team-grid,.aud-grid,.docs-grid{grid-template-columns:1fr}
   .f-grid{grid-template-columns:1fr}
   .field input,.field select,.field textarea{font-size:16px}
   .footer-grid{grid-template-columns:1fr}
@@ -873,32 +855,10 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
           <p class="section-sub">Только то, что влияет на старты и документы: анонсы, итоги, изменения в календаре.</p>
         </div>
         <div class="head-links">
-          <a class="arrow-link" href="#">Все новости <span aria-hidden="true">→</span></a>
+          <a class="arrow-link" href="/news/">Все новости <span aria-hidden="true">→</span></a>
         </div>
       </div>
 
-      <div class="news-grid">
-        <article class="post">
-          <div class="post-meta"><time datetime="2026-11-24">24.11.2026</time><span class="dot"></span><span class="tag">Итоги</span></div>
-          <h3>Кубок области, 1-й этап: [68] спортсменов и [11] личных рекордов</h3>
-          <p>Первое место в личном зачёте — [Имя Фамилия] с результатом [712] очков за [3] игры. Протоколы опубликованы в разделе «Документы».</p>
-          <a class="arrow-link" href="#">Читать <span aria-hidden="true">→</span></a>
-        </article>
-
-        <article class="post">
-          <div class="post-meta"><time datetime="2026-11-18">18.11.2026</time><span class="dot"></span><span class="tag">Анонс</span></div>
-          <h3>Набор в юношескую сборную на сезон 2026/2027</h3>
-          <p>Заявки — до [15 декабря]. Возраст [10–17] лет, допуск — по результатам [первенства области]. Форма заявки — в документах.</p>
-          <a class="arrow-link" href="#">Читать <span aria-hidden="true">→</span></a>
-        </article>
-
-        <article class="post">
-          <div class="post-meta"><time datetime="2026-11-10">10.11.2026</time><span class="dot"></span><span class="tag">Календарь</span></div>
-          <h3>Утверждён календарь на 2026/2027: [18] турниров</h3>
-          <p>[6] этапов Кубка области, детская лига и чемпионат. Регламенты публикуются за 14 дней до каждого старта.</p>
-          <a class="arrow-link" href="#">Читать <span aria-hidden="true">→</span></a>
-        </article>
-      </div>
     </div>
   </section>
 

@@ -1,7 +1,7 @@
 <footer class="protocol-download" aria-label="Протокол турнира">
     <div>
-        <strong>{{ item.protocol_title }} {{ item.date|date:"Y" }} · Протокол турнира</strong>
+        <strong>{% if item.tournament %}{{ item.tournament.title }} {{ item.tournament.year }}{% else %}{{ item.protocol_title }} {{ item.date|date:"Y" }}{% endif %} · Протокол турнира</strong>
         <span>Результаты всех этапов · PDF</span>
     </div>
-    {% include "includes/protocol_actions.html" with protocol=item.protocol title=item.protocol_title %}
+    {% include "includes/protocol_actions.html" with protocol=item.protocol protocol_url=item.tournament.pdf_url title=item.protocol_title|default:item.title %}
 </footer>

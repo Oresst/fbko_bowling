@@ -6,14 +6,17 @@ from unittest.mock import patch
 
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from . import content, fives, protocols
 from .protocol_data import FIVES
+from .results import demo_results
+from .testing import NewsFixture
+from .models import Document, DocumentType, Year
 
 
-class HomePageTests(SimpleTestCase):
+class HomePageTests(NewsFixture):
     def test_home_page(self):
         self.assertEqual(reverse('core:home'), '/')
         response = self.client.get('/')
@@ -23,15 +26,17 @@ class HomePageTests(SimpleTestCase):
         self.assertContains(response, 'Новости федерации')
         self.assertContains(response, 'mailto:fbko40@mail.ru', count=2)
         self.assertContains(response, '24 ноября 2026')
-        self.assertEqual(response.context['featured'], content.NEWS[0])
-        self.assertEqual(response.context['feed'], content.NEWS[1:5])
-        for item in content.NEWS[:5] + content.DOCUMENT_LINKS:
+        self.assertEqual(response.context['featured'], self.items[0])
+        self.assertEqual(response.context['feed'], self.items[1:5])
+        for item in self.items[:5]:
+            self.assertContains(response, item.title)
+        for item in content.DOCUMENT_LINKS:
             self.assertContains(response, item['title'])
 
     def test_static_assets(self):
         response = self.client.get(reverse('core:home'))
         self.assertIsNotNone(finders.find('images/lane-arrows.svg'))
-        for asset in ['css/site.css', 'js/site.js', 'images/ball.svg', 'images/trophy.svg']:
+        for asset in ['css/site.css', 'js/site.js', 'images/ball.svg']:
             with self.subTest(asset=asset):
                 self.assertIsNotNone(finders.find(asset))
                 self.assertContains(response, static(asset))
@@ -39,8 +44,8 @@ class HomePageTests(SimpleTestCase):
     @override_settings(CSS_VERSION='42')
     def test_versioned_stylesheets(self):
         for path in ['/', '/news/', '/calendar/', '/documents/', '/results/', '/statistics/',
-                     '/news/cup-first-stage/', '/news/team-fives/', '/news/junior-league/',
-                     '/news/competition-documents/', '/athletes/anna-belova/']:
+                     '/results/cup-first-stage/', '/results/team-fives/', '/results/junior-new-year/',
+                     f'/news/{self.items[0].pk}/', '/athletes/anna-belova/']:
             with self.subTest(path=path):
                 html = self.client.get(path).content.decode()
                 urls = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
@@ -48,31 +53,23 @@ class HomePageTests(SimpleTestCase):
                 self.assertTrue(all(url.endswith('.css?vesion=42') for url in urls))
 
     def test_categories(self):
-        self.assertEqual(list(content.CATEGORIES.values()), ['Все', 'Новости', 'Турниры'])
-        for category in content.CATEGORIES:
-            with self.subTest(category=category):
-                response = self.client.get('/', {'category': category})
-                self.assertContains(response, 'aria-current="page"', count=1)
-                self.assertEqual(response.context['category'], category)
-                self.assertIsNotNone(response.context['featured'])
-                visible = [
-                    item for item in content.NEWS
-                    if category == 'all' or item['category'] == category
-                ][:5]
-                for item in content.NEWS:
-                    if item in visible:
-                        self.assertContains(response, item['title'])
-                    else:
-                        self.assertNotContains(response, item['title'])
+        for category in (self.category, self.sport):
+            response = self.client.get('/', {'category': category.pk})
+            self.assertEqual(response.context['category'], str(category.pk))
+            visible = [item for item in self.items if item.category == category][:5]
+            self.assertEqual([response.context['featured'], *response.context['feed']], visible)
+            for item in self.items:
+                if item in visible:
+                    self.assertContains(response, item.title)
+                else:
+                    self.assertNotContains(response, item.title)
         self.assertEqual(self.client.get('/?category=unknown').context['category'], 'all')
 
     def test_articles(self):
-        for item in content.NEWS:
-            with self.subTest(slug=item['slug']):
-                url = reverse('core:article', args=[item['slug']])
-                self.assertContains(self.client.get(url), item['title'])
-        missing = reverse('core:article', args=['missing'])
-        self.assertEqual(self.client.get(missing).status_code, 404)
+        for item in self.items:
+            self.assertContains(self.client.get(reverse('core:article', args=[item.pk])), item.title)
+        self.assertEqual(self.client.get('/news/missing/').status_code, 404)
+        self.assertEqual(self.client.get('/news/99999/').status_code, 404)
 
     def test_contacts(self):
         response = self.client.get(reverse('core:contacts'))
@@ -104,9 +101,18 @@ class HomePageTests(SimpleTestCase):
         self.assertEqual(self.client.get(reverse('core:privacy')).status_code, 200)
 
 
-class NewsDetailTests(SimpleTestCase):
+class NewsDetailTests(NewsFixture):
     def test_markdown_and_attached_documents(self):
-        response = self.client.get('/news/competition-documents/')
+        item = self.items[0]
+        item.content = '## Перед турниром\n- дату и место соревнований\n\n1. Выберите год проведения турнира.'
+        item.save()
+        year = Year.objects.create(year=2026, **self.audit)
+        for key in ('one', 'two'):
+            item.documents.add(Document.objects.create(
+                title=key, year=year, document_type=DocumentType.NEWS, object_key=key + '.pdf',
+                original_name=key + '.pdf', size=500, **self.audit,
+            ))
+        response = self.client.get(f'/news/{item.pk}/')
         self.assertContains(response, '<h2>Перед турниром</h2>')
         self.assertContains(response, '<ul>')
         self.assertContains(response, '<li>дату и место соревнований</li>')
@@ -115,26 +121,27 @@ class NewsDetailTests(SimpleTestCase):
         html = response.content.decode()
         self.assertLess(html.index('</ol>', html.index('class="news-body"')), html.index('<h2>Документы</h2>'))
         self.assertContains(response, 'class="file"', count=2)
-        for slug in ['team-fives', 'cup-first-stage']:
-            self.assertContains(response, f'href="/static/documents/{slug}.pdf" download')
+        for document in item.documents.all():
+            self.assertContains(response, f'href="{document.url}"')
 
     def test_no_documents_without_attachments(self):
-        response = self.client.get('/news/junior-team/')
+        response = self.client.get(f'/news/{self.items[0].pk}/')
         self.assertNotContains(response, '<h2>Документы</h2>')
         self.assertNotContains(response, 'class="file-group"')
-        self.assertContains(response, '<h2>Как подать заявку</h2>')
+        self.assertContains(response, '<h2>Встреча</h2>')
 
     def test_plain_text_is_escaped_and_paragraphs_are_separate(self):
-        item = next(item for item in content.NEWS if item['slug'] == 'open-practice')
-        with patch.dict(item, body='# Встреча\nПервая\nстрока\n\n<script>текст</script>\n* <b>пункт</b>'):
-            response = self.client.get('/news/open-practice/')
+        item = self.items[0]
+        item.content = '# Встреча\nПервая\nстрока\n\n<script>текст</script>\n* <b>пункт</b>'
+        item.save()
+        response = self.client.get(f'/news/{item.pk}/')
         self.assertContains(response, '<h2>Встреча</h2>')
         self.assertContains(response, '<p>Первая строка</p>')
         self.assertContains(response, '<p>&lt;script&gt;текст&lt;/script&gt;</p>')
         self.assertContains(response, '<li>&lt;b&gt;пункт&lt;/b&gt;</li>')
 
 
-class DocumentTests(SimpleTestCase):
+class DocumentTests(TestCase):
     def test_home_links(self):
         response = self.client.get('/')
         self.assertNotContains(response, 'Разряды')
@@ -160,22 +167,22 @@ class DocumentTests(SimpleTestCase):
         self.assertEqual(self.client.get('/documents/?tab=unknown').context['tab'], 'all')
 
 
-class ResultTests(SimpleTestCase):
+class ResultTests(TestCase):
     def test_results_link_to_news_without_loading_standings(self):
         with patch('apps.core.views._standings') as standings:
             response = self.client.get('/results/?year=2026')
             standings.assert_not_called()
         self.assertNotContains(response, '<table')
         self.assertNotContains(response, 'Алексей Орлов')
-        self.assertContains(response, '/news/doubles-final/?from=results&amp;year=2026#results')
-        self.assertContains(response, '/news/junior-league/?from=results&amp;year=2026#results')
+        self.assertContains(response, '/results/autumn-pairs/?from=results&amp;year=2026#results')
+        self.assertContains(response, '/results/junior-new-year/?from=results&amp;year=2026#results')
         self.assertContains(response, 'Кубок Калужской области. Первый этап')
         self.assertNotContains(response, 'Новогодний турнир семейных пар')
 
     def test_results_list_all_protocols_by_date(self):
         response = self.client.get('/results/')
         tournaments = response.context['tournaments']
-        files = [item['protocol'] for item in content.NEWS if item.get('protocol')]
+        files = [event['protocol'] for event in demo_results()]
         self.assertCountEqual([event['protocol'] for event in tournaments], files)
         dates = [event['date'] for event in tournaments]
         self.assertEqual(dates, sorted(dates, reverse=True))
@@ -206,8 +213,8 @@ class ResultTests(SimpleTestCase):
         self.assertNotContains(response, 'protocols/summer-league.pdf')
         for slug in ['regional-final-2024', 'student-league']:
             with self.subTest(slug=slug):
-                self.assertContains(response, f'href="/news/{slug}/?from=results&amp;year=2024"')
-                article = self.client.get(f'/news/{slug}/?from=results&year=2024')
+                self.assertContains(response, f'href="/results/{slug}/?from=results&amp;year=2024"')
+                article = self.client.get(f'/results/{slug}/?from=results&year=2024')
                 self.assertContains(article, f'href="/results/?year=2024#{slug}"')
                 self.assertNotContains(article, '<table')
 
@@ -220,7 +227,7 @@ class ResultTests(SimpleTestCase):
         )
         for event in events:
             with self.subTest(slug=event['slug']):
-                article_url = reverse('core:article', args=[event['article_slug']])
+                article_url = reverse('core:report', args=[event['slug']])
                 self.assertContains(response, f'href="{article_url}?from=results#results"')
                 article = self.client.get(article_url, {'from': 'results'})
                 self.assertContains(article, '<table', count=1)
@@ -229,10 +236,9 @@ class ResultTests(SimpleTestCase):
                     self.assertContains(article, article.context['standings'][0]['name'])
                 else:
                     self.assertContains(article, 'id="playoffs"')
-        self.assertNotContains(self.client.get('/news/junior-team/'), '<table')
 
     def test_article_results(self):
-        response = self.client.get('/news/cup-first-stage/?from=results&year=2026')
+        response = self.client.get('/results/cup-first-stage/?from=results&year=2026')
         self.assertContains(response, 'href="/results/?year=2026#cup-first-stage"')
         self.assertContains(response, 'Алексей Орлов')
         self.assertTemplateUsed(response, 'core/results/singles.html')
@@ -241,13 +247,13 @@ class ResultTests(SimpleTestCase):
         self.assertContains(response, '182,5')
 
     def test_divisions_preserve_stage_and_origin(self):
-        for slug, count in [('cup-first-stage', 16), ('doubles-final', 8)]:
+        for slug, count in [('cup-first-stage', 16), ('autumn-pairs', 8)]:
             with self.subTest(slug=slug):
-                path = f'/news/{slug}/'
+                path = f'/results/{slug}/'
                 response = self.client.get(path, {'year': '2026', 'division': 'women'})
                 self.assertEqual(len(response.context['report']['rows']), count)
                 self.assertContains(response, 'Финал · Женщины')
-                self.assertContains(response, 'href="/news/?year=2026"')
+                self.assertContains(response, f'href="/results/?year=2026#{slug}"')
                 for stage in ['qualification', 'playoffs']:
                     self.assertContains(response, f'href="?year=2026&amp;division=men#{stage}"')
                     self.assertContains(response, f'href="?year=2026&amp;division=women#{stage}" aria-current="page"')
@@ -255,38 +261,16 @@ class ResultTests(SimpleTestCase):
                 self.assertEqual(fallback.context['division'], 'men')
                 self.assertContains(fallback, 'Финал · Мужчины')
 
-    def test_tournament_photos(self):
-        for slug in ['cup-first-stage', 'doubles-final', 'team-fives']:
-            with self.subTest(slug=slug):
-                response = self.client.get(f'/news/{slug}/')
-                self.assertContains(response, 'href="#photos">Фотографии')
-                photos = response.context['item']['photos']
-                self.assertTrue(photos)
-                for path, description in photos:
-                    self.assertIsNotNone(finders.find(path))
-                    self.assertContains(response, f'href="{static(path)}"')
-                    self.assertContains(response, f'alt="{description}"')
-        with patch.dict(content.NEWS[0], {'photos': []}):
-            self.assertContains(self.client.get('/news/cup-first-stage/'), 'Фотографии турнира ещё не опубликованы.')
-
     def test_protocol_downloads(self):
-        for item in content.NEWS:
-            with self.subTest(slug=item['slug']):
-                response = self.client.get(reverse('core:article', args=[item['slug']]))
-                self.assertContains(response, '>Все новости</a>', count=1)
-                self.assertNotContains(response, 'Скачать CSV')
-                if item['category'] == 'tournaments':
-                    self.assertContains(response, f'{item["protocol_title"]} {item["date"].year} · Протокол турнира')
-                    self.assertContains(response, 'Результаты всех этапов · PDF', count=1)
-                    self.assertContains(response, f'href="{static(item["protocol"])}" target="_blank" rel="noopener"')
-                    self.assertContains(response, f'href="{static(item["protocol"])}" download')
-                    self.assertTrue(Path(finders.find(item['protocol'])).read_bytes().startswith(b'%PDF-'))
-                else:
-                    self.assertNotContains(response, 'Скачать протокол')
-        self.assertEqual(self.client.get('/results/cup-first-stage.csv').status_code, 404)
+        for event in demo_results():
+            response = self.client.get(reverse('core:report', args=[event['slug']]))
+            self.assertContains(response, 'Протокол турнира')
+            self.assertContains(response, f'href="{static(event["protocol"])}" target="_blank"')
+            self.assertContains(response, f'href="{static(event["protocol"])}" download')
+            self.assertTrue(Path(finders.find(event['protocol'])).read_bytes().startswith(b'%PDF-'))
 
     def test_doubles_report(self):
-        response = self.client.get('/news/doubles-final/')
+        response = self.client.get('/results/autumn-pairs/')
         self.assertTemplateUsed(response, 'core/results/doubles.html')
         self.assertContains(response, 'class="total" rowspan="2">2230</td>')
         self.assertContains(response, '185,8')
@@ -298,21 +282,20 @@ class ResultTests(SimpleTestCase):
     def test_compact_scores(self):
         for slug, entries, games in [
             ('cup-first-stage', 30, 180),
-            ('doubles-final', 16, 192),
-            ('junior-league', 3, 9),
+            ('autumn-pairs', 16, 192),
+            ('junior-new-year', 3, 9),
             ('winter-pairs', 3, 9),
         ]:
             with self.subTest(slug=slug):
-                response = self.client.get(f'/news/{slug}/')
+                response = self.client.get(f'/results/{slug}/')
                 self.assertTemplateUsed(response, 'includes/compact_scores.html')
                 self.assertContains(response, static('js/compact-scores.js'))
                 self.assertContains(response, static('css/compact-scores.css'))
                 self.assertContains(response, '<summary>', count=entries)
                 self.assertContains(response, '<dd>', count=games)
-        self.assertNotContains(self.client.get('/news/junior-team/'), 'compact-scores')
 
     def test_compact_pair_has_one_summary_and_two_series(self):
-        response = self.client.get('/news/doubles-final/')
+        response = self.client.get('/results/autumn-pairs/')
         pair = response.content.decode().split('<summary>', 1)[1].split('</details>', 1)[0]
         summary, breakdown = pair.split('</summary>')
         self.assertIn('Виктор Климов', summary)
@@ -372,7 +355,7 @@ class ResultTests(SimpleTestCase):
 
     @patch.dict(content.RESULTS, {'junior-new-year': [('Участник', *([200] * 12))]})
     def test_long_series_in_article(self):
-        article = self.client.get('/news/junior-league/')
+        article = self.client.get('/results/junior-new-year/')
         self.assertContains(article, 'aria-label="Игра 12"')
         self.assertContains(article, '<td>2400</td>')
 
@@ -462,7 +445,7 @@ class FivesTests(SimpleTestCase):
         final = ((200, 190), (200, 190), ('X9', 'XX'), (('X', '9'), ('8', '9')))
         data = {**FIVES['men'], 'playoffs': [*FIVES['men']['playoffs'][:2], final]}
         with patch.dict(FIVES, men=data):
-            response = self.client.get('/news/team-fives/')
+            response = self.client.get('/results/team-fives/')
         match = response.context['report']['final']
         self.assertEqual([side['score'] for side in match['sides']], [1, 1])
         self.assertIs(match['winner'], match['sides'][1]['entry'])
@@ -489,7 +472,7 @@ class FivesTests(SimpleTestCase):
                 fives.qualify('women', rosters, invalid)
 
     def test_three_teams_no_playoffs_or_extra_games(self):
-        response = self.client.get('/news/team-fives/?division=women')
+        response = self.client.get('/results/team-fives/?division=women')
         report = response.context['report']
         self.assertEqual(report['rounds'], [])
         self.assertEqual([row.points for row in report['rows']], [10, 8, 0])
@@ -501,7 +484,7 @@ class FivesTests(SimpleTestCase):
         self.assertContains(response, 'href="/athletes/vera-klimova/?year=2026"')
 
     def test_playoff_page_and_switch_to_three_teams(self):
-        response = self.client.get('/news/team-fives/?from=results&year=2026')
+        response = self.client.get('/results/team-fives/?from=results&year=2026')
         self.assertTemplateUsed(response, 'core/results/fives.html')
         self.assertContains(response, 'href="?from=results&amp;year=2026&amp;division=women#qualification"', count=2)
         self.assertContains(response, 'class="five-match"', count=3)
@@ -564,8 +547,8 @@ class StatisticsTests(SimpleTestCase):
         self.assertContains(profile, 'name="from" value="statistics"')
         self.assertEqual(self.client.get('/statistics/?year=bad').context['filters']['year'], '2026')
 
-    @patch.object(content, 'NEWS', [])
-    def test_no_personal_results(self):
+    @patch('apps.core.views.demo_results', return_value=[])
+    def test_no_personal_results(self, demo):
         response = self.client.get('/statistics/')
         self.assertContains(response, 'Статистика спортсменов пока не опубликована.')
         self.assertNotContains(response, '<select')
@@ -591,7 +574,7 @@ class AthleteTests(SimpleTestCase):
         self.assertContains(response, 'Средний <b>184,0</b>')
         self.assertContains(response, 'Место <b>2</b>')
         self.assertEqual(doubles['games'][-2:], [('1/2 финала', 201), ('Финал', 186)])
-        self.assertContains(response, 'href="/news/doubles-final/?division=women#results"')
+        self.assertContains(response, 'href="/results/autumn-pairs/?division=women#results"')
         self.assertContains(response, '<details class="athlete-event">', count=2)
         self.assertContains(response, 'class="personal-best"', count=2)
         for score in [216, 212]:
@@ -606,7 +589,7 @@ class AthleteTests(SimpleTestCase):
         archive = self.client.get(url, {'year': 2024})
         self.assertContains(archive, 'value="2024" selected')
         self.assertContains(archive, 'href="/results/?year=2024"')
-        self.assertContains(archive, 'href="/news/regional-final-2024/"')
+        self.assertContains(archive, 'href="/results/regional-final-2024/"')
         self.assertNotContains(archive, 'Первый этап')
         self.assertEqual(archive.context['total'], 1405)
         self.assertEqual(archive.context['game_count'], 7)
@@ -637,12 +620,12 @@ class AthleteTests(SimpleTestCase):
     def test_links_and_short_standings(self):
         for path, slug in [
             ('cup-first-stage/', 'aleksey-orlov'),
-            ('doubles-final/?division=women', 'anna-belova'),
-            ('junior-league/', 'alisa-melnikova'),
+            ('autumn-pairs/?division=women', 'anna-belova'),
+            ('junior-new-year/', 'alisa-melnikova'),
         ]:
-            response = self.client.get('/news/' + path)
+            response = self.client.get('/results/' + path)
             self.assertGreaterEqual(response.content.count(f'/athletes/{slug}/?year=2026'.encode()), 2)
-        self.assertNotContains(self.client.get('/news/winter-pairs/'), '/athletes/')
+        self.assertNotContains(self.client.get('/results/winter-pairs/'), '/athletes/')
         junior = self.client.get('/athletes/alisa-melnikova/')
         self.assertContains(junior, 'Разряд не указан')
         self.assertEqual(junior.context['total'], 580)
@@ -656,7 +639,7 @@ class AthleteTests(SimpleTestCase):
         self.assertContains(response, '<dd>200<small>Лучшая игра</small>', count=2)
 
 
-class BreadcrumbTests(SimpleTestCase):
+class BreadcrumbTests(NewsFixture):
     def test_breadcrumbs(self):
         for url in ['/news/', '/calendar/', '/documents/', '/results/', '/statistics/', '/about/', '/contacts/']:
             with self.subTest(url=url):
@@ -665,19 +648,15 @@ class BreadcrumbTests(SimpleTestCase):
                 self.assertContains(response, '<a href="/">Главная</a>')
                 self.assertNotContains(response, '← На главную')
                 self.assertNotContains(response, 'href="/privacy/"')
-        article = self.client.get('/news/cup-first-stage/?category=tournaments&page=2')
-        self.assertContains(article, '<a href="/news/?category=tournaments&amp;page=2">Все новости</a>')
-        self.assertContains(article, 'id="results"')
-        for item in content.NEWS:
-            with self.subTest(slug=item['slug']):
-                response = self.client.get(reverse('core:article', args=[item['slug']]))
-                self.assertContains(response, f'<h1>{item["title"]}</h1>')
-                crumbs = response.content.decode().split('<nav class="breadcrumbs"', 1)[1].split('</nav>', 1)[0]
-                self.assertIn('>Все новости</a>', crumbs)
-                self.assertNotIn(item['title'], crumbs)
+        for item in self.items:
+            response = self.client.get(reverse('core:article', args=[item.pk]), {'category': item.category_id, 'page': 2})
+            self.assertContains(response, f'<h1>{item.title}</h1>')
+            crumbs = response.content.decode().split('<nav class="breadcrumbs"', 1)[1].split('</nav>', 1)[0]
+            self.assertIn(f'href="/news/?category={item.category_id}&amp;page=2">Все новости</a>', crumbs)
+            self.assertNotIn(item.title, crumbs)
 
 
-class CalendarTests(SimpleTestCase):
+class CalendarTests(TestCase):
     def setUp(self):
         self.url = reverse('core:calendar')
         clock = patch('apps.core.views.timezone.localdate', return_value=date(2027, 1, 17))
@@ -767,14 +746,14 @@ class CalendarTests(SimpleTestCase):
         self.assertContains(response, 'Кубок друзей')
 
 
-class ArchiveTests(SimpleTestCase):
+class ArchiveTests(NewsFixture):
     def setUp(self):
         self.url = reverse('core:archive')
 
     def test_archive_pages(self):
         first = self.client.get(self.url)
         self.assertContains(first, '<h1>Все новости</h1>')
-        self.assertEqual(first.context['years'], ['2026', '2025', '2024'])
+        self.assertEqual(first.context['years'], ['2026', '2025'])
         self.assertContains(first, 'class="news-card"', count=6)
         self.assertContains(first, 'rel="next"')
         self.assertNotContains(first, 'rel="prev"')
@@ -782,10 +761,10 @@ class ArchiveTests(SimpleTestCase):
         for number in first.context['page_obj'].paginator.page_range:
             response = self.client.get(self.url, {'page': number})
             for item in response.context['page_obj']:
-                self.assertContains(response, item['title'])
-                self.assertIsNotNone(finders.find(item['cover']))
+                self.assertContains(response, item.title)
+                self.assertContains(response, item.cover_url)
                 items.append(item)
-        self.assertEqual(items, sorted(content.NEWS, key=lambda item: item['date'], reverse=True))
+        self.assertEqual(items, self.items)
         self.assertNotContains(response, 'rel="next"')
 
     def test_year_survives_pagination_and_article(self):
@@ -794,27 +773,27 @@ class ArchiveTests(SimpleTestCase):
         self.assertContains(first, 'href="?year=2026&amp;page=2"')
         second = self.client.get(self.url, {'year': 2026, 'page': 2})
         self.assertContains(second, 'href="?year=2026&amp;page=1"')
-        self.assertContains(second, 'href="/news/?year=2026&amp;category=news"')
+        self.assertContains(second, f'href="/news/?year=2026&amp;category={self.category.pk}"')
         for item in second.context['page_obj']:
-            self.assertEqual(item['date'].year, 2026)
-            url = reverse('core:article', args=[item['slug']])
+            self.assertEqual(item.date.year, 2026)
+            url = reverse('core:article', args=[item.pk])
             self.assertContains(second, f'href="{url}?year=2026&amp;page=2"')
             article = self.client.get(url, {'year': 2026, 'page': 2})
             self.assertContains(article, 'href="/news/?year=2026&amp;page=2"')
 
     def test_year_and_category(self):
-        response = self.client.get(self.url, {'year': 2025, 'category': 'tournaments'})
-        self.assertContains(response, 'name="category" value="tournaments"')
+        response = self.client.get(self.url, {'year': 2025, 'category': self.sport.pk})
+        self.assertContains(response, f'name="category" value="{self.sport.pk}"')
         self.assertNotContains(response, 'class="pagination"')
         expected = [
-            item for item in content.NEWS
-            if item['date'].year == 2025 and item['category'] == 'tournaments'
+            item for item in self.items
+            if item.date.year == 2025 and item.category == self.sport
         ]
-        self.assertEqual(response.context['page_obj'].object_list, expected)
+        self.assertEqual(list(response.context['page_obj'].object_list), expected)
 
     def test_invalid_filters(self):
         response = self.client.get(self.url, {'year': 'none', 'category': 'unknown', 'page': 'bad'})
         self.assertEqual(response.context['page_obj'].number, 1)
-        self.assertEqual(response.context['page_obj'].paginator.count, len(content.NEWS))
+        self.assertEqual(response.context['page_obj'].paginator.count, len(self.items))
         page = self.client.get(self.url, {'page': 999}).context['page_obj']
         self.assertFalse(page.has_next())

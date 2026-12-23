@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static assets %}
+{% load assets %}
 
 {% block title %}Все новости{% if filters.year %} за {{ filters.year }} год{% endif %}{% if page_obj.number > 1 %} · Страница {{ page_obj.number }}{% endif %} — ФБКО{% endblock %}
 {% block extra_head %}
@@ -11,7 +11,7 @@
     {% include "includes/breadcrumbs.html" with current="Все новости" %}
     <div class="archive-title">
         <h1>Все новости</h1>
-        {% include "includes/year_filter.html" with label="Год публикации" %}
+        {% if years %}{% include "includes/year_filter.html" with label="Год публикации" %}{% endif %}
     </div>
     <div class="archive-tools">
         <nav class="categories" aria-label="Рубрики новостей">
@@ -27,22 +27,22 @@
     <div class="article-grid">
         {% for item in page_obj %}
             <article class="news-card">
-                <a href="{% url 'core:article' item.slug %}{% if page_obj.number > 1 %}{% querystring filters page=page_obj.number %}{% else %}{% querystring filters %}{% endif %}">
+                <a href="{% url 'core:article' item.pk %}{% if page_obj.number > 1 %}{% querystring filters page=page_obj.number %}{% else %}{% querystring filters %}{% endif %}">
                     <div class="card-art">
-                        <img src="{% static item.cover %}" width="754" height="386" alt=""{% if not forloop.first %} loading="lazy"{% endif %}>
+                        <img src="{{ item.cover_url }}" width="754" height="386" alt=""{% if not forloop.first %} loading="lazy"{% endif %}>
                     </div>
                     <div class="meta">
-                        <span class="label">{{ item.tag }}</span>
+                        <span class="label">{{ item.category }}</span>
                         <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"j E Y" }}</time>
                     </div>
                     <h2 class="diagonal">{{ item.title }}</h2>
-                    <p>{{ item.summary }}</p>
+                    {% if item.summary %}<p>{{ item.summary }}</p>{% endif %}
                 </a>
             </article>
         {% empty %}
             <div class="empty">
-                <p>За выбранный период публикаций в этой рубрике нет.</p>
-                <a class="back" href="{% url 'core:archive' %}">Сбросить фильтры</a>
+                {% if filters %}<p>За выбранный период публикаций в этой рубрике нет.</p>
+                <a class="back" href="{% url 'core:archive' %}">Сбросить фильтры</a>{% else %}<p>Публикаций пока нет.</p>{% endif %}
             </div>
         {% endfor %}
     </div>

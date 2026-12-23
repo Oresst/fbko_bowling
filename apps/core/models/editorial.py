@@ -6,6 +6,7 @@ from django.db import models, transaction
 from django.db.models import F, Q
 from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
+from django.utils import timezone
 
 from ..storage import delete_after_commit, public_url
 from .base import Audited, Publishable, TournamentType, Year, prevent_deletion
@@ -102,6 +103,16 @@ class News(Publishable):
                 name='news_content_or_tournament',
             ),
         ]
+
+    @property
+    def date(self):
+        return timezone.localdate(self.published_at or self.created_at)
+
+    @property
+    def cover_url(self):
+        if self.cover_template_id:
+            return self.cover_template.url
+        return next(photo.cropped_url for photo in self.photos.all() if photo.is_cover)
 
     def validate_cover(self):
         """Проверяется после сохранения всех фотографий внутри транзакции новости."""

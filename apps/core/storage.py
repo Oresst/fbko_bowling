@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.files import File
 from django.db import transaction
 
 
@@ -80,6 +81,13 @@ def upload_cover(file):
     return _put(settings.MINIO_COVER_BUCKET, f'{uuid4().hex}.{extension}', file, mime)
 
 
+def upload_builtin_cover(slug):
+    """Только штатные SVG из репозитория. Пользовательские файлы проверяет upload_cover."""
+    source = settings.BASE_DIR / 'static' / 'images' / f'{slug}.svg'
+    with source.open('rb') as file:
+        return _put(settings.MINIO_COVER_BUCKET, f'fbko-{slug}.svg', File(file), 'image/svg+xml')
+
+
 def upload_photo(original, cropped, *, year):
     """Обе версии передаются уже подготовленными. Возвращаем ключи в порядке полей Photo."""
     prefix = f'{_year(year)}/{uuid4().hex}'
@@ -98,4 +106,8 @@ def upload_photo(original, cropped, *, year):
 def delete_after_commit(bucket, *keys):
     """При отмене транзакции файлы старой записи должны остаться в хранилище."""
     for key in keys:
-        transaction.on_commit(lambda key=key: _client().remove_object(bucket, key))
+        transaction.on_commit(lambda key=key: remove(bucket, key))
+
+
+def remove(bucket, key):
+    _client().remove_object(bucket, key)

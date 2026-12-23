@@ -6,11 +6,11 @@
 {% block row %}
     <tr>
         <th scope="row">
-            <a href="{% url 'core:article' row.article_slug %}{% if row.has_table %}#results{% endif %}">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
+            <a href="{{ row.url }}{% if row.has_table %}#results{% endif %}">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
             <small>{{ row.format }}</small>
         </th>
         <td data-label="Город">{{ row.city }}</td>
         <td data-label="Дата">{{ row.date|date:"d.m.Y" }}</td>
-        <td data-label="Протокол">{% if row.protocol %}<a href="{% static row.protocol %}" target="_blank" rel="noopener" aria-label="Открыть PDF «{{ row.title }}»">PDF {% include 'panel/icon.html' with icon='external' %}</a>{% else %}—{% endif %}</td>
+        <td data-label="Протокол">{% if row.protocol or row.pdf_url %}<a href="{% if row.pdf_url %}{{ row.pdf_url }}{% else %}{% static row.protocol %}{% endif %}" target="_blank" rel="noopener" aria-label="Открыть PDF «{{ row.title }}»">PDF {% include 'panel/icon.html' with icon='external' %}</a>{% else %}—{% endif %}</td>
     </tr>
 {% endblock %}

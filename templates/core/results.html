@@ -31,14 +31,14 @@
                         </div>
                         <div class="result-info">
                             {% if tournament.format %}<span class="label">{{ tournament.format }}</span>{% endif %}
-                            <a class="result-link diagonal" href="{% url 'core:article' tournament.article_slug %}?from=results{% if filters.year %}&amp;year={{ filters.year }}{% endif %}{% if tournament.has_table %}#results{% endif %}">
+                            <a class="result-link diagonal" href="{{ tournament.url }}{% if tournament.protocol or tournament.has_table %}?from=results{% if filters.year %}&amp;year={{ filters.year }}{% endif %}{% if tournament.has_table %}#results{% endif %}{% endif %}">
                                 <strong>{{ tournament.title }}</strong>
                             </a>
                         </div>
-                        {% if tournament.protocol %}
+                        {% if tournament.protocol or tournament.pdf_url %}
                             <div class="result-file">
                                 <span class="pdf-icon">PDF</span>
-                                {% include "includes/protocol_actions.html" with protocol=tournament.protocol title=tournament.title %}
+                                {% include "includes/protocol_actions.html" with protocol=tournament.protocol protocol_url=tournament.pdf_url title=tournament.title %}
                             </div>
                         {% endif %}
                     </li>

@@ -1,0 +1,154 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<form class="editor" method="post" enctype="multipart/form-data" data-preview="{% url 'panel:news_preview' %}">
+    {% csrf_token %}
+    <a class="editor-back" href="{% url 'panel:news' %}">← Все новости</a>
+    <div class="panel-tools">
+        <h1>Создание новости</h1>
+        <div class="editor-actions">
+            <button type="submit" class="secondary" name="action" value="draft">Сохранить черновик</button>
+            <button type="submit" class="panel-action" name="action" value="publish">Опубликовать</button>
+        </div>
+    </div>
+    {% if form.errors %}
+        <div class="editor-alert" role="alert">
+            <strong>Новость не сохранена</strong>
+            {{ form.non_field_errors }}{{ form.action.errors }}{{ form.crops.errors }}
+            Проверьте поля и выберите файлы заново.
+        </div>
+    {% endif %}
+    <div class="editor-layout">
+        <div class="editor-column">
+            <section class="editor-card">
+                <div class="field">
+                    <label for="id_title">Заголовок <i>*</i></label>
+                    {{ form.title }}{{ form.title.errors }}
+                </div>
+                <div class="field">
+                    <label for="id_summary">Краткое описание <small id="summary-count">До 500 знаков</small></label>
+                    {{ form.summary }}{{ form.summary.errors }}
+                </div>
+                <div class="field">
+                    <div class="editor-label">
+                        <label for="id_content">Полное описание <i id="content-required">*</i></label>
+                        <button class="preview-toggle" type="button" aria-controls="preview" aria-pressed="false" hidden>Предпросмотр</button>
+                    </div>
+                    {{ form.content }}{{ form.content.errors }}
+                    <div id="preview" hidden aria-live="polite"></div>
+                    <details class="md-help" open>
+                        <summary>Как оформить текст в Markdown</summary>
+                        <div>
+                            <code>## Заголовок</code><span>Заголовок раздела</span>
+                            <code>### Подзаголовок</code><span>Подраздел</span>
+                            <code>- Первый пункт<br>- Второй пункт</code><span>Список с маркерами</span>
+                            <code>1. Первый шаг<br>2. Второй шаг</code><span>Список с нумерацией</span>
+                        </div>
+                        <p>После знака ставьте пробел. Абзацы разделяйте пустой строкой. Обычный текст пишите без разметки.</p>
+                    </details>
+                </div>
+            </section>
+            <section class="editor-card">
+                <h2>Вложения</h2>
+                <div class="field">
+                    <label for="id_gallery">Фотографии</label>
+                    <label class="file-picker">
+                        {{ form.gallery }}<span>Выбрать фотографии</span>
+                    </label>{{ form.gallery.errors }}
+                    <div id="gallery-previews"></div>
+                </div>
+                <div class="field">
+                    <label for="id_pdfs">Документы PDF</label>
+                    <label class="file-picker">
+                        {{ form.pdfs }}<span>Выбрать PDF</span>
+                    </label>
+                    <ul id="pdf-selection" hidden></ul>{{ form.pdfs.errors }}
+                    <p class="hint">Имя файла станет названием документа. Можно выбрать несколько файлов.</p>
+                </div>
+                {% if form.documents.field.queryset %}
+                    <details class="existing-files"{% if form.documents.value %} open{% endif %}>
+                        <summary>Прикрепить документы из библиотеки</summary>
+                        {{ form.documents }}
+                    </details>
+                {% endif %}
+                {{ form.documents.errors }}
+            </section>
+        </div>
+        <div class="editor-column">
+            <section class="editor-card">
+                <h2>Параметры</h2>
+                <div class="field">
+                    <div class="editor-label">
+                        <label for="id_category">Рубрика <i>*</i></label>
+                        <button class="create-category" type="button" aria-haspopup="dialog" aria-controls="category-dialog" hidden>+ Создать</button>
+                    </div>
+                    <div class="panel-select">{{ form.category }}</div>
+                    {{ form.category.errors }}
+                </div>
+                <div class="field">
+                    <label for="id_tournament">Турнир <small>Необязательно</small></label>
+                    <div class="panel-select">{{ form.tournament }}</div>
+                    {{ form.tournament.errors }}
+                    <p class="hint" id="tournament-note">Для новости о турнире полное описание можно пропустить.</p>
+                </div>
+            </section>
+            <section class="editor-card">
+                <h2>Обложка <i>*</i></h2>
+                <div class="cover-switch" role="group" aria-label="Источник обложки" hidden>
+                    <button type="button" aria-controls="cover-library">Готовые обложки</button>
+                    <button type="button" aria-controls="cover-upload">Своё фото</button>
+                </div>
+                <fieldset class="cover-library" id="cover-library" aria-label="Готовые обложки">
+                    {% for cover in covers %}
+                        <label>
+                            <input type="radio" name="cover_template" value="{{ cover.pk }}"{% if form.cover_template.value|stringformat:"s" == cover.pk|stringformat:"s" %} checked{% endif %}>
+                            <img src="{{ cover.url }}" alt="">
+                            <span>{{ cover.name }}</span>
+                        </label>
+                    {% empty %}
+                        <p class="hint">Готовых обложек пока нет. Загрузите своё фото.</p>
+                    {% endfor %}
+                </fieldset>
+                <fieldset class="field" id="cover-upload" aria-label="Своё фото">
+                    <label class="cover-zone" for="id_cover">
+                        <svg viewBox="0 0 32 32" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                            <rect x="3" y="5" width="26" height="22" rx="4"/><circle cx="11" cy="12" r="2.5"/><path d="m4 24 7-6 4 3 6-7 8 8"/>
+                        </svg>
+                        <strong>Загрузить фотографию</strong>
+                        <small>JPEG, PNG или WebP</small>
+                        {{ form.cover }}
+                    </label>
+                    <div id="cover-preview"></div>
+                </fieldset>
+                {{ form.cover.errors }}{{ form.cover_template.errors }}{{ form.crops }}
+                <p class="hint">Обложка появится на главной и в списке новостей. Загруженные файлы доступны по прямой ссылке даже у черновика.</p>
+            </section>
+        </div>
+    </div>
+</form>
+<dialog id="category-dialog" aria-labelledby="category-title">
+    <form class="editor editor-card" method="post" action="{% url 'panel:category_create' %}">
+        {% csrf_token %}
+        <h2 id="category-title">Новая рубрика</h2>
+        <div class="field">
+            <label for="{{ category_form.name.id_for_label }}">Название рубрики</label>
+            {{ category_form.name }}
+            <p class="errorlist" role="alert" hidden></p>
+        </div>
+        <div class="editor-actions">
+            <button type="button" class="secondary">Отмена</button>
+            <button type="submit" class="panel-action">Создать</button>
+        </div>
+    </form>
+</dialog>
+<template id="crop-editor">
+    <div class="cropper">
+        <div class="crop-window"><img alt="Кадрирование фотографии" draggable="false"></div>
+        <label>Масштаб <input type="range" min="1" max="4" step="0.01" value="1"></label>
+        <p class="hint">Перетащите фото или используйте стрелки, чтобы выбрать область.</p>
+        <button type="button" class="remove-image">Убрать фотографию</button>
+    </div>
+</template>
+{% endblock %}
+{% block scripts %}{% script 'js/news-editor.js' %}{% endblock %}

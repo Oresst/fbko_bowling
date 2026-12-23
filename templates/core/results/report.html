@@ -18,7 +18,6 @@
                 <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"j E Y" }}</time>
             </div>
             <h1>{{ item.title }}</h1>
-            <p>{{ item.body }}{% if division_summary %} {{ division_summary }}{% endif %}</p>
         </div>
         {% block scoreboard %}
             <aside class="scoreboard" aria-label="Результат финала">
@@ -45,7 +44,6 @@
         <nav class="stage-links" aria-label="Этапы турнира">
             <a href="#qualification">Квалификация</a>
             {% if report.rounds %}<a href="#playoffs">Стыковые матчи</a>{% endif %}
-            <a href="#photos">Фотографии</a>
         </nav>
         <section id="qualification" aria-label="Квалификация">
             {% include "core/results/divisions.html" with stage="qualification" %}
@@ -118,9 +116,6 @@
                 {% endblock %}
             </section>
         {% endif %}
-        <section id="photos" aria-label="Фотографии турнира">
-            {% include "core/results/photos.html" %}
-        </section>
     </div>
     {% if item.protocol %}
         {% include "includes/protocol_download.html" %}
@@ -128,6 +123,6 @@
 </article>
 {% endblock %}
 {% block scripts %}
-    <script src="{% static 'js/protocol.js' %}"></script>
+    {% script 'js/protocol.js' %}
     <script src="{% static 'js/compact-scores.js' %}"></script>
 {% endblock %}

@@ -11,5 +11,9 @@ urlpatterns = [
     path('login/', views.PanelLoginView.as_view(), name='login'),
     path('logout/', LogoutView.as_view(next_page='panel:login'), name='logout'),
     path('backups/', views.backups, name='backups'),
+    path('news/create/', views.news_create, name='news_create'),
+    path('categories/create/', views.category_create, name='category_create'),
+    path('news/preview/', views.news_preview, name='news_preview'),
+    path('news/<int:pk>/publication/', views.news_publication, name='news_publication'),
     *[path(f'{key}/', views.section, {'key': key}, name=key) for key in views.SECTIONS],
 ]

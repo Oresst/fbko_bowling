@@ -660,3 +660,33 @@ main {
         font-size: 14px;
     }
 }
+
+.panel-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    background: var(--accent);
+    color: var(--navy);
+    font: bold 15px/1.3 Arial, sans-serif;
+    min-height: 46px;
+    padding: 11px 20px;
+    border-radius: 10px;
+}
+.panel-action:hover { background: #ff8057; }
+.panel-action span { font-size: 21px; line-height: 1; }
+.panel-tools:has(.panel-action) h1 { margin-right: auto; }
+.panel-tools:has(.panel-action) .filters { order: 2; }
+.panel-message {
+    background: var(--published-bg);
+    color: var(--published-text);
+    border-radius: 10px;
+    padding: 14px 20px;
+    margin-bottom: 20px;
+}
+.publication-form button { margin-top: 6px; font-size: 13px; font-weight: bold; color: var(--label); }
+.publication-form button:hover { text-decoration: underline; }
+@media (max-width: 800px) {
+    .panel-list td:has(.publication-form) { flex-wrap: wrap; }
+    .publication-form { width: 100%; text-align: right; }
+}

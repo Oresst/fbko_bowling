@@ -1,0 +1,11 @@
+<div class="news-body">
+    {% for tag, lines in blocks %}
+        {% if tag == 'ul' or tag == 'ol' %}
+            <{{ tag }}>
+                {% for line in lines %}<li>{{ line }}</li>{% endfor %}
+            </{{ tag }}>
+        {% else %}
+            <{{ tag }}>{{ lines|join:" " }}</{{ tag }}>
+        {% endif %}
+    {% endfor %}
+</div>

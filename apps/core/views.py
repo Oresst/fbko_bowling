@@ -3,28 +3,37 @@ from collections import defaultdict
 from itertools import groupby
 
 from django.core.paginator import Paginator
+from django.db.models import Prefetch
 from django.http import Http404, QueryDict
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 
 from . import content, protocols
 from .news import news_blocks
-from .results import has_results, result_articles
+from .results import demo_results, result_articles, tournament_results
+from .models import Category, News, Photo
 from .protocol_data import ARCHIVE_GAMES, ATHLETES
 
 STATISTICS_PAGE_SIZE = 15
 
 
 def _news_by_category(request):
+    categories = {'all': 'Все'}
+    categories.update({
+        str(pk): name for pk, name in Category.objects.filter(news__is_published=True)
+        .order_by('name').values_list('pk', 'name').distinct()
+    })
     category = request.GET.get('category', 'all')
-    if category not in content.CATEGORIES:
+    if category not in categories:
         category = 'all'
-    items = sorted(content.NEWS, key=lambda item: item['date'], reverse=True)
+    items = News.objects.filter(is_published=True).select_related('category', 'cover_template').prefetch_related(
+        Prefetch('photos', queryset=Photo.objects.filter(is_cover=True)),
+    ).defer('content').order_by('-published_at', '-pk')
     if category != 'all':
-        items = [item for item in items if item['category'] == category]
-    return category, items
+        items = items.filter(category_id=category)
+    return categories, category, items
 
 
 def _events(period, today):
@@ -37,9 +46,10 @@ def _events(period, today):
 
 
 def home(request):
-    category, news = _news_by_category(request)
+    categories, category, news = _news_by_category(request)
+    news = list(news[:5])
     return render(request, 'core/home.html', {
-        'categories': content.CATEGORIES,
+        'categories': categories,
         'category': category,
         'featured': news[0] if news else None,
         'feed': news[1:5],
@@ -87,20 +97,20 @@ def calendar(request):
 
 
 def archive(request):
-    category, news = _news_by_category(request)
-    years = sorted({str(item['date'].year) for item in content.NEWS}, reverse=True)
+    categories, category, news = _news_by_category(request)
+    years = [str(day.year) for day in News.objects.filter(is_published=True).dates('published_at', 'year', order='DESC')]
     year = request.GET.get('year', '')
     filters = QueryDict(mutable=True)
     if year in years:
         filters['year'] = year
-        news = [item for item in news if str(item['date'].year) == year]
+        news = news.filter(published_at__year=year)
     if category != 'all':
         filters['category'] = category
 
     paginator = Paginator(news, 6)
     page = paginator.get_page(request.GET.get('page'))
     return render(request, 'core/archive.html', {
-        'categories': content.CATEGORIES,
+        'categories': categories,
         'category': category,
         'years': years,
         'filters': filters,
@@ -109,57 +119,58 @@ def archive(request):
     })
 
 
-def article(request, slug):
-    item = next((item for item in content.NEWS if item['slug'] == slug), None)
-    is_draft = item is None
-    if is_draft and request.user.is_active and request.user.is_staff:
-        item = next((item for item in content.NEWS_DRAFTS if item['slug'] == slug), None)
-    if item is None:
-        raise Http404
-
-    archive_filters = request.GET.copy()
-    archive_filters.pop('division', None)
+def article(request, pk):
+    items = News.objects.select_related('category', 'cover_template', 'tournament__protocol', 'tournament__year')
+    if not (request.user.is_active and request.user.is_staff):
+        items = items.filter(is_published=True)
+    item = get_object_or_404(items, pk=pk)
+    filters = request.GET.copy()
+    filters.pop('division', None)
     context = {
-        'item': item,
-        'is_draft': is_draft,
-        'parent': 'Все новости',
-        'parent_url': reverse('core:archive', query=archive_filters),
+        'item': item, 'is_draft': not item.is_published,
+        'blocks': news_blocks(item.content or ''), 'attachments': item.documents.order_by('title'),
+        'photos': item.photos.filter(is_cover=False),
+        'parent': 'Все новости', 'parent_url': reverse('core:archive', query=filters),
     }
-    event_slug = item.get('event_slug')
+    if item.tournament_id:
+        context.update(tournament_results(item.tournament, request.GET.get('division')))
+    if not item.is_published:
+        context['parent'] = 'Новости в панели'
+        context['parent_url'] = reverse('panel:news', query={'status': 'draft'})
+    elif item.tournament_id and request.GET.get('from') == 'results':
+        year = request.GET.get('year')
+        context['parent'] = 'Результаты'
+        context['parent_url'] = reverse(
+            'core:results', query={'year': year} if year else None, fragment=f'tournament-{item.tournament_id}',
+        )
+    response = render(request, 'core/detail.html', context)
+    if not item.is_published:
+        add_never_cache_headers(response)
+    return response
+
+
+def report(request, slug):
+    event = next((row for row in demo_results() if row['slug'] == slug), None)
+    if not event:
+        raise Http404
+    year = request.GET.get('year')
+    context = {
+        'event': event, 'item': {**event, 'protocol_title': event['title'], 'category': event['format']},
+        'parent': 'Результаты',
+        'parent_url': reverse('core:results', query={'year': year} if year else None, fragment=slug),
+    }
     template = 'core/detail.html'
-    if item['category'] == 'news':
-        context['blocks'] = news_blocks(item['body'])
-        if item.get('documents'):
-            library = {doc['file']: doc for doc in content.DOCUMENTS}
-            context['attachments'] = [library[key] for key in item['documents'] if key in library]
-    if has_results(event_slug):
-        context['event'] = next(event for event in content.EVENTS if event['slug'] == event_slug)
-    if event_slug in protocols.REPORTS:
+    if slug in protocols.REPORTS:
         division = request.GET.get('division')
         if division not in protocols.DIVISIONS:
             division = 'men'
-        report = protocols.REPORTS[event_slug](division)
-        context['division'] = division
-        context['divisions'] = protocols.DIVISIONS
-        context['division_name'] = protocols.DIVISIONS[division]
-        context['division_summary'] = item.get('division_summary', {}).get(division)
-        template = report['template']
-        context['report'] = report
-    elif content.RESULTS.get(event_slug):
-        context['standings'] = _standings(event_slug)
-    if is_draft:
-        context['parent'] = 'Новости в панели'
-        context['parent_url'] = reverse('panel:news', query={'status': 'draft'})
-    elif request.GET.get('from') == 'results' and (item.get('protocol') or has_results(event_slug)):
-        context['parent'] = 'Результаты'
-        year = request.GET.get('year')
-        context['parent_url'] = reverse(
-            'core:results', query={'year': year} if year else None, fragment=event_slug or slug,
-        )
-    response = render(request, template, context)
-    if is_draft:
-        add_never_cache_headers(response)
-    return response
+        data = protocols.REPORTS[slug](division)
+        context.update(division=division, divisions=protocols.DIVISIONS,
+                       division_name=protocols.DIVISIONS[division], report=data)
+        template = data['template']
+    elif slug in content.RESULTS:
+        context['standings'] = _standings(slug)
+    return render(request, template, context)
 
 
 def documents(request):
@@ -209,7 +220,7 @@ def results(request):
 
 
 def _individual_results():
-    for event in result_articles():
+    for event in demo_results():
         key = event['slug']
         if key in protocols.REPORTS:
             for division in protocols.DIVISIONS:
@@ -296,7 +307,7 @@ def _athlete_tournaments(events):
             **event, 'best': max(scores), 'total': total,
             'average': protocols.average_score(total, len(scores)),
             'url': reverse(
-                'core:article', args=[event['article_slug']],
+                'core:report', args=[event['slug']],
                 query={'division': event['division']} if event['division'] else None,
                 fragment='results' if event['has_table'] else None,
             ),
