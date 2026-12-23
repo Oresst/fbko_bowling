@@ -1,0 +1,15 @@
+{% extends "panel/base.html" %}
+{% block content %}
+    <p class="backup-note">Демонстрационные данные. Резервные копии пока не создаются.</p>
+    {{ block.super }}
+{% endblock %}
+{% block columns %}
+    <th scope="col">Имя файла</th><th scope="col">Дата создания</th><th scope="col">Размер</th>
+{% endblock %}
+{% block row %}
+    <tr>
+        <th scope="row">{{ row.title }}</th>
+        <td data-label="Дата создания">{{ row.date|date:"d.m.Y" }}</td>
+        <td data-label="Размер">{{ row.size|filesizeformat }}</td>
+    </tr>
+{% endblock %}

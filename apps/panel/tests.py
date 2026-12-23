@@ -147,6 +147,46 @@ class PanelTests(SimpleTestCase):
         self.assertRedirects(self.client.get('/panel/login/'), '/panel/news/')
 
 
+class BackupTests(SimpleTestCase):
+    def setUp(self):
+        self.admin = User(username='admin', is_superuser=True, is_staff=True)
+        self.url = reverse('panel:backups')
+
+    def test_backup_requires_superuser(self):
+        self.assertRedirects(self.client.get(self.url), '/panel/login/?next=/panel/backups/')
+        with patch('django.contrib.auth.middleware.get_user', return_value=User(is_staff=True)):
+            self.assertNotContains(self.client.get('/panel/news/'), self.url)
+            with self.assertLogs('django.request', level='WARNING'):
+                self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_backup_tab_does_not_add_year_column(self):
+        with patch('django.contrib.auth.middleware.get_user', return_value=self.admin):
+            years = self.client.get('/panel/years/')
+            self.assertContains(years, f'href="{self.url}"')
+            self.assertContains(years, '<th scope="col">', count=6)
+
+    def test_mock_backup_list_is_read_only(self):
+        with patch('django.contrib.auth.middleware.get_user', return_value=self.admin):
+            response = self.client.get(self.url)
+            self.assertContains(response, 'Демонстрационные данные')
+            self.assertContains(response, 'fbko_2026-12-23.dump')
+            self.assertContains(response, '23.12.2026')
+            self.assertContains(response, 'data-label="Размер"', count=15)
+            self.assertNotContains(response, 'Скачать')
+            self.assertNotContains(response, 'action="/panel/backups/"')
+            with self.assertLogs('django.request', level='WARNING'):
+                self.assertEqual(self.client.post(self.url).status_code, 405)
+
+    def test_mock_backups_grouping_pagination_and_search(self):
+        with patch('django.contrib.auth.middleware.get_user', return_value=self.admin):
+            second = self.client.get(self.url, {'page': 2})
+            self.assertContains(second, 'month-2026-12')
+            self.assertContains(second, 'month-2026-11')
+            self.assertContains(second, data.BACKUPS[-1]['title'])
+            filtered = self.client.get(self.url, {'q': data.BACKUPS[-1]['title']})
+            self.assertEqual(filtered.context['rows'], [data.BACKUPS[-1]])
+
+
 class PanelAccessTests(SimpleTestCase):
     def test_draft_url_requires_active_staff_even_in_debug(self):
         draft = content.NEWS_DRAFTS[0]

@@ -1,8 +1,18 @@
 """Демонстрационные записи панели. Импорт и метрики сервера не подключены."""
 
-from datetime import date
+from datetime import date, timedelta
 
 YEARS = (2027, 2026, 2025, 2024)
+
+# Вымышленные записи за 30 дней. Файлов на диске нет.
+BACKUPS = []
+for offset in range(30):
+    day = date(2026, 12, 23) - timedelta(days=offset)
+    BACKUPS.append({
+        'title': f'fbko_{day:%Y-%m-%d}.dump',
+        'date': day,
+        'size': (12680 - 57 * offset) * 1024,
+    })
 
 # Дата импорта, ключ турнира, опубликован ли этот вариант.
 PROTOCOLS = [

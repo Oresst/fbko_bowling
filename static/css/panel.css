@@ -426,6 +426,11 @@ main {
     color: var(--muted);
 }
 
+.backup-note {
+    margin-bottom: 20px;
+    color: var(--muted);
+}
+
 .resources {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

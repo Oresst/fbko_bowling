@@ -1,7 +1,7 @@
 {% extends "panel/base.html" %}
 {% block columns %}
     <th scope="col">Год</th>
-    {% for key, label in navigation %}{% if key != 'years' and key != 'technical' %}<th scope="col">{{ label }}</th>{% endif %}{% endfor %}
+    {% for label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
 {% endblock %}
 {% block row %}
     <tr>

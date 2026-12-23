@@ -4,6 +4,7 @@ from itertools import groupby
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.views import LoginView
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http import QueryDict
 from django.shortcuts import redirect, render
@@ -137,20 +138,39 @@ def _list_context(key, rows, params):
     }
 
 
+def _panel_context(user, key):
+    navigation = {name: label for name, (label, _) in SECTIONS.items()}
+    if user.is_superuser:
+        navigation['backups'] = 'Резервные копии'
+    return {
+        'section': key,
+        'title': navigation[key],
+        'admin_name': user.get_full_name() or user.get_username(),
+        'navigation': navigation.items(),
+    }
+
+
 @require_safe
 @never_cache
 @staff_member_required(login_url='panel:login')
 def section(request, key):
-    title, get_rows = SECTIONS[key]
-    user = request.user
-    context = {
-        'section': key,
-        'title': title,
-        'admin_name': user.get_full_name() or user.get_username(),
-        'navigation': [(name, label) for name, (label, _) in SECTIONS.items()],
-    }
+    context = _panel_context(request.user, key)
     if key == 'technical':
         context['resources'] = data.RESOURCES
     else:
+        _, get_rows = SECTIONS[key]
         context.update(_list_context(key, get_rows(), request.GET))
+        if key == 'years':
+            context['columns'] = [title for name, (title, rows) in SECTIONS.items() if rows and name != 'years']
     return render(request, f'panel/{key}.html', context)
+
+
+@require_safe
+@never_cache
+@staff_member_required(login_url='panel:login')
+def backups(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    context = _panel_context(request.user, 'backups')
+    context.update(_list_context('backups', data.BACKUPS, request.GET))
+    return render(request, 'panel/backups.html', context)
