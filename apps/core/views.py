@@ -155,6 +155,7 @@ def article(request, slug):
         context['division'] = division
         context['divisions'] = protocols.DIVISIONS
         context['division_name'] = protocols.DIVISIONS[division]
+        context['division_summary'] = item.get('division_summary', {}).get(division)
         template = report['template']
         context['report'] = report
     elif content.RESULTS.get(event_slug):

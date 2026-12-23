@@ -76,15 +76,8 @@ a {
     text-decoration: none;
 }
 
-.athlete-link {
-    text-decoration: underline;
-    text-decoration-color: var(--accent);
-    text-underline-offset: 3px;
-    text-decoration-thickness: 1px;
-}
-
 .athlete-link:hover {
-    text-decoration-thickness: 2px;
+    opacity: .8;
 }
 
 button {

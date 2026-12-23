@@ -1,0 +1,104 @@
+{% extends "core/results/report.html" %}
+{% load assets %}
+{% block extra_head %}
+    {{ block.super }}
+    {% stylesheet 'css/fives.css' %}
+{% endblock %}
+{% block discipline %}fives{% endblock %}
+{% block format %}Командные соревнования · Пятёрки{% endblock %}
+
+{% block scoreboard %}
+    <aside class="scoreboard" aria-label="Победители турнира">
+        <div class="score-heading">
+            <h2>{% if division == 'women' %}Победительницы{% else %}Победители{% endif %}</h2>
+            <span>{{ division_name }}</span>
+        </div>
+        <div class="winning-five">
+            {% for player in report.champion.players %}{% include "includes/athlete_link.html" %}{% endfor %}
+        </div>
+    </aside>
+{% endblock %}
+
+{% block rules %}
+    <strong>Пятёрок в зачёте — {{ report.rows|length }}.</strong>
+    За победу в каждой игре и по сумме двух игр дают по 2 очка, за ничью — по 1. Максимум за встречу — 6 очков.
+    {% if report.rounds %}Четыре лучшие пятёрки выходят в полуфинал.{% else %}Итоговые места определяет круговой этап.{% endif %}
+{% endblock %}
+{% block qualification_table %}
+    <div class="scores team-scores" tabindex="0" role="region" aria-label="Результаты пятёрок">
+        <table aria-label="Круговой этап · {{ division_name }}">
+            <thead>
+                <tr>
+                    <th scope="col">№</th>
+                    <th scope="col" class="athlete">Состав пятёрки</th>
+                    {% for match in report.rows.0.matches %}<th scope="col">Тур {{ forloop.counter }}</th>{% endfor %}
+                    <th scope="col">Сумма</th>
+                    <th scope="col">Средний</th>
+                    <th scope="col" class="total">Очки</th>
+                </tr>
+            </thead>
+            {% for team in report.rows %}
+                <tbody data-names="{% for player in team.players %}{{ player.name }} {% endfor %}"{% if team.seed <= report.cutoff %} class="qualified"{% endif %}>
+                    <tr>
+                        <td class="seed">{{ team.seed }}</td>
+                        <th scope="row" class="athlete">
+                            {% for player in team.players %}{% include "includes/athlete_link.html" %}{% endfor %}
+                        </th>
+                        {% for match in team.matches %}
+                            <td class="tour">
+                                <span class="tour-number">Тур {{ forloop.counter }}</span>
+                                {% if match %}
+                                    <small>с № {{ match.opponent.seed }}</small>
+                                    <b>{{ match.games.0 }} · {{ match.games.1 }}</b>
+                                    <small>Сумма {{ match.total }}</small>
+                                    <span class="tour-points">+{{ match.points }} очк.</span>
+                                {% else %}
+                                    <small>Пропуск</small>
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+                        <td class="team-stat" data-title="Сумма">{{ team.total }}</td>
+                        <td class="team-stat" data-title="Средний">{{ team.average|floatformat:2 }}</td>
+                        <td class="team-stat total" data-title="Очки">{{ team.points }}</td>
+                    </tr>
+                </tbody>
+            {% endfor %}
+        </table>
+    </div>
+    <p class="five-note">В каждом туре указаны номер соперника, результаты двух игр, сумма и очки за встречу. При равенстве очков выше стоит пятёрка с большей суммой кеглей.</p>
+{% endblock %}
+{% block advance %}Участники полуфинала{% endblock %}
+{% block playoff_note %}При счёте 1:1 каждая пятёрка выполняет пять бросков в ролл-оффе. X — страйк, 10 кеглей. Побеждает пятёрка с большей суммой.{% endblock %}
+{% block playoff_bracket %}
+    {% for title, matches in report.rounds %}
+        <section class="five-round{% if forloop.last %} five-final{% endif %}">
+            <h2>{{ title }}</h2>
+            <div class="five-matches">
+                {% for match in matches %}
+                    <div class="five-match">
+                        <div class="five-line five-head">
+                            <span>№</span><span>Состав пятёрки</span><span>Игра 1</span><span>Игра 2</span><span>Счёт</span>
+                        </div>
+                        {% for side in match.sides %}
+                            <div class="five-line{% if side.entry == match.winner %} five-winner{% endif %}">
+                                <span class="seed">{{ side.entry.seed }}</span>
+                                <div class="lineup">
+                                    {% for player in side.entry.players %}{% include "includes/athlete_link.html" %}{% endfor %}
+                                    {% if side.entry == match.winner %}<strong>Победа</strong>{% endif %}
+                                </div>
+                                <span>{{ side.games.0 }}</span><span>{{ side.games.1 }}</span><b>{{ side.score }}</b>
+                                {% if match.rolloff %}
+                                    <div class="rolloff">
+                                        <span>Ролл-офф</span>
+                                        {% for throw in side.throws %}<b{% if throw == 'X' %} class="strike"{% endif %}>{{ throw }}</b>{% endfor %}
+                                        <strong>{{ side.pins }}</strong>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endfor %}
+{% endblock %}

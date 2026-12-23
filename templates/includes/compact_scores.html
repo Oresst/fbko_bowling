@@ -33,7 +33,7 @@
                     {% else %}
                         {% include "includes/athlete_link.html" with link_label="Статистика спортсмена" %}
                     {% endif %}
-                    <div class="score-meta">{{ player.grade }} · {{ player.city }}</div>
+                    <div class="score-meta">{{ player.grade }}</div>
                     {% include "includes/game_scores.html" with games=player.games %}
                 {% empty %}
                     {% if entry.slug %}

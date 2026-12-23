@@ -9,7 +9,8 @@ from django.templatetags.static import static
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
-from . import content, protocols
+from . import content, fives, protocols
+from .protocol_data import FIVES
 
 
 class HomePageTests(SimpleTestCase):
@@ -38,7 +39,7 @@ class HomePageTests(SimpleTestCase):
     @override_settings(CSS_VERSION='42')
     def test_versioned_stylesheets(self):
         for path in ['/', '/news/', '/calendar/', '/documents/', '/results/', '/statistics/',
-                     '/news/cup-first-stage/', '/news/junior-league/', '/athletes/anna-belova/']:
+                     '/news/cup-first-stage/', '/news/team-fives/', '/news/junior-league/', '/athletes/anna-belova/']:
             with self.subTest(path=path):
                 html = self.client.get(path).content.decode()
                 urls = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
@@ -223,7 +224,7 @@ class ResultTests(SimpleTestCase):
                 self.assertContains(fallback, 'Финал · Мужчины')
 
     def test_tournament_photos(self):
-        for slug in ['cup-first-stage', 'doubles-final']:
+        for slug in ['cup-first-stage', 'doubles-final', 'team-fives']:
             with self.subTest(slug=slug):
                 response = self.client.get(f'/news/{slug}/')
                 self.assertContains(response, 'href="#photos">Фотографии')
@@ -327,6 +328,81 @@ class ResultTests(SimpleTestCase):
         article = self.client.get('/news/junior-league/')
         self.assertContains(article, 'aria-label="Игра 12"')
         self.assertContains(article, '<td>2400</td>')
+
+
+class FivesTests(SimpleTestCase):
+    def test_round_robin_and_ranking(self):
+        report = fives.fives()
+        rows = report['rows']
+        self.assertEqual([team.points for team in rows], [19, 19, 18, 17, 9, 8])
+        self.assertGreater(rows[0].total, rows[1].total)
+        self.assertEqual(rows[0].average, Decimal('194.70'))
+        self.assertEqual(protocols.player_results(report), {})
+        for team in rows:
+            self.assertEqual(len(team.players), 5)
+            self.assertCountEqual([match['opponent'] for match in team.matches], set(rows) - {team})
+            for index, match in enumerate(team.matches):
+                other = match['opponent'].matches[index]
+                self.assertIs(other['opponent'], team)
+                self.assertEqual(match['points'] + other['points'], 6)
+                self.assertEqual(match['total'], sum(match['games']))
+        self.assertEqual({match['points'] for team in rows for match in team.matches}, set(range(7)))
+
+    def test_four_teams_and_finalists(self):
+        data = {
+            'rosters': FIVES['men']['rosters'][:4],
+            'tours': [[match for match in tour if max(match[:2]) <= 4] for tour in FIVES['men']['tours']],
+            'playoffs': FIVES['men']['playoffs'],
+        }
+        with patch.dict(FIVES, men=data):
+            report = fives.fives()
+        semis = report['rounds'][0][1]
+        self.assertEqual([[side['entry'].seed for side in m['sides']] for m in semis], [[1, 4], [2, 3]])
+        self.assertEqual([side['entry'] for side in report['final']['sides']], [m['winner'] for m in semis])
+        self.assertFalse(semis[1]['rolloff'])
+        self.assertEqual([side['pins'] for side in report['final']['sides']], [47, 46])
+        self.assertIs(report['champion'], report['final']['winner'])
+
+    def test_rolloff_uses_five_throws_instead_of_two_game_total(self):
+        a, b = fives.fives()['rows'][:2]
+        games = ((255, 170), (165, 171))
+        match = fives.playoff(a, b, *games, ('9X980', 'Х999Х'))
+        self.assertEqual([s['score'] for s in match['sides']], [1, 1])
+        self.assertEqual([s['pins'] for s in match['sides']], [36, 47])
+        self.assertIs(match['winner'], b)
+        for throws in [None, ('Х999', 'X9999'), ('X999?', 'X9999'), ('XXXXX', 'XXXXX')]:
+            with self.subTest(throws=throws), self.assertRaises(ValueError):
+                fives.playoff(a, b, *games, throws)
+
+    def test_invalid_rosters_and_fixtures(self):
+        rosters, tours = FIVES['women']['rosters'], FIVES['women']['tours']
+        for invalid in [rosters[0][:4], rosters[1], FIVES['men']['rosters'][0]]:
+            with self.assertRaises(ValueError):
+                fives.qualify('women', [invalid, *rosters[1:]], tours)
+        for invalid in [tours[:-1], tours + tours, [[(1, 2, (190,), (152, 163))], *tours[1:]]]:
+            with self.assertRaises(ValueError):
+                fives.qualify('women', rosters, invalid)
+
+    def test_three_teams_no_playoffs_or_extra_games(self):
+        response = self.client.get('/news/team-fives/?division=women')
+        report = response.context['report']
+        self.assertEqual(report['rounds'], [])
+        self.assertEqual([row.points for row in report['rows']], [10, 8, 0])
+        self.assertEqual(report['champion'].average, Decimal('191.75'))
+        self.assertContains(response, 'Пропуск', count=3)
+        self.assertNotContains(response, '#playoffs')
+        self.assertNotContains(response, 'id="playoffs"')
+        self.assertNotContains(response, 'Финал')
+        self.assertContains(response, 'href="/athletes/vera-klimova/?year=2026"')
+
+    def test_playoff_page_and_switch_to_three_teams(self):
+        response = self.client.get('/news/team-fives/?from=results&year=2026')
+        self.assertTemplateUsed(response, 'core/results/fives.html')
+        self.assertContains(response, 'href="?from=results&amp;year=2026&amp;division=women#qualification"', count=2)
+        self.assertContains(response, 'class="five-match"', count=3)
+        self.assertContains(response, 'class="rolloff"', count=4)
+        self.assertContains(response, 'class="strike">X</b>')
+        self.assertContains(response, 'href="/results/?year=2026#team-fives"')
 
 
 class StatisticsTests(SimpleTestCase):

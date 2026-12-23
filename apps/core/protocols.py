@@ -1,8 +1,9 @@
-"""Квалификация и стыковые матчи двух демонстрационных турниров."""
+"""Квалификация и стыковые матчи демонстрационных турниров."""
 
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
+from .fives import fives
 from .protocol_data import ATHLETES, MEN_DOUBLES, MEN_SINGLES, WOMEN_DOUBLES, WOMEN_SINGLES
 
 DIVISIONS = {'men': 'Мужчины', 'women': 'Женщины'}
@@ -129,7 +130,7 @@ def doubles(division='men'):
     }
 
 
-REPORTS = {'cup-first-stage': singles, 'autumn-pairs': doubles}
+REPORTS = {'cup-first-stage': singles, 'autumn-pairs': doubles, 'team-fives': fives}
 
 
 def _final_place(report, entry):
@@ -149,6 +150,8 @@ def _final_place(report, entry):
 
 def player_results(report):
     """Место и личные игры каждого спортсмена, включая участников пар."""
+    if report.get('team_only'):
+        return {}
     results = {}
     for row in report['rows']:
         place = _final_place(report, row)

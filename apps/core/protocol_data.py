@@ -287,3 +287,42 @@ ARCHIVE_GAMES = {
         'stepan-mokhov': (32, (170, 171, 200, 187, 158, 166), []),
     },
 }
+
+# Тур состоит из встреч (номер первой пятёрки, номер второй, игры первой, игры второй).
+# В стыках порядок такой: 1–4, 2–3, финал. При ничьей добавляются две серии бросков.
+FIVES = {
+    'men': {
+        'rosters': [
+            ('roman-vlasov', 'ivan-kruglov', 'boris-maltsev', 'viktor-ryabtsev', 'nikita-shmelyov'),
+            ('ilya-savin', 'andrey-leskov', 'stepan-mokhov', 'matvey-sosnov', 'artyom-zimov'),
+            ('aleksey-orlov', 'gleb-zorev', 'dmitriy-zhdanov', 'zakhar-eltsov', 'fyodor-nivin'),
+            ('denis-vetrov', 'yaroslav-kalinin', 'ruslan-vostrov', 'leonid-volzhin', 'vladislav-ozerov'),
+            ('anton-ryabinin', 'pavel-mezentsev', 'arseniy-dubov', 'stanislav-teplov', 'mikhail-klenov'),
+            ('maksim-berestov', 'egor-nemov', 'miron-rassvetov', 'semyon-chernov', 'georgiy-ryzhov'),
+        ],
+        'tours': [
+            [(1, 6, (206, 191), (174, 180)), (2, 5, (191, 184), (191, 162)), (3, 4, (213, 176), (191, 198))],
+            [(1, 5, (188, 201), (173, 194)), (6, 4, (162, 202), (189, 185)), (2, 3, (196, 171), (181, 207))],
+            [(1, 4, (192, 189), (210, 195)), (5, 3, (197, 182), (179, 187)), (6, 2, (180, 161), (192, 178))],
+            [(1, 3, (201, 188), (189, 211)), (4, 2, (173, 183), (185, 166)), (5, 6, (165, 171), (186, 183))],
+            [(1, 2, (216, 179), (192, 186)), (3, 6, (199, 205), (152, 166)), (4, 5, (193, 172), (175, 198))],
+        ],
+        'playoffs': [
+            ((206, 172), (180, 201), ('X98X9', '98X89')),
+            ((198, 211), (177, 195)),
+            ((191, 213), (208, 186), ('9X8XX', 'X99X8')),
+        ],
+    },
+    'women': {
+        'rosters': [
+            ('vera-klimova', 'darya-klenova', 'olga-zorina', 'inna-mishina', 'valeriya-brusova'),
+            ('anna-belova', 'mariya-selina', 'zhanna-gracheva', 'nina-tsvetkova', 'lada-makeeva'),
+            ('elena-sokolova', 'vasilisa-berestova', 'svetlana-luneva', 'arina-olkhova', 'polina-prudova'),
+        ],
+        'tours': [
+            [(1, 2, (197, 185), (179, 191))],
+            [(2, 3, (182, 203), (181, 175))],
+            [(3, 1, (172, 190), (187, 198))],
+        ],
+    },
+}

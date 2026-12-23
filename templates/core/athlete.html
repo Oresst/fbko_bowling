@@ -19,7 +19,6 @@
                 {% elif athlete.grade == 'КМС' %}Кандидат в мастера спорта (КМС)
                 {% elif athlete.grade %}{{ athlete.grade }} спортивный разряд
                 {% else %}Разряд не указан{% endif %}
-                {% if athlete.city %} · {{ athlete.city }}{% endif %}
             </p>
         </div>
         {% if years %}
