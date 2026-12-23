@@ -17,12 +17,13 @@
                 <div class="federation-links">
                     <a href="{% url 'core:about' %}">О федерации</a>
                     <a href="{% url 'core:documents' %}">Документы</a>
+                    <a href="{% url 'core:contacts' %}">Контакты</a>
                 </div>
             </details>
             <a href="{% url 'core:archive' %}">Новости</a>
             <a href="{% url 'core:calendar' %}">Календарь</a>
             <a href="{% url 'core:results' %}">Результаты</a>
-            <a href="{% url 'core:contacts' %}">Контакты</a>
+            <a href="{% url 'core:statistics' %}">Статистика</a>
         </nav>
         <a class="icon-button write" href="mailto:{{ contact_email }}" aria-label="Написать в федерацию">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 4h22v16H1zM1 4l11 9 11-9"/></svg>

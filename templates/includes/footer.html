@@ -1,7 +1,7 @@
 <footer class="site-footer">
     <div class="container">
         <div class="footer-main">
-            {% include "includes/brand.html" %}
+            {% include "includes/brand.html" with short_brand=True only %}
             <a class="footer-contact diagonal" href="{% url 'core:contacts' %}">Контакты</a>
             <a class="button" href="mailto:{{ contact_email }}">Написать в федерацию</a>
         </div>

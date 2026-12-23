@@ -46,26 +46,6 @@
             </div>
         {% endfor %}
     </div>
-    {% if page_obj.has_other_pages %}
-        <nav class="pagination" aria-label="Страницы новостей">
-            {% if page_obj.has_previous %}
-                <a class="prev arrow" rel="prev" aria-label="Предыдущая страница" href="{% querystring filters page=page_obj.previous_page_number %}"><span>Назад</span></a>
-            {% endif %}
-            <div class="page-numbers">
-                {% for number in page_numbers %}
-                    {% if number == page_obj.paginator.ELLIPSIS %}
-                        <span>…</span>
-                    {% elif number == page_obj.number %}
-                        <span aria-current="page">{{ number }}</span>
-                    {% else %}
-                        <a aria-label="Страница {{ number }}" href="{% querystring filters page=number %}">{{ number }}</a>
-                    {% endif %}
-                {% endfor %}
-            </div>
-            {% if page_obj.has_next %}
-                <a class="next arrow" rel="next" aria-label="Следующая страница" href="{% querystring filters page=page_obj.next_page_number %}"><span>Вперёд</span></a>
-            {% endif %}
-        </nav>
-    {% endif %}
+    {% include "includes/pagination.html" with label="Страницы новостей" %}
 </section>
 {% endblock %}

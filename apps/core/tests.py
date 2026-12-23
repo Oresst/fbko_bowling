@@ -37,7 +37,7 @@ class HomePageTests(SimpleTestCase):
 
     @override_settings(CSS_VERSION='42')
     def test_versioned_stylesheets(self):
-        for path in ['/', '/news/', '/calendar/', '/documents/', '/results/',
+        for path in ['/', '/news/', '/calendar/', '/documents/', '/results/', '/statistics/',
                      '/news/cup-first-stage/', '/news/junior-league/', '/athletes/anna-belova/']:
             with self.subTest(path=path):
                 html = self.client.get(path).content.decode()
@@ -89,9 +89,9 @@ class HomePageTests(SimpleTestCase):
         menu = homepage.content.decode().split('<nav id="navigation"', 1)[1].split('</nav>', 1)[0]
         federation, links = menu.split('</details>')
         self.assertIn('>О федерации</summary>', federation)
-        self.assertEqual(re.findall(r'href="([^"]+)"', federation), ['/about/', '/documents/'])
-        self.assertEqual(re.findall(r'href="([^"]+)"', links), ['/news/', '/calendar/', '/results/', '/contacts/'])
-        for name in ['about', 'archive', 'calendar', 'documents', 'results', 'contacts']:
+        self.assertEqual(re.findall(r'href="([^"]+)"', federation), ['/about/', '/documents/', '/contacts/'])
+        self.assertEqual(re.findall(r'href="([^"]+)"', links), ['/news/', '/calendar/', '/results/', '/statistics/'])
+        for name in ['about', 'archive', 'calendar', 'documents', 'results', 'statistics', 'contacts']:
             with self.subTest(name=name):
                 url = reverse(f'core:{name}')
                 self.assertContains(homepage, f'href="{url}"')
@@ -329,6 +329,67 @@ class ResultTests(SimpleTestCase):
         self.assertContains(article, '<td>2400</td>')
 
 
+class StatisticsTests(SimpleTestCase):
+    def test_statistics_combine_personal_games_and_sort_by_total(self):
+        response = self.client.get(reverse('core:statistics'), {'division': 'women'})
+        self.assertEqual(response.context['years'], ['2026', '2024'])
+        self.assertContains(response, 'value="2026" selected')
+        self.assertContains(response, 'href="/athletes/anna-belova/?year=2026&amp;from=statistics"')
+        self.assertNotContains(response, 'Семья Лариных')
+        rows = response.context['page_obj'].paginator.object_list
+        self.assertEqual(len(rows), len({row['slug'] for row in rows}))
+        totals = [row['total'] for row in rows]
+        self.assertEqual(totals, sorted(totals, reverse=True))
+        anna = next(row for row in rows if row['slug'] == 'anna-belova')
+        self.assertEqual((anna['tournament_count'], anna['game_count'], anna['total']), (2, 17, 3255))
+        self.assertEqual((anna['best'], anna['worst'], anna['average']), (216, 167, Decimal('191.5')))
+        self.assertNotContains(response, 'Алексей Орлов')
+
+    def test_divisions_and_page_numbers(self):
+        response = self.client.get('/statistics/')
+        self.assertContains(response, 'aria-current="page">Мужчины</a>')
+        self.assertContains(response, 'href="?year=2026&amp;division=men&amp;page=2"')
+        self.assertContains(response, 'class="position"', count=15)
+        self.assertNotContains(response, 'Анна Белова')
+        men = response.context['page_obj'].paginator
+        self.assertEqual((men.count, men.num_pages), (63, 5))
+        second = self.client.get('/statistics/?year=2026&division=women&page=2')
+        self.assertContains(second, '16–18 из 18')
+        self.assertContains(second, '<td class="position">16</td>')
+        self.assertContains(second, 'href="?year=2026&amp;division=men"')
+        self.assertContains(second, 'name="division" value="women"')
+        self.assertContains(second, 'Алиса Мельникова')
+        self.assertNotContains(second, 'Кирилл Зорин')
+        women = second.context['page_obj'].paginator
+        for division, paginator in [('men', men), ('women', women)]:
+            self.assertTrue(all(row['athlete'].division == division for row in paginator.object_list))
+        profile = self.client.get('/athletes/alisa-melnikova/?year=2026&from=statistics')
+        self.assertContains(profile, 'href="/statistics/?year=2026&amp;division=women&amp;page=2#alisa-melnikova"')
+
+    def test_empty_division_keeps_year_and_tabs(self):
+        response = self.client.get('/statistics/?year=2024&division=women')
+        self.assertContains(response, 'В зачёте «Женщины» за 2024 год пока нет результатов.')
+        self.assertContains(response, 'href="?year=2024&amp;division=men"')
+        self.assertNotContains(response, 'class="pagination"')
+
+    def test_archive_and_return_from_profile(self):
+        response = self.client.get('/statistics/?year=2024')
+        self.assertNotContains(response, 'Анна Белова')
+        self.assertContains(response, 'href="/athletes/aleksey-orlov/?year=2024&amp;from=statistics"')
+        row = next(row for row in response.context['page_obj'] if row['slug'] == 'aleksey-orlov')
+        self.assertEqual((row['total'], row['game_count']), (1405, 7))
+        profile = self.client.get('/athletes/aleksey-orlov/?year=2024&from=statistics')
+        self.assertContains(profile, 'href="/statistics/?year=2024&amp;division=men&amp;page=1#aleksey-orlov"')
+        self.assertContains(profile, 'name="from" value="statistics"')
+        self.assertEqual(self.client.get('/statistics/?year=bad').context['filters']['year'], '2026')
+
+    @patch.object(content, 'NEWS', [])
+    def test_no_personal_results(self):
+        response = self.client.get('/statistics/')
+        self.assertContains(response, 'Статистика спортсменов пока не опубликована.')
+        self.assertNotContains(response, '<select')
+
+
 class AthleteTests(SimpleTestCase):
     def test_yearly_totals_include_personal_games_in_both_formats(self):
         response = self.client.get('/athletes/anna-belova/')
@@ -383,13 +444,14 @@ class AthleteTests(SimpleTestCase):
 
     def test_places_follow_playoffs_and_preserve_unresolved_ranges(self):
         singles = protocols.singles()
-        self.assertEqual(protocols.player_result(singles, 'andrey-leskov')[0], 4)
-        self.assertEqual(protocols.player_result(singles, 'roman-vlasov')[0], '5–8')
+        results = protocols.player_results(singles)
+        self.assertEqual(results['andrey-leskov'][0], 4)
+        self.assertEqual(results['roman-vlasov'][0], '5–8')
         ninth = singles['rows'][8].players[0]
-        self.assertEqual(protocols.player_result(singles, ninth.slug)[0], 9)
-        doubles = protocols.doubles()
+        self.assertEqual(results[ninth.slug][0], 9)
+        doubles = protocols.player_results(protocols.doubles())
         for slug in ('mikhail-sokolov', 'pavel-safonov'):
-            self.assertEqual(protocols.player_result(doubles, slug)[0], '3–4')
+            self.assertEqual(doubles[slug][0], '3–4')
 
     def test_links_and_short_standings(self):
         for path, slug in [
@@ -415,7 +477,7 @@ class AthleteTests(SimpleTestCase):
 
 class BreadcrumbTests(SimpleTestCase):
     def test_breadcrumbs(self):
-        for url in ['/news/', '/calendar/', '/documents/', '/results/', '/about/', '/contacts/']:
+        for url in ['/news/', '/calendar/', '/documents/', '/results/', '/statistics/', '/about/', '/contacts/']:
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertTemplateUsed(response, 'includes/breadcrumbs.html')

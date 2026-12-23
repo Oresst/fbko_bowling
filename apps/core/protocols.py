@@ -20,6 +20,7 @@ class Player:
     name: str
     grade: str
     city: str
+    division: str
     games: tuple[int, ...]
 
     @property
@@ -146,17 +147,15 @@ def _final_place(report, entry):
             return f'{len(matches) + 1}–{2 * len(matches)}'
 
 
-def player_result(report, slug):
+def player_results(report):
+    """Место и личные игры каждого спортсмена, включая участников пар."""
+    results = {}
     for row in report['rows']:
+        place = _final_place(report, row)
         for player in row.players:
-            if player.slug == slug:
-                games = [*numbered_games(player.games), *_playoff_scores(report, slug)]
-                return _final_place(report, row), games
-    return None, []
+            results[player.slug] = place, list(numbered_games(player.games))
 
-
-def _playoff_scores(report, slug):
-    """Личные игры в порядке проведения. Финал уже входит в rounds."""
+    # Финал уже включён в rounds.
     rounds = list(report['rounds'])
     if report.get('bronze'):
         rounds.append(('За 3-е место', [report['bronze']]))
@@ -164,8 +163,9 @@ def _playoff_scores(report, slug):
         for match in matches:
             for side in match['sides']:
                 for player, score in side['players']:
-                    if player.slug == slug:
-                        yield title, score
+                    _, games = results[player.slug]
+                    games.append((title, score))
+    return results
 
 
 def numbered_games(scores):
