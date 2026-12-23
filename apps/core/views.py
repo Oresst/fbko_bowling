@@ -39,21 +39,10 @@ def _render_news(request, template, context):
     return response
 
 
-def _news_by_category(request, items):
-    categories = {'all': 'Все'}
-    categories.update({
-        str(pk): name for pk, name in items.order_by('category__name')
-        .values_list('category_id', 'category__name').distinct()
-    })
-    category = request.GET.get('category', 'all')
-    if category not in categories:
-        category = 'all'
-    items = items.select_related('category', 'cover_template').prefetch_related(
+def _news_cards(items):
+    return items.select_related('category', 'cover_template').prefetch_related(
         Prefetch('photos', queryset=Photo.objects.filter(is_cover=True)),
     ).defer('content').order_by('-display_date', '-pk')
-    if category != 'all':
-        items = items.filter(category_id=category)
-    return categories, category, items
 
 
 def _events(period, today):
@@ -66,8 +55,14 @@ def _events(period, today):
 
 
 def home(request):
-    categories, category, news = _news_by_category(request, _visible_news(request.user))
-    news = list(news[:5])
+    categories = {'all': 'Все', 'tournaments': 'Турниры'}
+    category = request.GET.get('category')
+    news = _visible_news(request.user)
+    if category == 'tournaments':
+        news = news.filter(tournament__isnull=False)
+    else:
+        category = 'all'
+    news = list(_news_cards(news)[:5])
     return _render_news(request, 'core/home.html', {
         'categories': categories,
         'category': category,
@@ -117,7 +112,15 @@ def calendar(request):
 
 def archive(request):
     visible = _visible_news(request.user)
-    categories, category, news = _news_by_category(request, visible)
+    categories = {'all': 'Все'}
+    categories.update({
+        str(pk): name for pk, name in visible.order_by('category__name')
+        .values_list('category_id', 'category__name').distinct()
+    })
+    category = request.GET.get('category', 'all')
+    if category not in categories:
+        category = 'all'
+    news = _news_cards(visible)
     years = [str(day.year) for day in visible.datetimes('display_date', 'year', order='DESC')]
     year = request.GET.get('year', '')
     filters = QueryDict(mutable=True)
@@ -126,6 +129,7 @@ def archive(request):
         news = news.filter(display_date__year=year)
     if category != 'all':
         filters['category'] = category
+        news = news.filter(category_id=category)
 
     paginator = Paginator(news, 6)
     page = paginator.get_page(request.GET.get('page'))

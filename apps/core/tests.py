@@ -53,18 +53,20 @@ class HomePageTests(NewsFixture):
                 self.assertIn('/static/css/site.css?vesion=42', urls)
                 self.assertTrue(all(url.endswith('.css?vesion=42') for url in urls))
 
-    def test_categories(self):
-        for category in (self.category, self.sport):
-            response = self.client.get('/', {'category': category.pk})
-            self.assertEqual(response.context['category'], str(category.pk))
-            visible = [item for item in self.items if item.category == category][:5]
-            self.assertEqual([response.context['featured'], *response.context['feed']], visible)
-            for item in self.items:
-                if item in visible:
-                    self.assertContains(response, item.title)
+    def test_home_tabs(self):
+        for query in ['', '?category=unknown', f'?category={self.sport.pk}', '?category=tournaments']:
+            with self.subTest(query=query):
+                response = self.client.get('/' + query)
+                nav = response.content.decode().split('aria-label="Тип новости">')[1].split('</nav>')[0]
+                self.assertEqual(re.findall(r'<a [^>]+>([^<]+)</a>', nav), ['Все', 'Турниры'])
+                self.assertEqual(nav.count('aria-current="page"'), 1)
+                if query == '?category=tournaments':
+                    self.assertIn('aria-current="page">Турниры', nav)
+                    self.assertContains(response, 'Новостей о турнирах пока нет.')
+                    self.assertIsNone(response.context['featured'])
                 else:
-                    self.assertNotContains(response, item.title)
-        self.assertEqual(self.client.get('/?category=unknown').context['category'], 'all')
+                    self.assertIn('aria-current="page">Все', nav)
+                    self.assertEqual(response.context['featured'], self.items[0])
 
     def test_articles(self):
         for item in self.items:
