@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import content, protocols
+from .news import news_blocks
 from .protocol_data import ARCHIVE_GAMES, ATHLETES
 
 STATISTICS_PAGE_SIZE = 15
@@ -145,6 +146,11 @@ def article(request, slug):
     }
     event_slug = item.get('event_slug')
     template = 'core/detail.html'
+    if item['category'] == 'news':
+        context['blocks'] = news_blocks(item['body'])
+        if item.get('documents'):
+            library = {doc['file']: doc for doc in content.DOCUMENTS}
+            context['attachments'] = [library[key] for key in item['documents'] if key in library]
     if _has_results(event_slug):
         context['event'] = next(event for event in content.EVENTS if event['slug'] == event_slug)
     if event_slug in protocols.REPORTS:

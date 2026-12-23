@@ -46,4 +46,4 @@
 
 ## Проверка
 
-23 декабря выполнены `.venv/bin/python manage.py check` и `.venv/bin/python manage.py test`. Django не выявил ошибок. Все 55 тестов прошли успешно.
+23 декабря выполнены `.venv/bin/python manage.py check` и `.venv/bin/python manage.py test`. Django не выявил ошибок. Все 58 тестов прошли успешно.

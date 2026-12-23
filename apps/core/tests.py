@@ -39,7 +39,8 @@ class HomePageTests(SimpleTestCase):
     @override_settings(CSS_VERSION='42')
     def test_versioned_stylesheets(self):
         for path in ['/', '/news/', '/calendar/', '/documents/', '/results/', '/statistics/',
-                     '/news/cup-first-stage/', '/news/team-fives/', '/news/junior-league/', '/athletes/anna-belova/']:
+                     '/news/cup-first-stage/', '/news/team-fives/', '/news/junior-league/',
+                     '/news/competition-documents/', '/athletes/anna-belova/']:
             with self.subTest(path=path):
                 html = self.client.get(path).content.decode()
                 urls = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
@@ -100,6 +101,36 @@ class HomePageTests(SimpleTestCase):
         self.assertNotContains(homepage, '>Сборная</a>')
         self.assertNotContains(homepage, 'href="/privacy/"')
         self.assertEqual(self.client.get(reverse('core:privacy')).status_code, 200)
+
+
+class NewsDetailTests(SimpleTestCase):
+    def test_markdown_and_attached_documents(self):
+        response = self.client.get('/news/competition-documents/')
+        self.assertContains(response, '<h2>Перед турниром</h2>')
+        self.assertContains(response, '<ul>')
+        self.assertContains(response, '<li>дату и место соревнований</li>')
+        self.assertContains(response, '<ol>')
+        self.assertContains(response, '<li>Выберите год проведения турнира.</li>')
+        html = response.content.decode()
+        self.assertLess(html.index('</ol>', html.index('class="news-body"')), html.index('<h2>Документы</h2>'))
+        self.assertContains(response, 'class="file"', count=2)
+        for slug in ['team-fives', 'cup-first-stage']:
+            self.assertContains(response, f'href="/static/documents/{slug}.pdf" download')
+
+    def test_no_documents_without_attachments(self):
+        response = self.client.get('/news/junior-team/')
+        self.assertNotContains(response, '<h2>Документы</h2>')
+        self.assertNotContains(response, 'class="file-group"')
+        self.assertContains(response, '<h2>Как подать заявку</h2>')
+
+    def test_plain_text_is_escaped_and_paragraphs_are_separate(self):
+        item = next(item for item in content.NEWS if item['slug'] == 'open-practice')
+        with patch.dict(item, body='# Встреча\nПервая\nстрока\n\n<script>текст</script>\n* <b>пункт</b>'):
+            response = self.client.get('/news/open-practice/')
+        self.assertContains(response, '<h2>Встреча</h2>')
+        self.assertContains(response, '<p>Первая строка</p>')
+        self.assertContains(response, '<p>&lt;script&gt;текст&lt;/script&gt;</p>')
+        self.assertContains(response, '<li>&lt;b&gt;пункт&lt;/b&gt;</li>')
 
 
 class DocumentTests(SimpleTestCase):

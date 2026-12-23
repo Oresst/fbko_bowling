@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static assets %}
+{% load assets %}
 
 {% block title %}Документы — ФБКО{% endblock %}
 {% block extra_head %}
@@ -22,26 +22,7 @@
         </nav>
     </div>
     {% for group in groups %}
-        <section class="file-group">
-            <h2>{{ group.title }}</h2>
-            <ul>
-                {% for doc in group.files %}
-                    <li>
-                        <a class="file" href="{% static 'documents/'|add:doc.file|add:'.pdf' %}" download>
-                            <span class="pdf-icon">PDF</span>
-                            <span>
-                                <strong>{{ doc.title }}</strong>
-                                <span class="file-meta">Образец · <time datetime="{{ doc.date|date:'Y-m-d' }}">{{ doc.date|date:"j E Y" }}</time></span>
-                            </span>
-                            <span class="download">
-                                <span>Скачать</span>
-                                {% include "includes/download_icon.html" %}
-                            </span>
-                        </a>
-                    </li>
-                {% endfor %}
-            </ul>
-        </section>
+        {% include "includes/file_group.html" with title=group.title files=group.files only %}
     {% empty %}
         <p class="empty">В этом разделе пока нет документов.</p>
     {% endfor %}

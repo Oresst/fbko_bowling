@@ -1,0 +1,21 @@
+{% load static %}
+<section class="file-group">
+    <h2>{{ title }}</h2>
+    <ul>
+        {% for doc in files %}
+            <li>
+                <a class="file" href="{% static 'documents/'|add:doc.file|add:'.pdf' %}" download>
+                    <span class="pdf-icon">PDF</span>
+                    <span>
+                        <strong>{{ doc.title }}</strong>
+                        <span class="file-meta">Образец · <time datetime="{{ doc.date|date:'Y-m-d' }}">{{ doc.date|date:"j E Y" }}</time></span>
+                    </span>
+                    <span class="download">
+                        <span>Скачать</span>
+                        {% include "includes/download_icon.html" %}
+                    </span>
+                </a>
+            </li>
+        {% endfor %}
+    </ul>
+</section>

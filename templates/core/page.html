@@ -3,7 +3,7 @@
 {% block title %}{% block page_title %}{% endblock %} — ФБКО{% endblock %}
 
 {% block content %}
-<article class="container page">
+<article class="container page{% block page_class %}{% endblock %}">
     {% block body %}{% endblock %}
 </article>
 {% endblock %}

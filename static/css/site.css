@@ -746,10 +746,35 @@ svg {
     color: var(--label);
 }
 
-.page p {
+.page p, .news-body :is(ul, ol) {
     font-size: 19px;
     line-height: 1.6;
     margin-block: 16px;
+}
+
+.news-body :is(h2, h3, h4, h5, h6) {
+    margin: 32px 0 12px;
+}
+
+.news-body :is(ul, ol) {
+    padding-left: 1.5em;
+}
+
+.news-body li {
+    padding-left: .35em;
+}
+
+.news-body li + li {
+    margin-top: 6px;
+}
+
+.news-body li::marker {
+    color: var(--label);
+    font-weight: bold;
+}
+
+.news-body + .file-group {
+    margin-top: 36px;
 }
 
 .page .arrow {
@@ -769,7 +794,7 @@ svg {
     color: var(--label);
 }
 
-.page:has(> .contact-list) {
+.page.page-wide, .page:has(> .contact-list) {
     max-width: none;
 }
 
@@ -1308,7 +1333,7 @@ svg {
         padding-block: 28px 46px;
     }
 
-    .page p {
+    .page p, .news-body :is(ul, ol) {
         font-size: 17px;
     }
 }

@@ -1,6 +1,7 @@
 {% extends "core/page.html" %}
 {% load static assets %}
 {% block extra_head %}
+    {% if attachments %}{% stylesheet 'css/documents.css' %}{% endif %}
     {% if standings %}
         {% stylesheet 'css/standings.css' %}
         {% stylesheet 'css/compact-scores.css' %}
@@ -10,6 +11,7 @@
     {% if standings %}<script src="{% static 'js/compact-scores.js' %}"></script>{% endif %}
 {% endblock %}
 {% block page_title %}{{ item.title }}{% endblock %}
+{% block page_class %}{% if item.category == 'news' %} page-wide{% endif %}{% endblock %}
 {% block body %}
     {% include "includes/breadcrumbs.html" %}
     <div class="meta">
@@ -17,14 +19,29 @@
         <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E Y" }}</time>
     </div>
     <h1>{{ item.title }}</h1>
-    <p><strong>{{ item.summary }}</strong></p>
-    <p>{{ item.body }}</p>
+    {% if item.summary %}<p><strong>{{ item.summary }}</strong></p>{% endif %}
+    {% if item.category == 'news' %}
+        <div class="news-body">
+            {% for tag, lines in blocks %}
+                {% if tag == 'ul' or tag == 'ol' %}
+                    <{{ tag }}>
+                        {% for line in lines %}<li>{{ line }}</li>{% endfor %}
+                    </{{ tag }}>
+                {% else %}
+                    <{{ tag }}>{{ lines|join:" " }}</{{ tag }}>
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% else %}
+        <p>{{ item.body }}</p>
+    {% endif %}
     {% if standings %}
         {% include "core/standings.html" %}
     {% endif %}
     {% if item.protocol %}
         {% include "includes/protocol_download.html" %}
-    {% else %}
-        <a class="arrow" href="{% url 'core:documents' %}">Документы</a>
+    {% endif %}
+    {% if attachments %}
+        {% include "includes/file_group.html" with title="Документы" files=attachments only %}
     {% endif %}
 {% endblock %}
