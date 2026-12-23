@@ -26,7 +26,7 @@ class HomePageTests(SimpleTestCase):
 
     def test_static_assets(self):
         response = self.client.get(reverse('core:home'))
-        for asset in ['css/site.css', 'js/site.js', 'images/ball.svg', 'images/trophy.svg']:
+        for asset in ['css/site.css', 'js/site.js', 'images/ball.svg', 'images/trophy.svg', 'images/lane-pins.svg']:
             with self.subTest(asset=asset):
                 self.assertIsNotNone(finders.find(asset))
                 self.assertContains(response, static(asset))

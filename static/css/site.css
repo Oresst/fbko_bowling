@@ -152,7 +152,7 @@ svg {
 }
 
 .button:hover, .write:hover, .menu-toggle:hover {
-    background: #ff7951;
+    background-color: #ff7951;
 }
 
 /* Шапка */
@@ -348,9 +348,26 @@ svg {
     max-width: 52ch;
 }
 
-.lead .button {
+.bowling-lane {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(10px, 5vw - 6px, 24px);
     width: fit-content;
-    min-width: 224px;
+    max-width: 100%;
+    padding: 7px 14px 7px 20px;
+    border-radius: 0;
+    background-image: repeating-linear-gradient(
+        to bottom, transparent 0 7px, rgb(113 41 10 / 9%) 7px 8px,
+        rgb(255 218 151 / 9%) 8px 15px, rgb(113 41 10 / 9%) 15px 16px
+    );
+    box-shadow: inset 0 4px #a83c1c, inset 0 -4px #a83c1c,
+                inset 0 6px #ff9b5f, inset 0 -6px #ff9b5f;
+}
+
+.bowling-lane img {
+    width: min(126px, 35vw);
+    height: auto;
 }
 
 .feed {

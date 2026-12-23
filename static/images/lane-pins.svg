@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 126 42">
+  <defs>
+    <g id="pin">
+      <path d="M0-18C-6-18-3-11-3-6C-3 1-10 5-5 17H5C10 5 3 1 3-6C3-11 6-18 0-18Z" fill="#f6f3ec" stroke="#0f1b23" stroke-width="1.6"/>
+      <path d="M-2.5-9H2.5M-2.4-6H2.4" stroke="#ed431e" stroke-width="2"/>
+    </g>
+  </defs>
+  <g fill="#0f1b23">
+    <path d="M0 19h18v2H0zm8-6h13v2H8zm-3 12h15v2H5z"/>
+    <circle cx="29" cy="21" r="15"/>
+    <g fill="#ff8050">
+      <circle cx="26" cy="14" r="2.2"/>
+      <circle cx="33" cy="15" r="2.2"/>
+      <circle cx="28" cy="21" r="2.2"/>
+    </g>
+    <path d="M54 5l7 2-7 2zm7 7 7 2-7 2zm7 7 7 2-7 2zm-7 7 7 2-7 2zm-7 7 7 2-7 2z" opacity=".72"/>
+  </g>
+  <ellipse cx="104" cy="38" rx="21" ry="2" fill="#9a3317"/>
+  <use href="#pin" transform="translate(91 20) rotate(-12) scale(.89)"/>
+  <use href="#pin" transform="translate(116 20) rotate(12) scale(.89)"/>
+  <use href="#pin" transform="translate(103.5 22)"/>
+</svg>
