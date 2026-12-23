@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static assets %}
 
 {% block title %}Календарь турниров{% if filters.year %} · {{ filters.year }}{% endif %} — ФБКО{% endblock %}
 {% block extra_head %}
-    <link rel="stylesheet" href="{% static 'css/archive.css' %}">
-    <link rel="stylesheet" href="{% static 'css/calendar.css' %}">
+    {% stylesheet 'css/archive.css' %}
+    {% stylesheet 'css/calendar.css' %}
 {% endblock %}
 
 {% block content %}

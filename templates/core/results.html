@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% load static %}
+{% load assets %}
 
 {% block title %}Результаты{% if filters.year %} за {{ filters.year }} год{% endif %} — ФБКО{% endblock %}
 {% block extra_head %}
-    <link rel="stylesheet" href="{% static 'css/archive.css' %}">
-    <link rel="stylesheet" href="{% static 'css/documents.css' %}">
+    {% stylesheet 'css/archive.css' %}
+    {% stylesheet 'css/documents.css' %}
 {% endblock %}
 
 {% block content %}

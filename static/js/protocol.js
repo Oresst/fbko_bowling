@@ -3,7 +3,7 @@
     const links = results.querySelectorAll('.stage-links a');
 
     function showStage() {
-        const stage = location.hash === '#playoffs' ? '#playoffs' : '#qualification';
+        const stage = Array.from(links).find(link => link.hash === location.hash)?.hash || '#qualification';
         for (const link of links) {
             const active = link.hash === stage;
             link.setAttribute('aria-current', active ? 'location' : 'false');
@@ -36,4 +36,40 @@
     search.hidden = false;
     input.addEventListener('input', filterPlayers);
     filterPlayers();
+
+    const viewer = results.querySelector('.photo-viewer');
+    if (!viewer?.showModal) return;
+
+    const photos = results.querySelectorAll('.tournament-photos a');
+    const image = viewer.querySelector('img');
+    let current = 0;
+
+    function showPhoto(index) {
+        current = (index + photos.length) % photos.length;
+        image.src = photos[current].href;
+        image.alt = photos[current].querySelector('img').alt;
+        viewer.querySelector('span').textContent = `${current + 1} / ${photos.length}`;
+    }
+
+    photos.forEach((photo, index) => {
+        photo.addEventListener('click', event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            showPhoto(index);
+            viewer.showModal();
+        });
+    });
+    for (const button of viewer.querySelectorAll('[data-step]')) {
+        button.hidden = photos.length < 2;
+        button.addEventListener('click', () => showPhoto(current + Number(button.dataset.step)));
+    }
+    viewer.addEventListener('keydown', event => {
+        if (event.key === 'ArrowLeft') showPhoto(current - 1);
+        if (event.key === 'ArrowRight') showPhoto(current + 1);
+    });
+    viewer.querySelector('.close-photo').addEventListener('click', () => viewer.close());
+    viewer.addEventListener('click', event => {
+        if (event.target === viewer) viewer.close();
+    });
+    window.addEventListener('hashchange', () => viewer.close());
 })();

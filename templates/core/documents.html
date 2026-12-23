@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static assets %}
 
 {% block title %}Документы — ФБКО{% endblock %}
 {% block extra_head %}
-    <link rel="stylesheet" href="{% static 'css/archive.css' %}">
-    <link rel="stylesheet" href="{% static 'css/documents.css' %}">
+    {% stylesheet 'css/archive.css' %}
+    {% stylesheet 'css/documents.css' %}
 {% endblock %}
 
 {% block content %}

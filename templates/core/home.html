@@ -26,10 +26,7 @@
                     </div>
                     <h2><a href="{% url 'core:article' featured.slug %}">{{ featured.title }}</a></h2>
                     <p>{{ featured.summary }}</p>
-                    <a class="button bowling-lane" href="{% url 'core:article' featured.slug %}">
-                        Читать новость
-                        <img src="{% static 'images/lane-pins.svg' %}" alt="" width="126" height="42">
-                    </a>
+                    <a class="button" href="{% url 'core:article' featured.slug %}">Читать новость</a>
                 </div>
             </article>
             {% if feed %}

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static assets %}
 
 {% block title %}Все новости{% if filters.year %} за {{ filters.year }} год{% endif %}{% if page_obj.number > 1 %} · Страница {{ page_obj.number }}{% endif %} — ФБКО{% endblock %}
 {% block extra_head %}
-    <link rel="stylesheet" href="{% static 'css/archive.css' %}">
+    {% stylesheet 'css/archive.css' %}
 {% endblock %}
 
 {% block content %}

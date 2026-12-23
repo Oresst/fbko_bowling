@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
-from .protocol_data import DOUBLES, SINGLES
+from .protocol_data import MEN_DOUBLES, MEN_SINGLES, WOMEN_DOUBLES, WOMEN_SINGLES
+
+DIVISIONS = {'men': 'Мужчины', 'women': 'Женщины'}
 
 
 @dataclass(frozen=True)
@@ -53,21 +55,35 @@ def _match(left, right, left_scores, right_scores):
     return {'sides': sides, 'winner': winner['entry'], 'loser': loser['entry']}
 
 
-def singles():
-    rows = _qualify((player,) for player in SINGLES)
-    # Стыки по местам в квалификации. Соседние матчи образуют одну ветку сетки.
+def singles(division='men'):
+    players, scores = {
+        'men': (MEN_SINGLES, [
+            (144, 169), (249, 169), (151, 172), (193, 174),
+            (168, 171), (188, 168), (192, 175), (165, 193),
+        ]),
+        'women': (WOMEN_SINGLES, [
+            (208, 175), (186, 192), (203, 169), (188, 181),
+            (185, 183), (216, 189), (191, 207), (187, 176),
+        ]),
+    }[division]
+    rows = _qualify((player,) for player in players)
+
+    def play(left, right, score):
+        return _match(left, right, (score[0],), (score[1],))
+
+    # Порядок матчей в каждой ветке соответствует протоколу.
     quarters = [
-        _match(rows[0], rows[7], (144,), (169,)),
-        _match(rows[2], rows[5], (249,), (169,)),
-        _match(rows[1], rows[6], (151,), (172,)),
-        _match(rows[3], rows[4], (193,), (174,)),
+        play(rows[0], rows[7], scores[0]),
+        play(rows[2], rows[5], scores[1]),
+        play(rows[1], rows[6], scores[2]),
+        play(rows[3], rows[4], scores[3]),
     ]
     semis = [
-        _match(quarters[0]['winner'], quarters[1]['winner'], (168,), (171,)),
-        _match(quarters[2]['winner'], quarters[3]['winner'], (188,), (168,)),
+        play(quarters[0]['winner'], quarters[1]['winner'], scores[4]),
+        play(quarters[2]['winner'], quarters[3]['winner'], scores[5]),
     ]
-    final = _match(semis[0]['winner'], semis[1]['winner'], (192,), (175,))
-    bronze = _match(semis[0]['loser'], semis[1]['loser'], (165,), (193,))
+    final = play(semis[0]['winner'], semis[1]['winner'], scores[6])
+    bronze = play(semis[0]['loser'], semis[1]['loser'], scores[7])
     return {
         'template': 'core/results/singles.html',
         'rows': rows,
@@ -78,13 +94,21 @@ def singles():
     }
 
 
-def doubles():
-    rows = _qualify(DOUBLES)
+def doubles(division='men'):
+    pairs, scores = {
+        'men': (MEN_DOUBLES, [
+            ((181, 161), (170, 168)), ((194, 183), (166, 178)), ((187, 180), (180, 191)),
+        ]),
+        'women': (WOMEN_DOUBLES, [
+            ((192, 207), (184, 173)), ((201, 188), (198, 185)), ((204, 189), (186, 194)),
+        ]),
+    }[division]
+    rows = _qualify(pairs)
     semis = [
-        _match(rows[0], rows[3], (181, 161), (170, 168)),
-        _match(rows[1], rows[2], (194, 183), (166, 178)),
+        _match(rows[0], rows[3], *scores[0]),
+        _match(rows[1], rows[2], *scores[1]),
     ]
-    final = _match(semis[0]['winner'], semis[1]['winner'], (187, 180), (180, 191))
+    final = _match(semis[0]['winner'], semis[1]['winner'], *scores[2])
     return {
         'template': 'core/results/doubles.html',
         'rows': rows,

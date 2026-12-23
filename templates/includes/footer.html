@@ -3,7 +3,7 @@
         <div class="footer-main">
             {% include "includes/brand.html" %}
             <a class="footer-contact diagonal" href="{% url 'core:contacts' %}">Контакты</a>
-            <a class="button arrow" href="mailto:{{ contact_email }}">Написать в федерацию</a>
+            <a class="button" href="mailto:{{ contact_email }}">Написать в федерацию</a>
         </div>
         <div class="footer-meta">
             <span>© ФБКО, {% now "Y" %}</span>

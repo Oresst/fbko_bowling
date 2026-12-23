@@ -137,18 +137,31 @@ svg {
     transform: rotate(-45deg) scale(.85);
 }
 
-.button {
-    background: var(--accent);
+.button, .protocol-download {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    padding: 10px 20px;
+    background-color: var(--accent);
+    background-image: repeating-linear-gradient(
+        to bottom, transparent 0 7px, rgb(113 41 10 / 9%) 7px 8px,
+        rgb(255 218 151 / 9%) 8px 15px, rgb(113 41 10 / 9%) 15px 16px
+    );
+    box-shadow: inset 0 4px #a83c1c, inset 0 -4px #a83c1c,
+                inset 0 6px #ff9b5f, inset 0 -6px #ff9b5f;
     color: var(--navy);
     border-radius: var(--button-radius);
-    padding: 12px 20px;
-    min-height: 52px;
     font-weight: bold;
 }
 
 .button::after {
-    background: currentColor;
-    width: 20px;
+    content: "";
+    flex: none;
+    width: 21px;
+    height: 32px;
+    margin-left: auto;
+    background: url("../images/lane-arrows.svg") center / contain no-repeat;
 }
 
 .button:hover, .write:hover, .menu-toggle:hover {
@@ -297,7 +310,7 @@ svg {
 }
 
 .categories a:hover, .lead h2 a:hover, .news-list a:hover .headline,
-.archive-link:hover, .documents a:hover strong, .doc-heading a:hover, .page a:not(.button):hover {
+.archive-link:hover, .documents a:hover strong, .doc-heading a:hover, .page a:not(.button, .protocol-actions a):hover {
     color: var(--label);
 }
 
@@ -312,6 +325,10 @@ svg {
     display: block;
     width: 100%;
     height: auto;
+}
+
+.cover img, .card-art {
+    border-radius: 12px;
 }
 
 .meta {
@@ -348,26 +365,9 @@ svg {
     max-width: 52ch;
 }
 
-.bowling-lane {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: clamp(10px, 5vw - 6px, 24px);
-    width: fit-content;
+.lead .button {
+    width: 300px;
     max-width: 100%;
-    padding: 7px 14px 7px 20px;
-    border-radius: 0;
-    background-image: repeating-linear-gradient(
-        to bottom, transparent 0 7px, rgb(113 41 10 / 9%) 7px 8px,
-        rgb(255 218 151 / 9%) 8px 15px, rgb(113 41 10 / 9%) 15px 16px
-    );
-    box-shadow: inset 0 4px #a83c1c, inset 0 -4px #a83c1c,
-                inset 0 6px #ff9b5f, inset 0 -6px #ff9b5f;
-}
-
-.bowling-lane img {
-    width: min(126px, 35vw);
-    height: auto;
 }
 
 .feed {
@@ -717,19 +717,49 @@ svg {
 }
 
 .protocol-download {
-    display: flex;
-    justify-content: flex-end;
+    width: fit-content;
+    max-width: 100%;
+    gap: 18px;
     margin-top: 28px;
-    padding-top: 20px;
-    border-top: 1px solid var(--line);
+    padding: 20px;
+    line-height: 1.4;
 }
 
-.protocol-download .button {
+.protocol-download strong {
+    display: block;
+    font-size: 19px;
+    text-wrap: balance;
+}
+
+.protocol-download span {
+    font-size: 15px;
+    font-weight: normal;
+}
+
+.protocol-actions, .protocol-actions a {
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: 10px;
-    font-size: 16px;
+    white-space: nowrap;
+}
+
+.protocol-actions a {
+    justify-content: center;
+    border: 2px solid var(--navy);
+    border-radius: var(--button-radius);
+    padding: 10px 16px;
+    min-height: 46px;
+    outline-color: var(--navy);
+}
+
+.protocol-actions a:first-child {
+    background: var(--navy);
+    color: var(--paper);
+}
+
+.protocol-actions a:hover {
+    background: var(--paper);
+    color: var(--navy);
 }
 
 .page .news-list a {
@@ -1101,8 +1131,22 @@ svg {
 }
 
 @media (max-width: 660px) {
-    .protocol-download .button {
-        width: 100%;
+    .protocol-download {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 20px 16px;
+        gap: 14px;
+    }
+
+    .protocol-download strong {
+        font-size: 17px;
+    }
+
+    .protocol-actions a {
+        flex: 1;
+        padding-inline: 4px;
+        gap: 6px;
+        font-size: 15px;
     }
 
     .header-inner {

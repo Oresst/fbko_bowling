@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static assets %}
 
 {% block title %}{{ item.title }} — ФБКО{% endblock %}
 {% block extra_head %}
-    <link rel="stylesheet" href="{% static 'css/protocol.css' %}">
-    <link rel="stylesheet" href="{% static 'css/compact-scores.css' %}">
+    {% stylesheet 'css/protocol.css' %}
+    {% stylesheet 'css/compact-scores.css' %}
 {% endblock %}
 
 {% block content %}
@@ -21,7 +21,7 @@
         </div>
         <aside class="scoreboard" aria-label="Результат финала">
             <div class="score-heading">
-                <h2>Финал</h2>
+                <h2>Финал · {{ division_name }}</h2>
                 <span>{{ event.city }} · {{ event.date|date:"j E" }}</span>
             </div>
             {% for side in report.final.sides %}
@@ -42,8 +42,10 @@
         <nav class="stage-links" aria-label="Этапы турнира">
             <a href="#qualification">Квалификация</a>
             <a href="#playoffs">Стыковые матчи</a>
+            <a href="#photos">Фотографии</a>
         </nav>
         <section id="qualification" aria-label="Квалификация">
+            {% include "core/results/divisions.html" with stage="qualification" %}
             <div class="qualification-tools">
                 <p>{% block rules %}{% endblock %}</p>
                 <label class="player-search" hidden>
@@ -82,6 +84,7 @@
             </div>
         </section>
         <section id="playoffs" aria-label="Стыковые матчи">
+            {% include "core/results/divisions.html" with stage="playoffs" %}
             <p class="playoff-note">{% block playoff_note %}{% endblock %} Номер слева — место в квалификации.</p>
             <div class="bracket">
                 {% for title, matches in report.rounds %}
@@ -103,6 +106,9 @@
                     </section>
                 {% endif %}
             </div>
+        </section>
+        <section id="photos" aria-label="Фотографии турнира">
+            {% include "core/results/photos.html" %}
         </section>
     </div>
     {% if item.protocol %}

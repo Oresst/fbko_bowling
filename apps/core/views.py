@@ -119,16 +119,24 @@ def article(request, slug):
     if item is None:
         raise Http404
 
+    archive_filters = request.GET.copy()
+    archive_filters.pop('division', None)
     context = {
         'item': item,
         'current': None if item['category'] == 'tournaments' else item['title'],
         'parent': 'Все новости',
-        'parent_url': reverse('core:archive', query=request.GET),
+        'parent_url': reverse('core:archive', query=archive_filters),
     }
     event_slug = item.get('event_slug')
     template = 'core/detail.html'
     if event_slug in protocols.REPORTS:
-        report = protocols.REPORTS[event_slug]()
+        division = request.GET.get('division')
+        if division not in protocols.DIVISIONS:
+            division = 'men'
+        report = protocols.REPORTS[event_slug](division)
+        context['division'] = division
+        context['divisions'] = protocols.DIVISIONS
+        context['division_name'] = protocols.DIVISIONS[division]
         template = report['template']
         context['report'] = report
         context['event'] = next(event for event in content.EVENTS if event['slug'] == event_slug)

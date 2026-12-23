@@ -1,10 +1,11 @@
+import re
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
 from . import content, protocols
@@ -27,10 +28,21 @@ class HomePageTests(SimpleTestCase):
 
     def test_static_assets(self):
         response = self.client.get(reverse('core:home'))
-        for asset in ['css/site.css', 'js/site.js', 'images/ball.svg', 'images/trophy.svg', 'images/lane-pins.svg']:
+        self.assertIsNotNone(finders.find('images/lane-arrows.svg'))
+        for asset in ['css/site.css', 'js/site.js', 'images/ball.svg', 'images/trophy.svg']:
             with self.subTest(asset=asset):
                 self.assertIsNotNone(finders.find(asset))
                 self.assertContains(response, static(asset))
+
+    @override_settings(CSS_VERSION='42')
+    def test_versioned_stylesheets(self):
+        for path in ['/', '/news/', '/calendar/', '/documents/', '/results/',
+                     '/news/cup-first-stage/', '/news/junior-league/']:
+            with self.subTest(path=path):
+                html = self.client.get(path).content.decode()
+                urls = re.findall(r'<link rel="stylesheet" href="([^"]+)">', html)
+                self.assertIn('/static/css/site.css?vesion=42', urls)
+                self.assertTrue(all(url.endswith('.css?vesion=42') for url in urls))
 
     def test_categories(self):
         self.assertEqual(list(content.CATEGORIES.values()), ['Все', 'Новости', 'Турниры'])
@@ -137,6 +149,35 @@ class ResultTests(SimpleTestCase):
         self.assertContains(response, 'Матч за 3-е место')
         self.assertContains(response, '182,5')
 
+    def test_divisions_preserve_stage_and_origin(self):
+        for slug, count in [('cup-first-stage', 16), ('doubles-final', 8)]:
+            with self.subTest(slug=slug):
+                path = f'/news/{slug}/'
+                response = self.client.get(path, {'year': '2026', 'division': 'women'})
+                self.assertEqual(len(response.context['report']['rows']), count)
+                self.assertContains(response, 'Финал · Женщины')
+                self.assertContains(response, 'href="/news/?year=2026"')
+                for stage in ['qualification', 'playoffs']:
+                    self.assertContains(response, f'href="?year=2026&amp;division=men#{stage}"')
+                    self.assertContains(response, f'href="?year=2026&amp;division=women#{stage}" aria-current="page"')
+                fallback = self.client.get(path, {'division': 'unknown'})
+                self.assertEqual(fallback.context['division'], 'men')
+                self.assertContains(fallback, 'Финал · Мужчины')
+
+    def test_tournament_photos(self):
+        for slug in ['cup-first-stage', 'doubles-final']:
+            with self.subTest(slug=slug):
+                response = self.client.get(f'/news/{slug}/')
+                self.assertContains(response, 'href="#photos">Фотографии')
+                photos = response.context['item']['photos']
+                self.assertTrue(photos)
+                for path, description in photos:
+                    self.assertIsNotNone(finders.find(path))
+                    self.assertContains(response, f'href="{static(path)}"')
+                    self.assertContains(response, f'alt="{description}"')
+        with patch.dict(content.NEWS[0], {'photos': []}):
+            self.assertContains(self.client.get('/news/cup-first-stage/'), 'Фотографии турнира ещё не опубликованы.')
+
     def test_protocol_downloads(self):
         for item in content.NEWS:
             with self.subTest(slug=item['slug']):
@@ -144,7 +185,9 @@ class ResultTests(SimpleTestCase):
                 self.assertContains(response, '>Все новости</a>', count=1)
                 self.assertNotContains(response, 'Скачать CSV')
                 if item['category'] == 'tournaments':
-                    self.assertContains(response, 'Скачать протокол (PDF)', count=1)
+                    self.assertContains(response, f'{item["protocol_title"]} {item["date"].year} · Протокол турнира')
+                    self.assertContains(response, 'Результаты всех этапов · PDF', count=1)
+                    self.assertContains(response, f'href="{static(item["protocol"])}" target="_blank" rel="noopener"')
                     self.assertContains(response, f'href="{static(item["protocol"])}" download')
                     self.assertTrue(Path(finders.find(item['protocol'])).read_bytes().startswith(b'%PDF-'))
                 else:
@@ -181,7 +224,7 @@ class ResultTests(SimpleTestCase):
         response = self.client.get('/news/doubles-final/')
         pair = response.content.decode().split('<summary>', 1)[1].split('</details>', 1)[0]
         summary, breakdown = pair.split('</summary>')
-        self.assertIn('Вера Климова', summary)
+        self.assertIn('Виктор Климов', summary)
         self.assertIn('Игорь Минин', summary)
         self.assertIn('<strong>2230</strong>', summary)
         self.assertNotIn('Калуга', summary)
@@ -190,12 +233,14 @@ class ResultTests(SimpleTestCase):
         self.assertEqual(breakdown.count('<dt>Игра 6</dt>'), 2)
 
     def test_qualification_and_progression(self):
-        for build, size, count, cutoff, winner in [
-            (protocols.singles, 1, 30, 8, 'Алексей Орлов'),
-            (protocols.doubles, 2, 16, 4, 'Анна Белова'),
+        for build, division, size, count, cutoff, winner in [
+            (protocols.singles, 'men', 1, 30, 8, 'Алексей Орлов'),
+            (protocols.singles, 'women', 1, 16, 8, 'Анна Белова'),
+            (protocols.doubles, 'men', 2, 16, 4, 'Александр Белов'),
+            (protocols.doubles, 'women', 2, 8, 4, 'Вера Климова'),
         ]:
-            with self.subTest(report=build.__name__):
-                report = build()
+            with self.subTest(report=build.__name__, division=division):
+                report = build(division)
                 rows = report['rows']
                 self.assertEqual(len(rows), count)
                 self.assertEqual(report['cutoff'], cutoff)

@@ -1,9 +1,9 @@
 {% extends "core/page.html" %}
-{% load static %}
+{% load static assets %}
 {% block extra_head %}
     {% if standings %}
-        <link rel="stylesheet" href="{% static 'css/standings.css' %}">
-        <link rel="stylesheet" href="{% static 'css/compact-scores.css' %}">
+        {% stylesheet 'css/standings.css' %}
+        {% stylesheet 'css/compact-scores.css' %}
     {% endif %}
 {% endblock %}
 {% block scripts %}

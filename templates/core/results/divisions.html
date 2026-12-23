@@ -1,0 +1,5 @@
+<nav class="division-links" aria-label="Зачёт">
+    {% for key, name in divisions.items %}
+        <a href="{% querystring division=key %}#{{ stage }}"{% if division == key %} aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+</nav>

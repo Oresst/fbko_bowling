@@ -1,4 +1,4 @@
-{% load static %}
+{% load static assets %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -9,7 +9,7 @@
     <meta name="robots" content="noindex">
     <link rel="icon" href="{% static 'images/ball.svg' %}" type="image/svg+xml">
     <script src="{% static 'js/site.js' %}"></script>
-    <link rel="stylesheet" href="{% static 'css/site.css' %}">
+    {% stylesheet 'css/site.css' %}
     {% block extra_head %}{% endblock %}
 </head>
 <body>
