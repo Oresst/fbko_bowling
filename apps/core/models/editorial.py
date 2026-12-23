@@ -1,10 +1,13 @@
 """Новости, публичные файлы MinIO и независимый календарь событий."""
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
-from django.db.models.signals import pre_delete
+from django.db.models.signals import post_delete, pre_delete
+from django.dispatch import receiver
 
+from ..storage import delete_after_commit, public_url
 from .base import Audited, Publishable, TournamentType, Year, prevent_deletion
 
 
@@ -31,6 +34,10 @@ class CoverTemplate(Audited):
 
     def __str__(self):
         return self.name
+
+    @property
+    def url(self):
+        return public_url(settings.MINIO_COVER_BUCKET, self.object_key)
 
 
 class DocumentType(models.TextChoices):
@@ -62,6 +69,10 @@ class Document(Audited):
 
     def __str__(self):
         return self.title
+
+    @property
+    def url(self):
+        return public_url(settings.MINIO_DOCUMENT_BUCKET, self.object_key)
 
 
 class News(Publishable):
@@ -151,6 +162,29 @@ class Photo(Audited):
 
     def __str__(self):
         return self.original_name
+
+    @property
+    def url(self):
+        return public_url(settings.MINIO_PHOTO_BUCKET, self.object_key)
+
+    @property
+    def cropped_url(self):
+        return public_url(settings.MINIO_PHOTO_BUCKET, self.cropped_object_key)
+
+
+@receiver(post_delete, sender=Photo)
+def remove_photo_files(sender, instance, **kwargs):
+    delete_after_commit(settings.MINIO_PHOTO_BUCKET, instance.object_key, instance.cropped_object_key)
+
+
+@receiver(post_delete, sender=Document)
+def remove_document_file(sender, instance, **kwargs):
+    delete_after_commit(settings.MINIO_DOCUMENT_BUCKET, instance.object_key)
+
+
+@receiver(post_delete, sender=CoverTemplate)
+def remove_cover_file(sender, instance, **kwargs):
+    delete_after_commit(settings.MINIO_COVER_BUCKET, instance.object_key)
 
 
 class NewsDocument(models.Model):

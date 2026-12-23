@@ -8,6 +8,7 @@ from django.db.models.functions import Lower
 from django.db.models.signals import pre_delete
 from django.utils import timezone
 
+from ..storage import public_url
 from .base import Publishable, TournamentType, Year, prevent_deletion
 
 
@@ -33,6 +34,10 @@ class Tournament(Publishable):
                 name='tournament_pdf',
             ),
         ]
+
+    @property
+    def pdf_url(self):
+        return public_url(settings.MINIO_DOCUMENT_BUCKET, self.pdf_object_key)
 
     @classmethod
     @transaction.atomic

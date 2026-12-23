@@ -122,3 +122,14 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Сколько правок суммарно допускаем в имени и фамилии для проверки опечатки.
 SPORTSMAN_NAME_MAX_EDITS = 3
+
+# В Docker SDK обращается к minio:9000, а браузер получает внешний адрес.
+_minio_port = os.getenv('MINIO_PORT', '9000')
+MINIO_ENDPOINT = os.getenv('MINIO_ENDPOINT', f'127.0.0.1:{_minio_port}')
+MINIO_SECURE = os.getenv('MINIO_SECURE', '0') == '1'
+MINIO_PUBLIC_URL = os.getenv('MINIO_PUBLIC_URL', f'http://127.0.0.1:{_minio_port}').rstrip('/')
+MINIO_ACCESS_KEY = os.getenv('MINIO_ACCESS_KEY', 'fbko-web')
+MINIO_SECRET_KEY = os.getenv('MINIO_SECRET_KEY', '')
+MINIO_DOCUMENT_BUCKET = 'document'
+MINIO_PHOTO_BUCKET = 'photos'
+MINIO_COVER_BUCKET = 'covers'

@@ -1,16 +1,16 @@
 # ФБКО · Локальная разработка
 
-Проект использует Python 3.11, Django 5.2 и PostgreSQL 17 с драйвером Psycopg 3. Язык интерфейса русский, часовой пояс `Europe/Moscow`.
+Проект использует Python 3.11, Django 5.2, PostgreSQL 17 с драйвером Psycopg 3 и [MinIO](#minio). Язык интерфейса русский, часовой пояс `Europe/Moscow`.
 
 ## Запуск через Docker Compose
 
-В новой копии проекта создайте `.env` из [.env.example](../.env.example) и замените `POSTGRES_PASSWORD` своим паролем до первого запуска. Существующий `.env` сохраните.
+В новой копии проекта создайте `.env` из [.env.example](../.env.example) и замените `POSTGRES_PASSWORD` своим паролем до первого запуска. Существующий `.env` сохраните. Заполните `MINIO_ROOT_PASSWORD` и `MINIO_SECRET_KEY` разными значениями. Для каждого можно выполнить `openssl rand -hex 24`.
 
 ```sh
 test -f .env || cp .env.example .env
 ```
 
-Из корня проекта запустите оба сервиса.
+Из корня проекта запустите сервисы. При первой сборке образа MinIO компилируются сервер и клиент.
 
 ```sh
 docker compose up -d --build
@@ -18,18 +18,37 @@ docker compose ps
 docker compose logs -f web
 ```
 
-Сервис `web` ждёт готовности `db`, выполняет миграции и запускает Django. Изменения исходного кода доступны в контейнере без пересборки. После изменения зависимостей повторите запуск с `--build`.
+Сервис `web` ждёт готовности `db` и успешного завершения `minio-init`, выполняет миграции и запускает Django. Изменения исходного кода доступны в контейнере без пересборки. После изменения зависимостей повторите запуск с `--build`.
 
 Откройте [главную страницу](http://127.0.0.1:8000/) или [админку](http://127.0.0.1:8000/admin/). Для первого входа выполните `docker compose exec web python manage.py createsuperuser`.
 
-Команда `docker compose down` останавливает проект и сохраняет базу в томе `postgres_data`. Переменные `POSTGRES_DB`, `POSTGRES_USER` и `POSTGRES_PASSWORD` инициализируют пустой том. Изменение пароля в `.env` не меняет пароль существующей роли в PostgreSQL.
+Команда `docker compose down` останавливает проект и сохраняет базу в томе `postgres_data`, а файлы в `minio_data`. Переменные `POSTGRES_DB`, `POSTGRES_USER` и `POSTGRES_PASSWORD` инициализируют пустой том. Изменение пароля в `.env` не меняет пароль существующей роли в PostgreSQL.
+
+## MinIO
+
+Для локальной разработки [Dockerfile](../docker/minio/Dockerfile) собирает [сервер MinIO](https://github.com/minio/minio/tree/7aac2a2c5b7c882e68c1ce017d8256be2feea27f) и [клиент mc](https://github.com/minio/mc/tree/77f82e18b5401a65958f1619df6ebb994634bd88) из закреплённых версий исходного кода. Перед развёртыванием в интернете учтите, что [репозиторий сервера архивирован](https://github.com/minio/minio).
+
+Локальная [консоль MinIO](http://127.0.0.1:9001/) использует `MINIO_ROOT_USER` и `MINIO_ROOT_PASSWORD` из `.env`. Порты API и консоли привязаны к 127.0.0.1. Сервис [minio-init](../docker/minio/init.sh) создаёт три бакета, включает публичное чтение отдельных объектов и настраивает учётную запись Django. При повторном запуске файлы сохраняются. Успешный статус инициализации — `Exited (0)`.
+
+| Бакет | Пример ключа | Загрузка | Ссылка в модели |
+|---|---|---|---|
+| `document` | `regulation/2026/<uuid>.pdf` | `upload_document(file, document_type=doc.document_type, year=doc.year.year)` | `doc.url` |
+| `document` | `protocol/2026/<uuid>.pdf` | `upload_protocol(file, year=tournament.year.year)` | `tournament.pdf_url` |
+| `photos` | `2026/<uuid>.jpg` и `2026/<uuid>-crop.webp` | `upload_photo(original, cropped, year=2026)` | `photo.url` и `photo.cropped_url` |
+| `covers` | `<uuid>.jpg` | `upload_cover(file)` | `cover.url` |
+
+[Функции загрузки](../apps/core/storage.py) принимают файлы Django и возвращают ключи без имени бакета. Для документов допустимы коды `federation`, `regulation`, `news`. Путь `protocol` предназначен для PDF турнира. Excel в MinIO не отправляется. Год фотографии передаёт вызывающий код. Готовая обложка лежит в корне `covers`. Изображения могут быть JPEG, PNG или WebP.
+
+Сервис Django использует `MINIO_ACCESS_KEY` и `MINIO_SECRET_KEY`. В сети Compose API доступен по `minio:9000`, для локального Python — по `127.0.0.1:9000`. Для браузера адрес формируется из `MINIO_PUBLIC_URL` или `http://127.0.0.1:<MINIO_PORT>`. Для внешнего сайта укажите доступный посетителям HTTPS-адрес. Объекты, включая вложения черновиков, доступны всем по прямым ссылкам. Анонимные операции записи, удаления и просмотра списка запрещены.
+
+При удалении документа, фотографии или готовой обложки через ORM файлы удаляются после фиксации транзакции. Если запись нового объекта в БД не удалась, загрузчику нужно удалить уже загруженные файлы. Формы загрузки и кадрирования пока не подключены.
 
 ## Запуск Django из виртуального окружения
 
-Можно запустить в Docker только базу. При переходе с полного запуска сначала остановите `web` командой `docker compose stop web`. Дождитесь статуса `healthy` у `db`. Если окружения ещё нет, создайте его командой `python3 -m venv .venv`.
+При переходе с полного запуска сначала остановите `web` командой `docker compose stop web`. Дождитесь статуса `healthy` у `db` и `minio`. Если окружения ещё нет, создайте его командой `python3 -m venv .venv`.
 
 ```sh
-docker compose up -d db
+docker compose up -d --build db minio-init
 docker compose ps
 source .venv/bin/activate
 set -a
@@ -40,7 +59,7 @@ python manage.py migrate
 python manage.py runserver "127.0.0.1:${WEB_PORT:-8000}"
 ```
 
-Оба порта доступны на `127.0.0.1`. Если они заняты, измените `WEB_PORT` или `POSTGRES_PORT` в `.env`. Внутри Compose Django всегда подключается к `db:5432`.
+Локальные порты задаются в `.env` переменными `WEB_PORT`, `POSTGRES_PORT`, `MINIO_PORT` и `MINIO_CONSOLE_PORT`. Внутри Compose Django подключается к `db:5432` и `minio:9000`.
 
 ## Структура
 
@@ -67,7 +86,7 @@ python manage.py runserver "127.0.0.1:${WEB_PORT:-8000}"
 - Свободные протоколы возвращает `Protocol.objects.available()`. Метод `Tournament.create_with_protocol(protocol_id=..., ...)` блокирует свободную запись, проверяет зачёты и привязывает её к новому турниру. Формат доступен как `tournament.protocol.tournament_type`, размер состава как `tournament.protocol.team_size`.
 - Новость со своей фотографией и саму фотографию с `is_cover=True` сохраняйте в одной транзакции. Для готовой обложки заполните `cover_template`. При замене обложки в конце операции вызывайте `news.validate_cover()`.
 - После подтверждения действия в интерфейсе используйте `news.publish(user)`, `tournament.publish(user, publish_news=...)` и `unpublish(user)`. Прямое изменение статуса через `update()` обходит согласованные действия со связанными записями.
-- При вводе данных вызывайте `full_clean()` для проверок модели. Обычный `save()` и массовая вставка не запускают их автоматически. Среди этих проверок соответствие пола зачёту, размер состава, допустимость игр и значения ролл-оффа. Проверка структуры Excel, содержимого PDF и операции с MinIO остаются задачей загрузчика.
+- При вводе данных вызывайте `full_clean()` для проверок модели. Обычный `save()` и массовая вставка не запускают их автоматически. Среди этих проверок соответствие пола зачёту, размер состава, допустимость игр и значения ролл-оффа. Хранилище проверяет расширение и сигнатуру PDF. Полная проверка содержимого файлов остаётся задачей загрузчика.
 
 ### Проверка имён при импорте
 

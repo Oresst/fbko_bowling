@@ -3,6 +3,14 @@ x-postgres-env: &postgres-env
   POSTGRES_USER: ${POSTGRES_USER:-fbko}
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
+x-minio-root: &minio-root
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER:-fbko-admin}
+  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+
+x-minio-app: &minio-app
+  MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-fbko-web}
+  MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
+
 services:
   db:
     image: postgres:17-alpine
@@ -17,20 +25,55 @@ services:
       timeout: 5s
       retries: 20
 
+  minio:
+    build: ./docker/minio
+    image: fbko-minio:7aac2a2
+    environment: *minio-root
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  minio-init:
+    image: fbko-minio:7aac2a2
+    pull_policy: never
+    entrypoint: ["/bin/sh", "/usr/local/bin/init-minio"]
+    environment:
+      <<: [*minio-root, *minio-app]
+    depends_on:
+      minio:
+        condition: service_healthy
+
   web:
     build: .
     depends_on:
       db:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     environment:
-      <<: *postgres-env
+      <<: [*postgres-env, *minio-app]
+      MINIO_ENDPOINT: minio:9000
+      MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:-http://127.0.0.1:${MINIO_PORT:-9000}}
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
       DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,194.58.90.197,127.0.0.1,[::1]}
     volumes:
-      - .:/app
+      # Не передаём web файл .env с паролем администратора MinIO.
+      - ./manage.py:/app/manage.py
+      - ./apps:/app/apps
+      - ./config:/app/config
+      - ./templates:/app/templates
+      - ./static:/app/static
     ports:
       - "0.0.0.0:${WEB_PORT:-8000}:8000"
     command: >
@@ -39,3 +82,4 @@ services:
 
 volumes:
   postgres_data:
+  minio_data:
