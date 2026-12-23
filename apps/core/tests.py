@@ -19,7 +19,7 @@ class HomePageTests(SimpleTestCase):
         self.assertTemplateUsed(response, 'base.html')
         self.assertContains(response, 'Федерация боулинга Калужской области')
         self.assertContains(response, 'Новости федерации')
-        self.assertContains(response, 'mailto:info@fbko.example', count=2)
+        self.assertContains(response, 'mailto:fbko40@mail.ru', count=2)
         self.assertContains(response, '24 ноября 2026')
         self.assertEqual(response.context['featured'], content.NEWS[0])
         self.assertEqual(response.context['feed'], content.NEWS[1:5])
@@ -70,6 +70,16 @@ class HomePageTests(SimpleTestCase):
                 self.assertContains(self.client.get(url), item['title'])
         missing = reverse('core:article', args=['missing'])
         self.assertEqual(self.client.get(missing).status_code, 404)
+
+    def test_contacts(self):
+        response = self.client.get(reverse('core:contacts'))
+        self.assertNotContains(response, 'href="tel:')
+        self.assertContains(response, 'data-copy="+79036850540"')
+        self.assertContains(response, 'data-copy="fbko40@mail.ru"')
+        self.assertContains(response, static('js/contacts.js'))
+        self.assertContains(response, '+7 (903) 685-05-40')
+        self.assertContains(response, 'href="mailto:fbko40@mail.ru"', count=2)
+        self.assertContains(response, '<strong>fbko40@mail.ru</strong>')
 
     def test_navigation(self):
         homepage = self.client.get('/')

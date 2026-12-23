@@ -1,9 +1,30 @@
 {% extends "core/page.html" %}
+{% load static %}
 {% block page_title %}Контакты{% endblock %}
 {% block body %}
     {% include "includes/breadcrumbs.html" with current="Контакты" %}
     <h1>Контакты</h1>
     <p>Федерация боулинга Калужской области</p>
-    <a class="arrow" href="mailto:{{ contact_email }}">{{ contact_email }}</a>
-    <p>Адрес приведён для примера. Приём писем пока не подключён.</p>
+    <address class="contact-list">
+        <div class="contact-card">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 3h3l2 5-2.5 2.5a15 15 0 0 0 6 6L16 14l5 2v3a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2Z"/>
+            </svg>
+            <span class="label">Телефон</span>
+            <strong>+7 (903) 685-05-40</strong>
+            {% include "includes/copy_contact.html" with value="+79036850540" label="Скопировать телефон в буфер обмена" %}
+        </div>
+        <div class="contact-card">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <path d="m3 6 9 7 9-7"/>
+            </svg>
+            <span class="label">Электронная почта</span>
+            <strong>{{ contact_email }}</strong>
+            {% include "includes/copy_contact.html" with value=contact_email label="Скопировать почту в буфер обмена" %}
+        </div>
+    </address>
+{% endblock %}
+{% block scripts %}
+    <script src="{% static 'js/contacts.js' %}"></script>
 {% endblock %}

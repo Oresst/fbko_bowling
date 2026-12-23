@@ -716,6 +716,51 @@ svg {
     color: var(--label);
 }
 
+.contact-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+    gap: 16px;
+    font-style: normal;
+}
+
+.contact-card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 4px 16px;
+    padding: 22px clamp(14px, 3vw, 24px) 14px;
+    background: var(--documents);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.contact-card > svg {
+    grid-row: span 2;
+    width: 30px;
+    height: 30px;
+    color: var(--accent);
+    stroke-linejoin: round;
+}
+
+.contact-list strong {
+    font-size: clamp(20px, 3vw, 24px);
+}
+
+.copy-contact {
+    grid-column: 2;
+    justify-self: start;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font: bold 15px Arial, sans-serif;
+    color: var(--label);
+}
+
+.copy-contact:hover {
+    text-decoration: underline;
+}
+
 .protocol-download {
     width: fit-content;
     max-width: 100%;
