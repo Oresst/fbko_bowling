@@ -1,0 +1,158 @@
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.urls import reverse
+
+from apps.core import content
+
+from . import data, views
+
+
+@override_settings(DEBUG=True)
+class PanelTests(SimpleTestCase):
+    def test_separate_read_only_sections(self):
+        sections = ('news', 'documents', 'years', 'calendar', 'protocols', 'results', 'technical')
+        self.assertRedirects(self.client.get('/panel/'), '/panel/news/')
+        self.assertEqual(reverse('admin:index'), '/admin/')
+        for key in sections:
+            with self.subTest(key=key):
+                url = reverse('panel:' + key)
+                response = self.client.get(url)
+                self.assertTemplateUsed(response, 'panel/base.html')
+                self.assertTemplateUsed(response, 'includes/theme.html')
+                self.assertContains(response, data.DEMO_ADMIN)
+                self.assertContains(response, '/static/js/theme.js?vesion=', count=1)
+                self.assertContains(response, f'href="{url}" aria-current="page"')
+                for target in sections:
+                    self.assertContains(response, f'href="/panel/{target}/"')
+                self.assertNotContains(response, 'method="post"')
+                with self.assertLogs('django.request', level='WARNING'):
+                    self.assertEqual(self.client.post(url).status_code, 405)
+                    self.assertEqual(self.client.get(url + 'create/').status_code, 404)
+
+    def test_panel_lists_use_site_records(self):
+        news = content.NEWS + content.NEWS_DRAFTS
+        for key, items in [('news', news), ('documents', content.DOCUMENTS), ('calendar', content.EVENTS)]:
+            with self.subTest(key=key):
+                response = self.client.get(f'/panel/{key}/')
+                self.assertEqual(response.context['page_obj'].paginator.count, len(items))
+                self.assertContains(response, items[0]['title'])
+                filtered = self.client.get(f'/panel/{key}/?year=2026')
+                self.assertEqual(filtered.context['page_obj'].paginator.count, sum(item['date'].year == 2026 for item in items))
+
+    @override_settings(DEBUG=False)
+    def test_staff_header_uses_profile_name_or_login(self):
+        request = RequestFactory().get('/panel/news/')
+        request.user = User(username='editor', is_staff=True, first_name='Анна', last_name='Петрова')
+        response = views.section(request, 'news')
+        self.assertContains(response, 'Анна Петрова')
+        self.assertNotContains(response, data.DEMO_ADMIN)
+        request.user.first_name = request.user.last_name = ''
+        self.assertContains(views.section(request, 'news'), 'editor')
+
+    def test_panel_pages_keep_filters_and_search_all_records(self):
+        first = self.client.get('/panel/news/?status=published')
+        self.assertContains(first, '<tr data-status="published">', count=15)
+        self.assertContains(first, 'href="?status=published&amp;page=2"')
+        second = self.client.get('/panel/news/?status=published&page=2')
+        self.assertContains(second, 'href="?status=published&amp;page=1"')
+        self.assertContains(second, '<tr data-status="published">', count=len(content.NEWS) - 15)
+        titles = [row['title'] for page in (first, second) for row in page.context['rows']]
+        self.assertEqual(titles, [row['title'] for row in content.NEWS])
+        title = second.context['rows'][0]['title']
+        found = self.client.get('/panel/news/', {'q': title, 'status': 'published'})
+        self.assertContains(found, title)
+        self.assertEqual(found.context['page_obj'].paginator.count, 1)
+        self.assertNotContains(found, 'class="pagination"')
+        self.assertNotContains(self.client.get('/panel/documents/'), 'class="pagination"')
+
+    def test_news_status_and_private_drafts(self):
+        response = self.client.get('/panel/news/')
+        self.assertContains(response, '<option value="published">Опубликована</option>')
+        self.assertContains(response, '<option value="draft">Не опубликована</option>')
+        self.assertContains(response, '<span class="status">Опубликована</span>', count=15 - len(content.NEWS_DRAFTS))
+        self.assertContains(response, '<span class="status">Не опубликована</span>', count=len(content.NEWS_DRAFTS))
+        draft = content.NEWS_DRAFTS[0]
+        self.assertContains(response, draft['title'])
+        self.assertContains(response, f'href="/admin/login/?next=/news/{draft["slug"]}/"')
+        self.assertNotContains(response, draft['summary'])
+        self.assertNotContains(self.client.get('/'), draft['title'])
+        self.assertNotContains(self.client.get('/news/'), draft['title'])
+        years = self.client.get('/panel/years/').context['rows']
+        self.assertEqual(sum(row['news'] for row in years), response.context['page_obj'].paginator.count)
+
+    @override_settings(DEBUG=False)
+    def test_staff_can_open_draft_from_panel(self):
+        draft = content.NEWS_DRAFTS[0]
+        url = reverse('core:article', args=[draft['slug']])
+        with patch('django.contrib.auth.middleware.get_user', return_value=User(is_staff=True)):
+            panel = self.client.get('/panel/news/?status=draft')
+            self.assertContains(panel, f'href="{url}"')
+            response = self.client.get(url)
+            self.assertTemplateUsed(response, 'core/detail.html')
+            self.assertContains(response, draft['summary'])
+            self.assertContains(response, '<h2>Расписание занятий</h2>')
+            self.assertContains(response, 'Не опубликована')
+            self.assertContains(response, 'href="/panel/news/?status=draft"')
+            self.assertIn('no-store', response['Cache-Control'])
+            self.assertIn('private', response['Cache-Control'])
+            self.assertNotContains(self.client.get('/news/'), draft['title'])
+
+    def test_draft_url_requires_active_staff_even_in_demo(self):
+        draft = content.NEWS_DRAFTS[0]
+        url = reverse('core:article', args=[draft['slug']])
+        for debug in (True, False):
+            with self.settings(DEBUG=debug), self.assertLogs('django.request', level='WARNING'):
+                self.assertEqual(self.client.get(url).status_code, 404)
+                for user in (User(is_staff=False), User(is_staff=True, is_active=False)):
+                    with patch('django.contrib.auth.middleware.get_user', return_value=user):
+                        response = self.client.get(url, {'preview': '1'})
+                        self.assertNotContains(response, draft['summary'], status_code=404)
+        published = self.client.get('/news/junior-team/')
+        self.assertNotContains(published, 'Не опубликована')
+
+    def test_protocol_versions_and_published_results(self):
+        response = self.client.get('/panel/protocols/')
+        self.assertContains(response, '<span class="status">Опубликован</span>')
+        self.assertContains(response, '<span class="status">Не опубликован</span>')
+        self.assertContains(response, 'Дата импорта')
+        self.assertNotContains(response, 'Файл Excel')
+        self.assertNotContains(response, '.xlsx')
+        self.assertTrue(all('filename' not in row for row in response.context['rows']))
+        self.assertEqual(len(response.context['rows']), len(data.PROTOCOLS))
+        results = self.client.get('/panel/results/')
+        self.assertNotContains(results, '.xlsx')
+        self.assertContains(results, 'href="/news/team-fives/#results"')
+        self.assertCountEqual(results.context['rows'], self.client.get('/results/').context['tournaments'])
+
+    def test_dated_lists_have_separate_months_in_reverse_order(self):
+        for key in ('news', 'documents', 'calendar', 'protocols', 'results'):
+            with self.subTest(key=key):
+                response = self.client.get(f'/panel/{key}/')
+                rows = response.context['rows']
+                groups = response.context['groups']
+                months = sorted({row['date'].replace(day=1) for row in rows}, reverse=True)
+                self.assertEqual([month for month, _ in groups], months)
+                self.assertEqual([row for _, items in groups for row in items], rows)
+                for month, items in groups:
+                    self.assertContains(response, f'id="month-{month:%Y-%m}"', count=1)
+                    self.assertTrue(all(row['date'].replace(day=1) == month for row in items))
+        filtered = self.client.get('/panel/results/?year=2026')
+        self.assertContains(filtered, 'id="month-2026-12"')
+        self.assertNotContains(filtered, 'id="month-2025-12"')
+        self.assertNotContains(self.client.get('/panel/years/'), 'id="month-')
+
+    def test_year_counts_and_resource_examples(self):
+        rows = self.client.get('/panel/years/').context['rows']
+        self.assertEqual([row['year'] for row in rows], list(data.YEARS))
+        self.assertEqual(sum(row['protocols'] for row in rows), len(data.PROTOCOLS))
+        self.assertEqual(sum(row['calendar'] for row in rows), len(content.EVENTS))
+        response = self.client.get('/panel/technical/')
+        self.assertContains(response, 'Демонстрационные показатели')
+        self.assertContains(response, '<meter ', count=3)
+
+    @override_settings(DEBUG=False)
+    def test_non_debug_requires_staff(self):
+        response = self.client.get('/panel/protocols/')
+        self.assertRedirects(response, '/admin/login/?next=/panel/protocols/', fetch_redirect_response=False)

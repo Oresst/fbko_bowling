@@ -1,0 +1,13 @@
+{% extends "panel/base.html" %}
+{% block content %}
+    <p class="resource-note">Демонстрационные показатели. Мониторинг сервера пока не подключён.</p>
+    <dl class="resources">
+        {% for metric in resources %}
+            <div>
+                <dt>{{ metric.name }}</dt>
+                <dd>{{ metric.value }}<small>{{ metric.detail }}</small></dd>
+                <meter min="0" max="100" value="{{ metric.used }}" aria-label="{{ metric.name }} — использовано {{ metric.used }} %"></meter>
+            </div>
+        {% endfor %}
+    </dl>
+{% endblock %}

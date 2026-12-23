@@ -15,6 +15,7 @@
 {% block body %}
     {% include "includes/breadcrumbs.html" %}
     <div class="meta">
+        {% if is_draft %}<span class="label">Не опубликована</span>{% endif %}
         <span class="label">{{ item.tag }}</span>
         <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E Y" }}</time>
     </div>

@@ -1,0 +1,11 @@
+{% extends "panel/base.html" %}
+{% block columns %}
+    <th scope="col">Турнир</th><th scope="col">Дата импорта</th><th scope="col">Статус</th>
+{% endblock %}
+{% block row %}
+    <tr data-status="{% if row.published %}published{% else %}draft{% endif %}">
+        <th scope="row">{{ row.event.title }}<small>{{ row.event.format }} · {{ row.event.date|date:"d.m.Y" }}</small></th>
+        <td data-label="Дата импорта">{{ row.date|date:"d.m.Y" }}</td>
+        <td data-label="Статус"><span class="status">{% if row.published %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span></td>
+    </tr>
+{% endblock %}

@@ -88,6 +88,7 @@ class HomePageTests(SimpleTestCase):
     def test_navigation(self):
         homepage = self.client.get('/')
         self.assertContains(homepage, 'src="/static/js/site.js?vesion=42"')
+        self.assertContains(homepage, 'src="/static/js/theme.js?vesion=42"', count=1)
         menu = homepage.content.decode().split('<nav id="navigation"', 1)[1].split('</nav>', 1)[0]
         federation, links = menu.split('</details>')
         self.assertIn('>О федерации</summary>', federation)

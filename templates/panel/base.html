@@ -1,0 +1,96 @@
+{% load assets static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{{ title }} — Панель управления ФБКО</title>
+    <link rel="icon" href="{% static 'images/ball.svg' %}" type="image/svg+xml">
+    {% script 'js/theme.js' %}
+    {% stylesheet 'css/site.css' %}
+    {% stylesheet 'css/archive.css' %}
+    {% stylesheet 'css/panel.css' %}
+</head>
+<body>
+<a href="#main" class="skip">К содержанию</a>
+<header class="panel-header">
+    <div class="container">
+        <div class="panel-top">
+            <a class="brand" href="{% url 'panel:index' %}" aria-label="Панель управления ФБКО">
+                <img src="{% static 'images/ball.svg' %}" width="40" height="40" alt="">
+                <span class="brand-short">ФБКО</span>
+            </a>
+            <span class="panel-name">Панель управления</span>
+            <span class="demo">Демо</span>
+            <span class="panel-admin">{% include 'panel/icon.html' with icon='user' %}{{ admin_name }}</span>
+            {% include 'includes/theme.html' %}
+            <a class="to-site" href="{% url 'core:home' %}">На сайт {% include 'panel/icon.html' with icon='external' %}</a>
+        </div>
+        <button class="panel-toggle" type="button" aria-controls="sections" aria-expanded="false" hidden>
+            {% include 'panel/icon.html' with icon='menu' %} Разделы
+        </button>
+        <nav id="sections" aria-label="Разделы панели">
+            {% for key, label in navigation %}
+                <a href="{% url 'panel:'|add:key %}"{% if section == key %} aria-current="page"{% endif %}>
+                    {% include 'panel/icon.html' with icon=key %}{{ label }}
+                </a>
+            {% endfor %}
+        </nav>
+    </div>
+</header>
+<main id="main" class="container">
+    <div class="panel-tools">
+        <h1>{{ title }}{% if page_obj.paginator %}<span class="count" aria-live="polite">{{ page_obj.paginator.count }}</span>{% endif %}</h1>
+        {% if years %}
+            <form class="filters" method="get">
+                <label class="panel-search">
+                    {% include 'panel/icon.html' with icon='search' %}
+                    <input type="search" name="q" value="{{ filters.q }}" aria-label="Поиск по списку" placeholder="Поиск по списку">
+                </label>
+                {% if publication %}
+                    <label class="panel-select">
+                        <select class="publication" name="status" aria-label="Статус публикации">
+                            <option value="">Все статусы</option>
+                            <option value="published"{% if filters.status == 'published' %} selected{% endif %}>{{ publication.published }}</option>
+                            <option value="draft"{% if filters.status == 'draft' %} selected{% endif %}>{{ publication.draft }}</option>
+                        </select>
+                    </label>
+                {% endif %}
+                <label class="panel-select">
+                    <select name="year" aria-label="Год">
+                        <option value="">Все годы</option>
+                        {% for y in years %}<option value="{{ y }}"{% if filters.year == y %} selected{% endif %}>{{ y }}</option>{% endfor %}
+                    </select>
+                </label>
+                <button type="submit">Показать</button>
+            </form>
+        {% endif %}
+    </div>
+    {% block content %}
+    <div id="panel-records">
+        {% for month, items in groups %}
+            <div class="panel-group">
+                {% if month %}
+                    <h2 id="month-{{ month|date:'Y-m' }}">{{ month|date:"F" }} <span>{{ month|date:"Y" }}</span></h2>
+                {% endif %}
+                <div class="panel-list">
+                    <table {% if month %}aria-labelledby="month-{{ month|date:'Y-m' }}"{% else %}aria-label="{{ title }}"{% endif %}>
+                        <thead><tr>{% block columns %}{% endblock %}</tr></thead>
+                        <tbody>
+                            {% for row in items %}
+                                {% block row %}{% endblock %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% endfor %}
+        <p class="panel-empty"{% if rows %} hidden{% endif %}>Записей не найдено</p>
+        {% include "includes/pagination.html" with label="Страницы списка" %}
+    </div>
+    {% endblock %}
+</main>
+{% script 'js/panel.js' %}
+</body>
+</html>

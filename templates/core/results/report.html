@@ -13,6 +13,7 @@
     <header class="report-hero">
         <div>
             <div class="report-meta">
+                {% if is_draft %}<span class="label">Не опубликована</span>{% endif %}
                 <span class="label">{% block format %}{% endblock %}</span>
                 <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"j E Y" }}</time>
             </div>

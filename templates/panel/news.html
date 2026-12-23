@@ -1,0 +1,17 @@
+{% extends "panel/base.html" %}
+{% block columns %}
+    <th scope="col">Заголовок</th><th scope="col">Рубрика</th><th scope="col">Дата</th><th scope="col">Статус</th>
+{% endblock %}
+{% block row %}
+    <tr data-status="{% if row.published %}published{% else %}draft{% endif %}">
+        <th scope="row">
+            {% url 'core:article' row.slug as article_url %}
+            <a href="{% if not row.published and not user.is_staff %}{% url 'admin:login' %}?next={% endif %}{{ article_url }}">
+                {{ row.title }} {% include 'panel/icon.html' with icon='external' %}
+            </a>
+        </th>
+        <td data-label="Рубрика">{{ row.tag }}</td>
+        <td data-label="{% if row.published %}Дата публикации{% else %}Дата создания{% endif %}">{{ row.date|date:"d.m.Y" }}</td>
+        <td data-label="Статус"><span class="status">{% if row.published %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span></td>
+    </tr>
+{% endblock %}

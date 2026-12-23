@@ -1,0 +1,12 @@
+{% extends "panel/base.html" %}
+{% block columns %}
+    <th scope="col">Турнир</th><th scope="col">Формат</th><th scope="col">Город</th><th scope="col">Дата</th>
+{% endblock %}
+{% block row %}
+    <tr>
+        <th scope="row">{{ row.title }}<small>{{ row.venue }}</small></th>
+        <td data-label="Формат">{{ row.format }}</td>
+        <td data-label="Город">{{ row.city }}</td>
+        <td data-label="Дата">{{ row.date|date:"d.m.Y" }}</td>
+    </tr>
+{% endblock %}

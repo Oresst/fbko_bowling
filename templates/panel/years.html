@@ -1,0 +1,15 @@
+{% extends "panel/base.html" %}
+{% block columns %}
+    <th scope="col">Год</th>
+    {% for key, label in navigation %}{% if key != 'years' and key != 'technical' %}<th scope="col">{{ label }}</th>{% endif %}{% endfor %}
+{% endblock %}
+{% block row %}
+    <tr>
+        <th scope="row">{{ row.year }}</th>
+        <td data-label="Новости">{{ row.news }}</td>
+        <td data-label="Документы">{{ row.documents }}</td>
+        <td data-label="Календарь">{{ row.calendar }}</td>
+        <td data-label="Протоколы">{{ row.protocols }}</td>
+        <td data-label="Результаты">{{ row.results }}</td>
+    </tr>
+{% endblock %}

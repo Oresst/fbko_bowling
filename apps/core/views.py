@@ -7,9 +7,11 @@ from django.http import Http404, QueryDict
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
 
 from . import content, protocols
 from .news import news_blocks
+from .results import has_results, result_articles
 from .protocol_data import ARCHIVE_GAMES, ATHLETES
 
 STATISTICS_PAGE_SIZE = 15
@@ -107,32 +109,11 @@ def archive(request):
     })
 
 
-def _has_results(slug):
-    return slug in protocols.REPORTS or bool(content.RESULTS.get(slug))
-
-
-def _result_articles():
-    events = {event['slug']: event for event in content.EVENTS}
-    for item in content.NEWS:
-        event_slug = item.get('event_slug')
-        has_table = _has_results(event_slug)
-        if not (item.get('protocol') or has_table):
-            continue
-        event = events.get(event_slug, {})
-        yield {
-            'slug': event_slug or item['slug'],
-            'article_slug': item['slug'],
-            'title': event.get('title') or item.get('protocol_title') or item['title'],
-            'date': event.get('date', item['date']),
-            'format': event.get('format') or item.get('format'),
-            'city': event.get('city') or item.get('city'),
-            'protocol': item.get('protocol'),
-            'has_table': has_table,
-        }
-
-
 def article(request, slug):
     item = next((item for item in content.NEWS if item['slug'] == slug), None)
+    is_draft = item is None
+    if is_draft and request.user.is_active and request.user.is_staff:
+        item = next((item for item in content.NEWS_DRAFTS if item['slug'] == slug), None)
     if item is None:
         raise Http404
 
@@ -140,6 +121,7 @@ def article(request, slug):
     archive_filters.pop('division', None)
     context = {
         'item': item,
+        'is_draft': is_draft,
         'parent': 'Все новости',
         'parent_url': reverse('core:archive', query=archive_filters),
     }
@@ -150,7 +132,7 @@ def article(request, slug):
         if item.get('documents'):
             library = {doc['file']: doc for doc in content.DOCUMENTS}
             context['attachments'] = [library[key] for key in item['documents'] if key in library]
-    if _has_results(event_slug):
+    if has_results(event_slug):
         context['event'] = next(event for event in content.EVENTS if event['slug'] == event_slug)
     if event_slug in protocols.REPORTS:
         division = request.GET.get('division')
@@ -165,13 +147,19 @@ def article(request, slug):
         context['report'] = report
     elif content.RESULTS.get(event_slug):
         context['standings'] = _standings(event_slug)
-    if request.GET.get('from') == 'results' and (item.get('protocol') or _has_results(event_slug)):
+    if is_draft:
+        context['parent'] = 'Новости в панели'
+        context['parent_url'] = reverse('panel:news', query={'status': 'draft'})
+    elif request.GET.get('from') == 'results' and (item.get('protocol') or has_results(event_slug)):
         context['parent'] = 'Результаты'
         year = request.GET.get('year')
         context['parent_url'] = reverse(
             'core:results', query={'year': year} if year else None, fragment=event_slug or slug,
         )
-    return render(request, template, context)
+    response = render(request, template, context)
+    if is_draft:
+        add_never_cache_headers(response)
+    return response
 
 
 def documents(request):
@@ -206,7 +194,7 @@ def _standings(slug):
 
 
 def results(request):
-    events = sorted(_result_articles(), key=lambda event: event['date'], reverse=True)
+    events = sorted(result_articles(), key=lambda event: event['date'], reverse=True)
     years = sorted({str(event['date'].year) for event in events}, reverse=True)
     filters = QueryDict(mutable=True)
     year = request.GET.get('year')
@@ -221,7 +209,7 @@ def results(request):
 
 
 def _individual_results():
-    for event in _result_articles():
+    for event in result_articles():
         key = event['slug']
         if key in protocols.REPORTS:
             for division in protocols.DIVISIONS:
