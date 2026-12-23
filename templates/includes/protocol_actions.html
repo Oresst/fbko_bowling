@@ -1,0 +1,13 @@
+{% load static %}
+{% static protocol as protocol_url %}
+<div class="protocol-actions">
+    <a href="{{ protocol_url }}" target="_blank" rel="noopener" aria-label="Открыть протокол «{{ title }}» в новой вкладке">
+        Открыть
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 19 19 5M6 5h13v13"/>
+        </svg>
+    </a>
+    <a href="{{ protocol_url }}" download aria-label="Скачать протокол «{{ title }}»">
+        Скачать {% include "includes/download_icon.html" %}
+    </a>
+</div>

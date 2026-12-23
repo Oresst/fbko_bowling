@@ -15,24 +15,38 @@
         {% if years %}{% include "includes/year_filter.html" with label="Год проведения" %}{% endif %}
     </div>
     <div class="archive-tools">
-        <p>Выберите турнир, чтобы открыть новость с результатами.</p>
+        <p>Протоколы турниров</p>
         <a class="related-link arrow" href="{% url 'core:calendar' %}?period=past">Прошедшие турниры</a>
     </div>
-    <ul class="result-list">
-        {% for tournament in tournaments %}
-            <li id="{{ tournament.slug }}">
-                <a class="result-link diagonal" href="{% url 'core:article' tournament.article_slug %}?from=results{% if filters.year %}&amp;year={{ filters.year }}{% endif %}#results">
-                    <time datetime="{{ tournament.date|date:'Y-m-d' }}">{{ tournament.date|date:"j E Y" }}</time>
-                    <span>
-                        <span class="label">{{ tournament.format }}</span>
-                        <strong>{{ tournament.title }}</strong>
-                    </span>
-                    <span class="result-city">{{ tournament.city }}</span>
-                </a>
-            </li>
-        {% empty %}
-            <li class="empty">Результаты соревнований пока не опубликованы.</li>
-        {% endfor %}
-    </ul>
+    {% regroup tournaments by date|date:"Y-m" as months %}
+    {% for month in months %}
+        <section class="result-month" aria-labelledby="month-{{ month.grouper }}">
+            <h2 id="month-{{ month.grouper }}">{{ month.list.0.date|date:"F" }} <span>{{ month.list.0.date|date:"Y" }}</span></h2>
+            <ul class="result-list">
+                {% for tournament in month.list %}
+                    <li class="result-row" id="{{ tournament.slug }}">
+                        <div class="result-meta">
+                            <time datetime="{{ tournament.date|date:'Y-m-d' }}">{{ tournament.date|date:"j E" }}</time>
+                            {% if tournament.city %}<span>{{ tournament.city }}</span>{% endif %}
+                        </div>
+                        <div class="result-info">
+                            {% if tournament.format %}<span class="label">{{ tournament.format }}</span>{% endif %}
+                            <a class="result-link diagonal" href="{% url 'core:article' tournament.article_slug %}?from=results{% if filters.year %}&amp;year={{ filters.year }}{% endif %}{% if tournament.has_table %}#results{% endif %}">
+                                <strong>{{ tournament.title }}</strong>
+                            </a>
+                        </div>
+                        {% if tournament.protocol %}
+                            <div class="result-file">
+                                <span class="pdf-icon">PDF</span>
+                                {% include "includes/protocol_actions.html" with protocol=tournament.protocol title=tournament.title %}
+                            </div>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% empty %}
+        <p class="empty">Результаты соревнований пока не опубликованы.</p>
+    {% endfor %}
 </section>
 {% endblock %}

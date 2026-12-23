@@ -12,3 +12,9 @@ register = template.Library()
 def stylesheet(path):
     query = urlencode({'vesion': settings.CSS_VERSION})
     return format_html('<link rel="stylesheet" href="{}?{}">', static(path), query)
+
+
+@register.simple_tag
+def script(path):
+    query = urlencode({'vesion': settings.JS_VERSION})
+    return format_html('<script src="{}?{}"></script>', static(path), query)

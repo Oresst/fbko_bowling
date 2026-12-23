@@ -1,19 +1,7 @@
-{% load static %}
-{% static item.protocol as protocol_url %}
 <footer class="protocol-download" aria-label="Протокол турнира">
     <div>
         <strong>{{ item.protocol_title }} {{ item.date|date:"Y" }} · Протокол турнира</strong>
         <span>Результаты всех этапов · PDF</span>
     </div>
-    <div class="protocol-actions">
-        <a href="{{ protocol_url }}" target="_blank" rel="noopener" aria-label="Открыть протокол в новой вкладке">
-            Открыть
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 19 19 5M6 5h13v13"/>
-            </svg>
-        </a>
-        <a href="{{ protocol_url }}" download aria-label="Скачать протокол">
-            Скачать {% include "includes/download_icon.html" %}
-        </a>
-    </div>
+    {% include "includes/protocol_actions.html" with protocol=item.protocol title=item.protocol_title %}
 </footer>

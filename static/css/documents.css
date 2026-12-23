@@ -101,32 +101,85 @@
     margin-bottom: 0;
 }
 
+.result-month {
+    border-bottom: 1px solid var(--line);
+}
+
+.result-month h2 {
+    padding-top: 20px;
+    font-size: clamp(24px, 2.2vw, 30px);
+}
+
+.result-month h2 span {
+    color: var(--label);
+    font-size: .82em;
+}
+
 .result-list {
     padding: 0;
     list-style: none;
 }
 
-.result-list li {
-    border-bottom: 1px solid var(--line);
+.result-row + .result-row {
+    border-top: 1px solid var(--line);
+}
+
+.result-row {
+    display: grid;
+    grid-template-columns: 16% 1fr auto;
+    align-items: center;
+    gap: 20px;
+    padding: 24px 0;
     scroll-margin-top: 24px;
 }
 
-.result-link {
+.result-row:first-child {
+    padding-top: 12px;
+    scroll-margin-top: 64px;
+}
+
+.result-meta {
     display: grid;
-    grid-template-columns: 18% 1fr 14% 24px;
-    gap: 20px;
-    padding: 24px 0;
-}
-
-.result-link time, .result-city {
+    gap: 4px;
     color: var(--muted);
+    font-size: 15px;
 }
 
-.result-link strong {
-    display: block;
+.result-link {
+    width: fit-content;
+    padding-right: 2px;
     margin-top: 4px;
     font-size: clamp(18px, 2vw, 22px);
     line-height: 1.3;
+}
+
+.result-link::after {
+    width: 20px;
+    height: 20px;
+}
+
+.result-file {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.result-file .protocol-actions a {
+    font-weight: bold;
+    border-color: var(--line);
+    outline-color: var(--accent);
+}
+
+.result-file .protocol-actions a:first-child {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--background);
+}
+
+.result-file .protocol-actions a:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--navy);
 }
 
 .result-list li:target strong {
@@ -140,6 +193,23 @@
 
     .file-group h2 {
         margin-bottom: 20px;
+    }
+
+    .result-row {
+        grid-template-columns: 1fr auto;
+        gap: 6px 20px;
+    }
+
+    .result-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        font-size: 14px;
+    }
+
+    .result-file {
+        grid-area: 1 / 2 / 3;
+        gap: 12px;
     }
 }
 
@@ -185,19 +255,17 @@
         font-size: 14px;
     }
 
-    .result-link {
-        grid-template-columns: 1fr auto;
-        gap: 8px;
+    .result-row {
+        grid-template-columns: 1fr;
         padding: 18px 0;
-        font-size: 14px;
     }
 
-    .result-city {
-        grid-area: 1 / 2;
-        justify-self: end;
+    .result-file {
+        grid-area: auto;
+        margin-top: 10px;
     }
 
-    .result-link::after {
-        justify-self: end;
+    .result-file .protocol-actions {
+        flex: 1;
     }
 }

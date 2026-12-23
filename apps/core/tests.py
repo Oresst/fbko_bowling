@@ -81,8 +81,15 @@ class HomePageTests(SimpleTestCase):
         self.assertContains(response, 'href="mailto:fbko40@mail.ru"', count=2)
         self.assertContains(response, '<strong>fbko40@mail.ru</strong>')
 
+    @override_settings(JS_VERSION='42')
     def test_navigation(self):
         homepage = self.client.get('/')
+        self.assertContains(homepage, 'src="/static/js/site.js?vesion=42"')
+        menu = homepage.content.decode().split('<nav id="navigation"', 1)[1].split('</nav>', 1)[0]
+        federation, links = menu.split('</details>')
+        self.assertIn('>О федерации</summary>', federation)
+        self.assertEqual(re.findall(r'href="([^"]+)"', federation), ['/about/', '/documents/'])
+        self.assertEqual(re.findall(r'href="([^"]+)"', links), ['/news/', '/calendar/', '/results/', '/contacts/'])
         for name in ['about', 'archive', 'calendar', 'documents', 'results', 'contacts']:
             with self.subTest(name=name):
                 url = reverse(f'core:{name}')
@@ -131,13 +138,53 @@ class ResultTests(SimpleTestCase):
         self.assertContains(response, 'Кубок Калужской области. Первый этап')
         self.assertNotContains(response, 'Новогодний турнир семейных пар')
 
-    def test_all_results_have_their_own_report(self):
+    def test_results_list_all_protocols_by_date(self):
         response = self.client.get('/results/')
+        tournaments = response.context['tournaments']
+        files = [item['protocol'] for item in content.NEWS if item.get('protocol')]
+        self.assertCountEqual([event['protocol'] for event in tournaments], files)
+        dates = [event['date'] for event in tournaments]
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        self.assertEqual(response.context['years'], ['2026', '2025', '2024'])
+        for path in files:
+            with self.subTest(path=path):
+                self.assertContains(response, f'href="{static(path)}" target="_blank" rel="noopener"', count=1)
+                self.assertContains(response, f'href="{static(path)}" download', count=1)
+
+    def test_results_group_tournaments_by_year_and_month(self):
+        events = [
+            {**event, 'date': date(2026, 12, 5)} if event['slug'] == 'cup-first-stage' else event
+            for event in content.EVENTS
+        ]
+        with patch.object(content, 'EVENTS', events):
+            response = self.client.get('/results/')
+        self.assertContains(response, 'id="month-2026-12"', count=1)
+        self.assertContains(response, 'id="month-2025-12"', count=1)
+        december = response.content.decode().split('id="month-2026-12"')[1].split('</section>')[0]
+        self.assertEqual(re.findall(r'<li class="result-row" id="([^"]+)"', december),
+                         ['junior-new-year', 'cup-first-stage'])
+
+    def test_archive_protocols_keep_year_and_return_to_list(self):
+        response = self.client.get('/results/?year=2024')
+        self.assertContains(response, 'value="2024" selected')
+        self.assertEqual([row['slug'] for row in response.context['tournaments']],
+                         ['regional-final-2024', 'student-league'])
+        self.assertNotContains(response, 'protocols/summer-league.pdf')
+        for slug in ['regional-final-2024', 'student-league']:
+            with self.subTest(slug=slug):
+                self.assertContains(response, f'href="/news/{slug}/?from=results&amp;year=2024"')
+                article = self.client.get(f'/news/{slug}/?from=results&year=2024')
+                self.assertContains(article, f'href="/results/?year=2024#{slug}"')
+                self.assertNotContains(article, '<table')
+
+    def test_results_with_tables_link_to_report(self):
+        response = self.client.get('/results/')
+        events = [event for event in response.context['tournaments'] if event['has_table']]
         self.assertCountEqual(
-            [event['slug'] for event in response.context['tournaments']],
+            [event['slug'] for event in events],
             [*content.RESULTS, *protocols.REPORTS],
         )
-        for event in response.context['tournaments']:
+        for event in events:
             with self.subTest(slug=event['slug']):
                 article_url = reverse('core:article', args=[event['article_slug']])
                 self.assertContains(response, f'href="{article_url}?from=results#results"')

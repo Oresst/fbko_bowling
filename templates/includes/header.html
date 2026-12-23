@@ -12,10 +12,16 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg>
         </button>
         <nav id="navigation" aria-label="Основная навигация">
-            <a href="{% url 'core:about' %}">О федерации</a>
-            <a href="{% url 'core:calendar' %}">Календарь</a>
-            <a href="{% url 'core:documents' %}">Документы</a>
+            <details class="federation-menu">
+                <summary class="federation-toggle">О федерации</summary>
+                <div class="federation-links">
+                    <a href="{% url 'core:about' %}">О федерации</a>
+                    <a href="{% url 'core:documents' %}">Документы</a>
+                </div>
+            </details>
             <a href="{% url 'core:archive' %}">Новости</a>
+            <a href="{% url 'core:calendar' %}">Календарь</a>
+            <a href="{% url 'core:results' %}">Результаты</a>
             <a href="{% url 'core:contacts' %}">Контакты</a>
         </nav>
         <a class="icon-button write" href="mailto:{{ contact_email }}" aria-label="Написать в федерацию">

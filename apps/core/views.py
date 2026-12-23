@@ -107,11 +107,23 @@ def _has_results(slug):
 
 
 def _result_articles():
-    return {
-        article['event_slug']: article['slug']
-        for article in content.NEWS
-        if _has_results(article.get('event_slug'))
-    }
+    events = {event['slug']: event for event in content.EVENTS}
+    for item in content.NEWS:
+        event_slug = item.get('event_slug')
+        has_table = _has_results(event_slug)
+        if not (item.get('protocol') or has_table):
+            continue
+        event = events.get(event_slug, {})
+        yield {
+            'slug': event_slug or item['slug'],
+            'article_slug': item['slug'],
+            'title': event.get('title') or item.get('protocol_title') or item['title'],
+            'date': event.get('date', item['date']),
+            'format': event.get('format') or item.get('format'),
+            'city': event.get('city') or item.get('city'),
+            'protocol': item.get('protocol'),
+            'has_table': has_table,
+        }
 
 
 def article(request, slug):
@@ -142,11 +154,11 @@ def article(request, slug):
         context['event'] = next(event for event in content.EVENTS if event['slug'] == event_slug)
     elif content.RESULTS.get(event_slug):
         context['standings'] = _standings(event_slug)
-    if request.GET.get('from') == 'results' and _has_results(event_slug):
+    if request.GET.get('from') == 'results' and (item.get('protocol') or _has_results(event_slug)):
         context['parent'] = 'Результаты'
         year = request.GET.get('year')
         context['parent_url'] = reverse(
-            'core:results', query={'year': year} if year else None, fragment=event_slug,
+            'core:results', query={'year': year} if year else None, fragment=event_slug or slug,
         )
     return render(request, template, context)
 
@@ -178,8 +190,7 @@ def _standings(slug):
 
 
 def results(request):
-    articles = _result_articles()
-    events = [event for event in content.EVENTS if event['slug'] in articles]
+    events = sorted(_result_articles(), key=lambda event: event['date'], reverse=True)
     years = sorted({str(event['date'].year) for event in events}, reverse=True)
     filters = QueryDict(mutable=True)
     year = request.GET.get('year')
@@ -189,8 +200,5 @@ def results(request):
     return render(request, 'core/results.html', {
         'years': years,
         'filters': filters,
-        'tournaments': [
-            {**event, 'article_slug': articles[event['slug']]}
-            for event in sorted(events, key=lambda event: event['date'], reverse=True)
-        ],
+        'tournaments': events,
     })
