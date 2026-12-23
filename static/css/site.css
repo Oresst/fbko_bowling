@@ -9,6 +9,7 @@
     --navy: #0f1b23;
     --paper: #f6f3ec;
     --accent: #ff5a2b;
+    --button-radius: 12px;
     --background: var(--paper);
     --text: var(--navy);
     --muted: #52636d;
@@ -139,7 +140,7 @@ svg {
 .button {
     background: var(--accent);
     color: var(--navy);
-    border-radius: 3px;
+    border-radius: var(--button-radius);
     padding: 12px 20px;
     min-height: 52px;
     font-weight: bold;
@@ -226,6 +227,7 @@ svg {
     place-items: center;
     width: 42px;
     height: 42px;
+    border-radius: var(--button-radius);
     flex: none;
 }
 
@@ -242,7 +244,6 @@ svg {
 .write, .menu-toggle {
     background: var(--accent);
     color: var(--navy);
-    border-radius: 3px;
 }
 
 .write {
