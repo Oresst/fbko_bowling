@@ -22,11 +22,17 @@
                 <span class="brand-short">ФБКО</span>
             </a>
             <span class="panel-name">Панель управления</span>
-            <span class="demo">Демо</span>
-            <span class="panel-admin">{% include 'panel/icon.html' with icon='user' %}{{ admin_name }}</span>
+            {% if navigation %}
+                <span class="panel-admin">{% include 'panel/icon.html' with icon='user' %}{{ admin_name }}</span>
+                <form class="panel-logout" method="post" action="{% url 'panel:logout' %}">
+                    {% csrf_token %}
+                    <button type="submit">Выйти</button>
+                </form>
+            {% endif %}
             {% include 'includes/theme.html' %}
             <a class="to-site" href="{% url 'core:home' %}">На сайт {% include 'panel/icon.html' with icon='external' %}</a>
         </div>
+        {% if navigation %}
         <button class="panel-toggle" type="button" aria-controls="sections" aria-expanded="false" hidden>
             {% include 'panel/icon.html' with icon='menu' %} Разделы
         </button>
@@ -37,9 +43,11 @@
                 </a>
             {% endfor %}
         </nav>
+        {% endif %}
     </div>
 </header>
-<main id="main" class="container">
+<main id="main" class="container{% block main_class %}{% endblock %}">
+    {% block main %}
     <div class="panel-tools">
         <h1>{{ title }}{% if page_obj.paginator %}<span class="count" aria-live="polite">{{ page_obj.paginator.count }}</span>{% endif %}</h1>
         {% if years %}
@@ -90,7 +98,8 @@
         {% include "includes/pagination.html" with label="Страницы списка" %}
     </div>
     {% endblock %}
+    {% endblock %}
 </main>
-{% script 'js/panel.js' %}
+{% if navigation %}{% script 'js/panel.js' %}{% endif %}
 </body>
 </html>

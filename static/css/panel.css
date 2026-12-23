@@ -59,7 +59,7 @@ body {
     font-weight: bold;
 }
 
-.demo, .status {
+.status {
     width: fit-content;
     border-radius: 20px;
     padding: 5px 12px;
@@ -67,9 +67,16 @@ body {
     font-weight: bold;
 }
 
-.demo {
+.panel-logout button {
+    font: bold 14px Arial, sans-serif;
+    border-radius: 9px;
+    padding: 11px 15px;
     background: #2a3841;
     color: #d3dee4;
+}
+
+.panel-logout button:hover {
+    color: var(--accent);
 }
 
 .to-site, .panel-toggle, #sections a {
@@ -101,6 +108,10 @@ body {
     order: 0;
 }
 
+.panel-name + .theme {
+    margin-left: auto;
+}
+
 .to-site {
     min-height: 44px;
 }
@@ -130,6 +141,65 @@ body {
 
 main {
     padding-block: 38px 64px;
+}
+
+.panel-login {
+    display: grid;
+    place-items: center;
+}
+
+.login-card {
+    width: min(100%, 900px);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--panel-surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.login-card::before {
+    content: "";
+    background: #172f3d url("../images/lanes.svg") center bottom / cover no-repeat;
+}
+
+.login-card form {
+    padding: clamp(24px, 4vw, 48px);
+    display: grid;
+    gap: 22px;
+    min-width: 0;
+}
+
+.login-card h1 {
+    font-size: clamp(32px, 4vw, 44px);
+}
+
+.login-card label {
+    display: block;
+    font-size: 15px;
+    font-weight: bold;
+    margin-bottom: 6px;
+}
+
+.login-card input {
+    font: 16px Arial, sans-serif;
+    width: 100%;
+    height: 48px;
+    background: var(--background);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding-inline: 14px;
+}
+
+.login-card .button {
+    margin-top: 6px;
+    font-size: 17px;
+}
+
+.login-error {
+    color: var(--label);
+    font-size: 15px;
 }
 
 .panel-tools {
@@ -418,6 +488,15 @@ main {
 }
 
 @media (max-width: 800px) {
+    .login-card {
+        max-width: 440px;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .login-card::before {
+        aspect-ratio: 754 / 386;
+    }
+
     main {
         padding-block: 24px 36px;
     }
@@ -528,7 +607,7 @@ main {
         margin-left: 0;
     }
 
-    .demo {
+    .panel-logout {
         grid-area: 2 / 3;
         justify-self: end;
     }

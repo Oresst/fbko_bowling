@@ -1,0 +1,23 @@
+{% extends "panel/base.html" %}
+{% block main_class %} panel-login{% endblock %}
+{% block main %}
+    <div class="login-card">
+        <form method="post" action="{% url 'panel:login' %}">
+            {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <h1>Вход в панель</h1>
+            {% if form.errors %}
+                <p class="login-error" role="alert">Проверьте логин и пароль. Для входа нужны права сотрудника.</p>
+            {% endif %}
+            <div>
+                <label for="{{ form.username.id_for_label }}">Логин</label>
+                {{ form.username }}
+            </div>
+            <div>
+                <label for="{{ form.password.id_for_label }}">Пароль</label>
+                {{ form.password }}
+            </div>
+            <button type="submit" class="button">Войти</button>
+        </form>
+    </div>
+{% endblock %}

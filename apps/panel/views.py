@@ -1,11 +1,13 @@
 from collections import Counter
 from itertools import groupby
 
-from django.conf import settings
-from django.contrib.auth.decorators import user_passes_test
+from django.contrib.admin.forms import AdminAuthenticationForm
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.views import LoginView
 from django.core.paginator import Paginator
 from django.http import QueryDict
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
 from apps.core import content
@@ -14,6 +16,18 @@ from apps.core.results import result_articles
 from . import data
 
 PAGE_SIZE = 15
+
+
+class PanelLoginView(LoginView):
+    template_name = 'panel/login.html'
+    authentication_form = AdminAuthenticationForm
+    next_page = 'panel:news'
+    extra_context = {'title': 'Вход'}
+
+    def get(self, request, *args, **kwargs):
+        if request.user.is_active and request.user.is_staff:
+            return redirect('panel:news')
+        return super().get(request, *args, **kwargs)
 
 
 def _news():
@@ -124,14 +138,15 @@ def _list_context(key, rows, params):
 
 
 @require_safe
-@user_passes_test(lambda user: settings.DEBUG or (user.is_active and user.is_staff), login_url='admin:login')
+@never_cache
+@staff_member_required(login_url='panel:login')
 def section(request, key):
     title, get_rows = SECTIONS[key]
     user = request.user
     context = {
         'section': key,
         'title': title,
-        'admin_name': (user.get_full_name() or user.get_username()) if user.is_authenticated else data.DEMO_ADMIN,
+        'admin_name': user.get_full_name() or user.get_username(),
         'navigation': [(name, label) for name, (label, _) in SECTIONS.items()],
     }
     if key == 'technical':

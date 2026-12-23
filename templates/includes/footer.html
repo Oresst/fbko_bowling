@@ -7,6 +7,9 @@
         </div>
         <div class="footer-meta">
             <span>© ФБКО, {% now "Y" %}</span>
+            {% if user.is_active and user.is_staff %}
+                <a href="{% url 'panel:index' %}">Панель управления</a>
+            {% endif %}
         </div>
     </div>
 </footer>

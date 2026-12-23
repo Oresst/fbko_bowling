@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
-from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
 
 from apps.core import content
@@ -11,6 +11,10 @@ from . import data, views
 
 @override_settings(DEBUG=True)
 class PanelTests(SimpleTestCase):
+    def setUp(self):
+        staff = User(is_staff=True, username='staff', first_name='Анна', last_name='Петрова')
+        self.enterContext(patch('django.contrib.auth.middleware.get_user', return_value=staff))
+
     def test_separate_read_only_sections(self):
         sections = ('news', 'documents', 'years', 'calendar', 'protocols', 'results', 'technical')
         self.assertRedirects(self.client.get('/panel/'), '/panel/news/')
@@ -21,12 +25,12 @@ class PanelTests(SimpleTestCase):
                 response = self.client.get(url)
                 self.assertTemplateUsed(response, 'panel/base.html')
                 self.assertTemplateUsed(response, 'includes/theme.html')
-                self.assertContains(response, data.DEMO_ADMIN)
+                self.assertContains(response, 'Анна Петрова')
                 self.assertContains(response, '/static/js/theme.js?vesion=', count=1)
                 self.assertContains(response, f'href="{url}" aria-current="page"')
                 for target in sections:
                     self.assertContains(response, f'href="/panel/{target}/"')
-                self.assertNotContains(response, 'method="post"')
+                self.assertContains(response, 'method="post" action="/panel/logout/"', count=1)
                 with self.assertLogs('django.request', level='WARNING'):
                     self.assertEqual(self.client.post(url).status_code, 405)
                     self.assertEqual(self.client.get(url + 'create/').status_code, 404)
@@ -47,7 +51,6 @@ class PanelTests(SimpleTestCase):
         request.user = User(username='editor', is_staff=True, first_name='Анна', last_name='Петрова')
         response = views.section(request, 'news')
         self.assertContains(response, 'Анна Петрова')
-        self.assertNotContains(response, data.DEMO_ADMIN)
         request.user.first_name = request.user.last_name = ''
         self.assertContains(views.section(request, 'news'), 'editor')
 
@@ -75,7 +78,7 @@ class PanelTests(SimpleTestCase):
         self.assertContains(response, '<span class="status">Не опубликована</span>', count=len(content.NEWS_DRAFTS))
         draft = content.NEWS_DRAFTS[0]
         self.assertContains(response, draft['title'])
-        self.assertContains(response, f'href="/admin/login/?next=/news/{draft["slug"]}/"')
+        self.assertContains(response, f'href="/news/{draft["slug"]}/"')
         self.assertNotContains(response, draft['summary'])
         self.assertNotContains(self.client.get('/'), draft['title'])
         self.assertNotContains(self.client.get('/news/'), draft['title'])
@@ -98,19 +101,6 @@ class PanelTests(SimpleTestCase):
             self.assertIn('no-store', response['Cache-Control'])
             self.assertIn('private', response['Cache-Control'])
             self.assertNotContains(self.client.get('/news/'), draft['title'])
-
-    def test_draft_url_requires_active_staff_even_in_demo(self):
-        draft = content.NEWS_DRAFTS[0]
-        url = reverse('core:article', args=[draft['slug']])
-        for debug in (True, False):
-            with self.settings(DEBUG=debug), self.assertLogs('django.request', level='WARNING'):
-                self.assertEqual(self.client.get(url).status_code, 404)
-                for user in (User(is_staff=False), User(is_staff=True, is_active=False)):
-                    with patch('django.contrib.auth.middleware.get_user', return_value=user):
-                        response = self.client.get(url, {'preview': '1'})
-                        self.assertNotContains(response, draft['summary'], status_code=404)
-        published = self.client.get('/news/junior-team/')
-        self.assertNotContains(published, 'Не опубликована')
 
     def test_protocol_versions_and_published_results(self):
         response = self.client.get('/panel/protocols/')
@@ -152,7 +142,69 @@ class PanelTests(SimpleTestCase):
         self.assertContains(response, 'Демонстрационные показатели')
         self.assertContains(response, '<meter ', count=3)
 
-    @override_settings(DEBUG=False)
-    def test_non_debug_requires_staff(self):
-        response = self.client.get('/panel/protocols/')
-        self.assertRedirects(response, '/admin/login/?next=/panel/protocols/', fetch_redirect_response=False)
+    def test_staff_footer_and_login_redirect(self):
+        self.assertContains(self.client.get('/'), 'href="/panel/">Панель управления</a>')
+        self.assertRedirects(self.client.get('/panel/login/'), '/panel/news/')
+
+
+class PanelAccessTests(SimpleTestCase):
+    def test_draft_url_requires_active_staff_even_in_debug(self):
+        draft = content.NEWS_DRAFTS[0]
+        url = reverse('core:article', args=[draft['slug']])
+        for debug in (True, False):
+            with self.settings(DEBUG=debug), self.assertLogs('django.request', level='WARNING'):
+                self.assertEqual(self.client.get(url).status_code, 404)
+                for user in (User(is_staff=False), User(is_staff=True, is_active=False)):
+                    with patch('django.contrib.auth.middleware.get_user', return_value=user):
+                        response = self.client.get(url, {'preview': '1'})
+                        self.assertNotContains(response, draft['summary'], status_code=404)
+        published = self.client.get('/news/junior-team/')
+        self.assertNotContains(published, 'Не опубликована')
+
+    def test_anonymous_panel_redirect_including_filters(self):
+        for debug in (True, False):
+            with self.settings(DEBUG=debug):
+                response = self.client.get('/panel/protocols/?status=draft&year=2026', follow=True)
+                self.assertTemplateUsed(response, 'panel/login.html')
+                self.assertContains(response, 'name="next" value="/panel/protocols/?status=draft&amp;year=2026"')
+                self.assertContains(response, 'autocomplete="current-password"')
+                self.assertNotContains(response, 'id="sections"')
+        self.assertNotContains(self.client.get('/'), 'href="/panel/"')
+
+    def test_no_access_or_footer_link_for_regular_users(self):
+        with patch('django.contrib.auth.middleware.get_user', return_value=User(username='reader')):
+            self.assertNotContains(self.client.get('/'), 'href="/panel/"')
+            self.assertRedirects(self.client.get('/panel/news/'), '/panel/login/?next=/panel/news/')
+            self.assertTemplateUsed(self.client.get('/panel/login/'), 'panel/login.html')
+
+    def test_failed_login_and_unsafe_next(self):
+        for user in (None, User(username='reader'), User(is_staff=True, is_active=False)):
+            with patch('django.contrib.auth.forms.authenticate', return_value=user):
+                response = self.client.post('/panel/login/', {
+                    'username': 'reader', 'password': 'test-password', 'next': 'https://example.org/',
+                })
+                self.assertContains(response, 'role="alert"')
+                self.assertNotContains(response, 'test-password')
+                self.assertNotContains(response, 'https://example.org/')
+
+    def test_staff_login_redirect(self):
+        for target, expected in (
+            ('/panel/news/?page=2', '/panel/news/?page=2'),
+            ('/news/january-training/', '/news/january-training/'),
+            ('https://example.org/', '/panel/news/'),
+        ):
+            with patch('django.contrib.auth.forms.authenticate', return_value=User(is_staff=True)), \
+                    patch('django.contrib.auth.views.auth_login') as login:
+                response = self.client.post('/panel/login/', {
+                    'username': 'staff', 'password': 'test-password', 'next': target,
+                })
+                login.assert_called_once()
+                self.assertRedirects(response, expected, fetch_redirect_response=False)
+
+    def test_login_logout_require_csrf_and_logout_requires_post(self):
+        client = Client(enforce_csrf_checks=True)
+        with self.assertLogs('django.security.csrf', level='WARNING'):
+            for url in ('/panel/login/', '/panel/logout/'):
+                self.assertEqual(client.post(url).status_code, 403)
+        with self.assertLogs('django.request', level='WARNING'):
+            self.assertEqual(client.get('/panel/logout/').status_code, 405)

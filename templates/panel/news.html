@@ -5,8 +5,7 @@
 {% block row %}
     <tr data-status="{% if row.published %}published{% else %}draft{% endif %}">
         <th scope="row">
-            {% url 'core:article' row.slug as article_url %}
-            <a href="{% if not row.published and not user.is_staff %}{% url 'admin:login' %}?next={% endif %}{{ article_url }}">
+            <a href="{% url 'core:article' row.slug %}">
                 {{ row.title }} {% include 'panel/icon.html' with icon='external' %}
             </a>
         </th>
