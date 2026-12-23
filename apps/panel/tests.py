@@ -34,11 +34,11 @@ class PanelTests(NewsFixture):
                 self.assertContains(response, 'method="post" action="/panel/logout/"', count=1)
                 with self.assertLogs('django.request', level='WARNING'):
                     self.assertEqual(self.client.post(url).status_code, 405)
-                self.assertEqual(self.client.get(url + 'create/').status_code, 200 if key == 'news' else 404)
+                self.assertEqual(self.client.get(url + 'create/').status_code, 200 if key in ('news', 'calendar') else 404)
 
     def test_panel_lists_use_site_records(self):
         news = views._news()
-        for key, items in [('news', news), ('documents', content.DOCUMENTS), ('calendar', content.EVENTS)]:
+        for key, items in [('news', news), ('documents', content.DOCUMENTS)]:
             with self.subTest(key=key):
                 response = self.client.get(f'/panel/{key}/')
                 self.assertEqual(response.context['page_obj'].paginator.count, len(items))
@@ -81,8 +81,12 @@ class PanelTests(NewsFixture):
         self.assertContains(response, draft.title)
         self.assertContains(response, f'href="/news/{draft.pk}/"')
         self.assertNotContains(response, draft.summary)
-        self.assertNotContains(self.client.get('/'), draft.title)
-        self.assertNotContains(self.client.get('/news/'), draft.title)
+        for path in ['/', '/news/']:
+            page = self.client.get(path)
+            self.assertContains(page, draft.title)
+            self.assertContains(page, 'Не опубликована', count=1)
+            self.assertContains(page, draft.summary)
+            self.assertIn('no-store', page['Cache-Control'])
         years = self.client.get('/panel/years/').context['rows']
         self.assertEqual(sum(row['news'] for row in years), response.context['page_obj'].paginator.count)
 
@@ -95,13 +99,13 @@ class PanelTests(NewsFixture):
             self.assertContains(panel, f'href="{url}"')
             response = self.client.get(url)
             self.assertTemplateUsed(response, 'core/detail.html')
-            self.assertContains(response, draft.summary)
+            self.assertNotContains(response, draft.summary)
             self.assertContains(response, '<h2>Расписание занятий</h2>')
             self.assertContains(response, 'Не опубликована')
             self.assertContains(response, 'href="/panel/news/?status=draft"')
             self.assertIn('no-store', response['Cache-Control'])
             self.assertIn('private', response['Cache-Control'])
-            self.assertNotContains(self.client.get('/news/'), draft.title)
+            self.assertContains(self.client.get('/news/'), draft.title)
 
     def test_protocol_versions_and_published_results(self):
         response = self.client.get('/panel/protocols/')
@@ -138,7 +142,7 @@ class PanelTests(NewsFixture):
         rows = self.client.get('/panel/years/').context['rows']
         self.assertEqual([row['year'] for row in rows], list(data.YEARS))
         self.assertEqual(sum(row['protocols'] for row in rows), len(data.PROTOCOLS))
-        self.assertEqual(sum(row['calendar'] for row in rows), len(content.EVENTS))
+        self.assertEqual(sum(row['calendar'] for row in rows), 0)
         response = self.client.get('/panel/technical/')
         self.assertContains(response, 'Демонстрационные показатели')
         self.assertContains(response, '<meter ', count=3)

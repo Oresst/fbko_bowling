@@ -3,6 +3,7 @@
         <li>
             <a href="{% url 'core:article' item.pk %}">
                 <span class="meta">
+                    {% if not item.is_published %}<span class="draft-label">Не опубликована</span>{% endif %}
                     <span class="label">{{ item.category }}</span>
                     <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E" }}</time>
                 </span>

@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -13,7 +14,7 @@ from . import content, fives, protocols
 from .protocol_data import FIVES
 from .results import demo_results
 from .testing import NewsFixture
-from .models import Document, DocumentType, Year
+from .models import Calendar, Category, Document, DocumentType, News, TournamentType, Year
 
 
 class HomePageTests(NewsFixture):
@@ -102,6 +103,29 @@ class HomePageTests(NewsFixture):
 
 
 class NewsDetailTests(NewsFixture):
+    def test_staff_drafts_in_feed_and_archive_filters(self):
+        category = Category.objects.create(name='Для проверки', **self.audit)
+        self.draft.category = category
+        self.draft.save()
+        News.objects.filter(pk=self.draft.pk).update(
+            created_at=self.items[0].published_at.replace(year=2028),
+        )
+        for path in ['/', '/news/']:
+            page = self.client.get(path, {'year': 2028, 'category': category.pk})
+            self.assertNotContains(page, self.draft.title)
+            self.assertNotContains(page, category.name)
+            self.assertNotContains(page, 'value="2028"')
+        self.client.force_login(self.editor)
+        page = self.client.get('/news/', {'year': 2028, 'category': category.pk})
+        self.assertEqual(list(page.context['page_obj']), [self.draft])
+        self.assertContains(page, 'value="2028" selected')
+        self.assertContains(page, 'Не опубликована')
+        News.objects.filter(pk=self.draft.pk).update(created_at=self.items[1].published_at)
+        home = self.client.get('/')
+        self.assertEqual(home.context['featured'], self.items[0])
+        self.assertContains(home, 'Не опубликована', count=1)
+        self.assertContains(home, self.draft.title)
+
     def test_markdown_and_attached_documents(self):
         item = self.items[0]
         item.content = '## Перед турниром\n- дату и место соревнований\n\n1. Выберите год проведения турнира.'
@@ -195,9 +219,9 @@ class ResultTests(TestCase):
     def test_results_group_tournaments_by_year_and_month(self):
         events = [
             {**event, 'date': date(2026, 12, 5)} if event['slug'] == 'cup-first-stage' else event
-            for event in content.EVENTS
+            for event in content.DEMO_REPORTS
         ]
-        with patch.object(content, 'EVENTS', events):
+        with patch.object(content, 'DEMO_REPORTS', events):
             response = self.client.get('/results/')
         self.assertContains(response, 'id="month-2026-12"', count=1)
         self.assertContains(response, 'id="month-2025-12"', count=1)
@@ -657,6 +681,25 @@ class BreadcrumbTests(NewsFixture):
 
 
 class CalendarTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        user = get_user_model().objects.create_user('calendar-editor')
+        audit = {'created_by': user, 'updated_by': user}
+        cls.events = []
+        for day in [
+            date(2027, 3, 21), date(2027, 3, 7), date(2027, 2, 14), date(2027, 1, 31), date(2027, 1, 17),
+            date(2026, 12, 20), date(2026, 11, 22), date(2026, 9, 27),
+        ]:
+            year, _ = Year.objects.get_or_create(year=day.year, defaults=audit)
+            doc = Document.objects.create(
+                year=year, title=f'Регламент {day}', document_type=DocumentType.REGULATION,
+                object_key=f'regulation/{day}.pdf', original_name='test.pdf', size=100, **audit,
+            )
+            cls.events.append(Calendar.objects.create(
+                year=year, starts_on=day, ends_on=day, venue='Калуга', title=f'Турнир {day}',
+                tournament_type=TournamentType.SINGLES, regulation=doc, **audit,
+            ))
+
     def setUp(self):
         self.url = reverse('core:calendar')
         clock = patch('apps.core.views.timezone.localdate', return_value=date(2027, 1, 17))
@@ -664,9 +707,8 @@ class CalendarTests(TestCase):
         self.addCleanup(clock.stop)
 
     def test_three_closest_including_today(self):
-        with patch.object(content, 'EVENTS', list(reversed(content.EVENTS))):
-            response = self.client.get('/')
-        self.assertEqual([event['date'] for event in response.context['events']], [
+        response = self.client.get('/')
+        self.assertEqual([event.starts_on for event in response.context['events']], [
             date(2027, 1, 17), date(2027, 1, 31), date(2027, 2, 14),
         ])
         self.assertContains(response, '<article class="event">', count=3)
@@ -676,13 +718,13 @@ class CalendarTests(TestCase):
         self.assertNotIn('Открыть регламент', starts)
 
     def test_only_attached_regulations_are_linked(self):
-        documents = [doc for doc in content.DOCUMENTS if doc['file'] == 'regional-championship']
-        with patch.object(content, 'DOCUMENTS', documents):
-            response = self.client.get(self.url)
-        self.assertContains(response, 'Первенство области среди юниоров')
+        event = self.events[3]
+        Calendar.objects.exclude(pk=event.pk).update(regulation=None)
+        response = self.client.get(self.url)
+        self.assertContains(response, self.events[4].title)
         self.assertContains(response, 'title="Открыть регламент (PDF)"', count=1)
-        self.assertContains(response, 'href="/static/documents/regional-championship.pdf"')
-        self.assertNotContains(response, 'junior-championship.pdf')
+        self.assertContains(response, event.regulation.url)
+        self.assertNotContains(response, self.events[4].regulation.url)
 
     def test_event_pages_removed(self):
         self.assertEqual(self.client.get('/calendar/junior-championship/').status_code, 404)
@@ -696,10 +738,10 @@ class CalendarTests(TestCase):
                 if not count:
                     self.assertContains(response, 'Ближайшие турниры пока не запланированы')
                     self.assertContains(response, f'href="{self.url}?period=all"')
-                    self.assertContains(self.client.get(self.url, {'period': 'all'}), 'Детская лига')
+                    self.assertContains(self.client.get(self.url, {'period': 'all'}), self.events[0].title)
 
-    @patch.object(content, 'EVENTS', [])
     def test_no_events(self):
+        Calendar.objects.all().delete()
         self.assertContains(self.client.get('/'), 'Ближайшие турниры пока не запланированы')
         response = self.client.get(self.url)
         self.assertContains(response, 'Турниров пока нет')
@@ -709,24 +751,23 @@ class CalendarTests(TestCase):
         response = self.client.get(self.url)
         self.assertTemplateUsed(response, 'core/calendar.html')
         self.assertEqual([month['date'].month for month in response.context['months']], [1, 2, 3])
-        self.assertContains(response, 'Сегодня · Личный зачёт')
+        self.assertContains(response, 'Сегодня · Личные')
         self.assertContains(response, 'href="#day-2027-03-7"')
         self.assertContains(response, 'id="day-2027-03-7"')
-        self.assertNotContains(response, 'Новогодний турнир')
+        self.assertNotContains(response, self.events[5].title)
 
     def test_calendar_links_to_regulations_only_instead_of_event_pages(self):
         response = self.client.get(self.url, {'period': 'all'})
-        self.assertContains(response, 'title="Открыть регламент (PDF)"', count=len(content.EVENTS))
-        for event in content.EVENTS:
-            with self.subTest(slug=event['slug']):
-                self.assertNotContains(response, f'href="/calendar/{event["slug"]}/')
-                pdf = static(f'documents/{event["slug"]}.pdf')
-                self.assertContains(response, f'href="{pdf}"', count=1)
+        self.assertContains(response, 'title="Открыть регламент (PDF)"', count=len(self.events))
+        for event in self.events:
+            with self.subTest(pk=event.pk):
+                self.assertNotContains(response, f'href="/calendar/{event.pk}/')
+                self.assertContains(response, f'href="{event.regulation.url}"', count=1)
 
-    @patch.object(content, 'DOCUMENTS', [])
     def test_event_without_regulation(self):
+        Calendar.objects.update(regulation=None)
         response = self.client.get(self.url)
-        self.assertContains(response, 'Первенство области среди юниоров')
+        self.assertContains(response, self.events[4].title)
         self.assertNotContains(response, 'Открыть регламент')
         self.assertNotContains(response, '.pdf')
 
@@ -734,8 +775,8 @@ class CalendarTests(TestCase):
         response = self.client.get(self.url, {'year': '2026', 'period': 'past'})
         self.assertEqual([month['date'].month for month in response.context['months']], [12, 11, 9])
         self.assertContains(response, 'value="2026" selected')
-        self.assertContains(response, 'href="/static/documents/junior-new-year.pdf"')
-        self.assertNotContains(response, 'Первенство области среди юниоров')
+        self.assertContains(response, self.events[5].regulation.url)
+        self.assertNotContains(response, self.events[4].title)
 
     def test_empty_period_and_invalid_filters(self):
         response = self.client.get(self.url, {'year': 2026})
@@ -743,7 +784,7 @@ class CalendarTests(TestCase):
         self.assertContains(response, 'href="/calendar/?period=all"')
         response = self.client.get(self.url, {'year': 'bad', 'period': 'bad'})
         self.assertEqual(response.context['period'], 'upcoming')
-        self.assertContains(response, 'Кубок друзей')
+        self.assertContains(response, self.events[2].title)
 
 
 class ArchiveTests(NewsFixture):

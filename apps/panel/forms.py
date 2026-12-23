@@ -1,4 +1,4 @@
-"""Создание новости и подготовка вложений для MinIO."""
+"""Создание новостей, событий и подготовка вложений для MinIO."""
 
 from contextlib import ExitStack
 from io import BytesIO
@@ -12,7 +12,9 @@ from django.utils import timezone
 from PIL import Image, ImageOps
 
 from apps.core import storage
-from apps.core.models import Category, CoverTemplate, Document, DocumentType, News, Photo, Tournament, Year
+from apps.core.models import (
+    Calendar, Category, CoverTemplate, Document, DocumentType, News, Photo, Tournament, TournamentType, Year,
+)
 
 
 class MultipleInput(forms.ClearableFileInput):
@@ -36,6 +38,77 @@ class NewsImage(forms.ImageField):
         if file and file.image.format not in ('JPEG', 'PNG', 'WEBP'):
             raise forms.ValidationError('Загрузите изображение JPEG, PNG или WebP.')
         return file
+
+
+class PDFField(forms.FileField):
+    widget = forms.FileInput(attrs={'accept': 'application/pdf,.pdf'})
+
+    def to_python(self, data):
+        file = super().to_python(data)
+        if file:
+            header = file.read(5)
+            file.seek(0)
+            if Path(file.name).suffix.lower() != '.pdf' or header != b'%PDF-':
+                raise forms.ValidationError('Выберите файл PDF.')
+        return file
+
+
+def save_document(file, kind, season, audit, cleanup):
+    key = storage.upload_document(file, document_type=kind, year=season.year)
+    cleanup.callback(storage.remove, settings.MINIO_DOCUMENT_BUCKET, key)
+    return Document.objects.create(
+        **audit, year=season, title=Path(file.name).stem, document_type=kind,
+        object_key=key, original_name=file.name, size=file.size,
+    )
+
+
+class CalendarCreateForm(forms.ModelForm):
+    regulation_file = PDFField(required=False)
+
+    class Meta:
+        model = Calendar
+        fields = ['title', 'tournament_type', 'venue', 'starts_on', 'ends_on', 'regulation']
+        widgets = {
+            'title': forms.TextInput(attrs={'placeholder': 'Например, Кубок Калужской области'}),
+            'venue': forms.TextInput(attrs={'placeholder': 'Город и название клуба'}),
+            'starts_on': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'ends_on': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['ends_on'].required = False
+        self.fields['tournament_type'].choices = [('', 'Выберите формат'), *TournamentType.choices]
+        regulation = self.fields['regulation']
+        regulation.empty_label = 'Без регламента'
+        regulation.queryset = regulation.queryset.select_related('year').order_by('-year__year', 'title')
+        regulation.label_from_instance = lambda doc: f'{doc.title} · {doc.year}'
+
+    def clean(self):
+        data = super().clean()
+        start = data.get('starts_on')
+        if start and 'ends_on' in data:
+            if not data['ends_on']:
+                data['ends_on'] = start
+            elif data['ends_on'] < start:
+                self.add_error('ends_on', 'Дата окончания не может быть раньше даты начала.')
+        if data.get('regulation') and data.get('regulation_file'):
+            self.add_error('regulation_file', 'Выберите один регламент из списка или загрузите PDF.')
+        return data
+
+    def save(self, user):
+        event = super().save(commit=False)
+        audit = {'created_by': user, 'updated_by': user}
+        event.created_by = event.updated_by = user
+        with ExitStack() as cleanup:
+            with transaction.atomic():
+                event.year, _ = Year.objects.get_or_create(year=event.starts_on.year, defaults=audit)
+                file = self.cleaned_data['regulation_file']
+                if file:
+                    event.regulation = save_document(file, DocumentType.REGULATION, event.year, audit, cleanup)
+                event.save()
+            cleanup.pop_all()
+        return event
 
 
 class CategoryCreateForm(forms.Form):
@@ -71,15 +144,8 @@ class NewsCreateForm(forms.Form):
         queryset=Document.objects.select_related('year').order_by('-year__year', 'title'),
         required=False, widget=forms.CheckboxSelectMultiple,
     )
-    pdfs = MultipleFiles(forms.FileField(widget=forms.FileInput(attrs={'accept': 'application/pdf,.pdf'})))
+    pdfs = MultipleFiles(PDFField())
     action = forms.ChoiceField(choices=[('draft', 'Сохранить черновик'), ('publish', 'Опубликовать')])
-
-    def clean_pdfs(self):
-        for file in self.cleaned_data['pdfs']:
-            if Path(file.name).suffix.lower() != '.pdf' or file.read(5) != b'%PDF-':
-                raise forms.ValidationError('Для вложений подходят только PDF.')
-            file.seek(0)
-        return self.cleaned_data['pdfs']
 
     def clean_crops(self):
         crops = self.cleaned_data.get('crops')
@@ -130,12 +196,7 @@ class NewsCreateForm(forms.Form):
                 if data['pdfs']:
                     season, _ = Year.objects.get_or_create(year=year, defaults=audit)
                     for file in data['pdfs']:
-                        key = storage.upload_document(file, document_type=DocumentType.NEWS, year=year)
-                        cleanup.callback(storage.remove, settings.MINIO_DOCUMENT_BUCKET, key)
-                        doc = Document.objects.create(
-                            **audit, year=season, title=Path(file.name).stem, document_type=DocumentType.NEWS,
-                            object_key=key, original_name=file.name, size=file.size,
-                        )
+                        doc = save_document(file, DocumentType.NEWS, season, audit, cleanup)
                         item.documents.add(doc)
                 if data['action'] == 'publish':
                     item.publish(user)

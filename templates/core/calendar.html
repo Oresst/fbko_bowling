@@ -52,18 +52,20 @@
             </div>
             <ul class="schedule-events">
                 {% for event in month.events %}
-                    <li{% ifchanged event.date %} id="day-{{ event.date|date:'Y-m-j' }}"{% endifchanged %}>
-                        <time datetime="{{ event.date|date:'Y-m-d' }}">
-                            <strong>{{ event.date|date:"d" }}</strong>
-                            <span class="weekday-long">{{ event.date|date:"l" }}</span>
-                            <span class="weekday-short">{{ event.date|date:"D" }}</span>
+                    <li{% ifchanged event.starts_on %} id="day-{{ event.starts_on|date:'Y-m-j' }}"{% endifchanged %}>
+                        <time datetime="{{ event.starts_on|date:'Y-m-d' }}">
+                            <strong>{{ event.starts_on|date:"d" }}</strong>
+                            <span class="weekday-long">{{ event.starts_on|date:"l" }}</span>
+                            <span class="weekday-short">{{ event.starts_on|date:"D" }}</span>
                         </time>
                         <div class="tournament">
-                            <span class="label">{% if event.date == today %}Сегодня · {% endif %}{{ event.format }}</span>
+                            <span class="label">{% if event.starts_on == today %}Сегодня · {% elif event.starts_on < today and event.ends_on >= today %}Идёт сейчас · {% endif %}{{ event.get_tournament_type_display }}</span>
                             <h3>{{ event.title }}</h3>
+                            {% if event.starts_on != event.ends_on %}
+                                <span class="event-range">{{ event.starts_on|date:"d.m.Y" }} – {{ event.ends_on|date:"d.m.Y" }}</span>
+                            {% endif %}
                         </div>
                         <div class="venue">
-                            <strong>{{ event.city }}</strong>
                             {{ event.venue }}
                         </div>
                         {% include "includes/regulation.html" %}

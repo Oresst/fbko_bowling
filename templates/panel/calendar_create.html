@@ -1,0 +1,80 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<form class="editor calendar-editor" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <a class="editor-back" href="{% url 'panel:calendar' %}">← Календарь</a>
+    <div class="panel-tools">
+        <h1>Создание события</h1>
+        <div class="editor-actions">
+            <a class="secondary" href="{% url 'panel:calendar' %}">Отмена</a>
+            <button type="submit" class="panel-action">Добавить в календарь</button>
+        </div>
+    </div>
+    {% if form.errors %}
+        <div class="editor-alert" role="alert">
+            <strong>Событие не сохранено</strong>
+            {{ form.non_field_errors }}
+            {% if form.regulation_file.value %}Выберите PDF заново.{% endif %}
+        </div>
+    {% endif %}
+    <div class="editor-layout">
+        <section class="editor-card">
+            <h2>Соревнование</h2>
+            <div class="field">
+                <label for="id_title">Название <i>*</i></label>
+                {{ form.title }}{{ form.title.errors }}
+            </div>
+            <div class="field">
+                <label for="id_tournament_type">Формат <i>*</i></label>
+                <div class="panel-select">{{ form.tournament_type }}</div>
+                {{ form.tournament_type.errors }}
+            </div>
+            <div class="field">
+                <label for="id_venue">Место проведения <i>*</i></label>
+                {{ form.venue }}{{ form.venue.errors }}
+            </div>
+            <div class="event-dates">
+                <div class="field">
+                    <label for="id_starts_on">Дата начала <i>*</i></label>
+                    {{ form.starts_on }}{{ form.starts_on.errors }}
+                </div>
+                <div class="field">
+                    <label for="id_ends_on">Дата окончания</label>
+                    {{ form.ends_on }}{{ form.ends_on.errors }}
+                </div>
+            </div>
+            <p class="hint">Для однодневного турнира достаточно даты начала. По ней определится и год события.</p>
+        </section>
+        <div class="editor-column">
+            <section class="editor-card">
+                <h2>Регламент</h2>
+                {% if form.regulation.field.queryset %}
+                    <div class="field">
+                        <label for="id_regulation">Из документов <small>Необязательно</small></label>
+                        <div class="panel-select">{{ form.regulation }}</div>
+                        {{ form.regulation.errors }}
+                    </div>
+                {% else %}
+                    {{ form.regulation.errors }}
+                {% endif %}
+                <div class="field">
+                    <label for="id_regulation_file">{% if form.regulation.field.queryset %}Или загрузите PDF{% else %}Загрузите PDF <small>Необязательно</small>{% endif %}</label>
+                    <label class="cover-zone">
+                        {% include 'panel/icon.html' with icon='documents' %}
+                        <strong id="file-name">Выбрать файл</strong>
+                        <small>Один документ PDF</small>
+                        {{ form.regulation_file }}
+                    </label>
+                    <button class="remove-image" type="button" hidden>Убрать файл</button>
+                    {{ form.regulation_file.errors }}
+                    <p class="hint">Файл сохранится в разделе «Документы» на вкладке «Регламенты». Его можно будет прикрепить к другим событиям.</p>
+                </div>
+            </section>
+            <p class="hint">После сохранения событие сразу появится в календаре на сайте.</p>
+        </div>
+    </div>
+</form>
+{% endblock %}
+{% block scripts %}{% script 'js/calendar-editor.js' %}{% endblock %}

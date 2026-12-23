@@ -11,6 +11,7 @@ urlpatterns = [
     path('login/', views.PanelLoginView.as_view(), name='login'),
     path('logout/', LogoutView.as_view(next_page='panel:login'), name='logout'),
     path('backups/', views.backups, name='backups'),
+    path('calendar/create/', views.calendar_create, name='calendar_create'),
     path('news/create/', views.news_create, name='news_create'),
     path('categories/create/', views.category_create, name='category_create'),
     path('news/preview/', views.news_preview, name='news_preview'),

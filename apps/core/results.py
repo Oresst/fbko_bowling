@@ -1,4 +1,4 @@
-"""Демонстрационные протоколы календаря и опубликованные турниры."""
+"""Демонстрационные протоколы и опубликованные турниры."""
 
 from collections import Counter
 from datetime import date
@@ -10,7 +10,7 @@ from .models import StageCode, Tournament
 
 
 def demo_results():
-    for event in content.EVENTS:
+    for event in content.DEMO_REPORTS:
         key = event['slug']
         if key in protocols.REPORTS or key in content.RESULTS:
             yield {**event, 'protocol': f'protocols/{key}.pdf', 'has_table': True}

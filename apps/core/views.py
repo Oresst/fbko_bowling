@@ -1,9 +1,10 @@
-from calendar import Calendar
+from calendar import Calendar as MonthCalendar
 from collections import defaultdict
 from itertools import groupby
 
 from django.core.paginator import Paginator
 from django.db.models import Prefetch
+from django.db.models.functions import Coalesce
 from django.http import Http404, QueryDict
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -11,49 +12,68 @@ from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 
 from . import content, protocols
+from .documents import catalog
 from .news import news_blocks
 from .results import demo_results, result_articles, tournament_results
-from .models import Category, News, Photo
+from .models import Calendar, News, Photo, Year
 from .protocol_data import ARCHIVE_GAMES, ATHLETES
 
 STATISTICS_PAGE_SIZE = 15
 
 
-def _news_by_category(request):
+def _can_view_drafts(user):
+    return user.is_active and user.is_staff
+
+
+def _visible_news(user):
+    items = News.objects.all()
+    if not _can_view_drafts(user):
+        items = items.filter(is_published=True)
+    return items.annotate(display_date=Coalesce('published_at', 'created_at'))
+
+
+def _render_news(request, template, context):
+    response = render(request, template, context)
+    if _can_view_drafts(request.user):
+        add_never_cache_headers(response)
+    return response
+
+
+def _news_by_category(request, items):
     categories = {'all': 'Все'}
     categories.update({
-        str(pk): name for pk, name in Category.objects.filter(news__is_published=True)
-        .order_by('name').values_list('pk', 'name').distinct()
+        str(pk): name for pk, name in items.order_by('category__name')
+        .values_list('category_id', 'category__name').distinct()
     })
     category = request.GET.get('category', 'all')
     if category not in categories:
         category = 'all'
-    items = News.objects.filter(is_published=True).select_related('category', 'cover_template').prefetch_related(
+    items = items.select_related('category', 'cover_template').prefetch_related(
         Prefetch('photos', queryset=Photo.objects.filter(is_cover=True)),
-    ).defer('content').order_by('-published_at', '-pk')
+    ).defer('content').order_by('-display_date', '-pk')
     if category != 'all':
         items = items.filter(category_id=category)
     return categories, category, items
 
 
 def _events(period, today):
-    events = content.EVENTS
+    events = Calendar.objects.order_by('starts_on', 'pk')
     if period == 'upcoming':
-        events = [event for event in events if event['date'] >= today]
-    elif period == 'past':
-        events = [event for event in events if event['date'] < today]
-    return sorted(events, key=lambda event: event['date'], reverse=period == 'past')
+        return events.filter(ends_on__gte=today)
+    if period == 'past':
+        return events.filter(ends_on__lt=today).reverse()
+    return events
 
 
 def home(request):
-    categories, category, news = _news_by_category(request)
+    categories, category, news = _news_by_category(request, _visible_news(request.user))
     news = list(news[:5])
-    return render(request, 'core/home.html', {
+    return _render_news(request, 'core/home.html', {
         'categories': categories,
         'category': category,
         'featured': news[0] if news else None,
         'feed': news[1:5],
-        'season': content.SEASON,
+        'season': Year.current(),
         'events': _events('upcoming', timezone.localdate())[:3],
         'documents': content.DOCUMENT_LINKS,
     })
@@ -65,51 +85,51 @@ def calendar(request):
     period = request.GET.get('period')
     if period not in periods:
         period = 'upcoming'
-    events = _events(period, today)
-    years = sorted({str(item['date'].year) for item in content.EVENTS}, reverse=True)
+    events = _events(period, today).select_related('regulation')
+    years = [str(d.year) for d in Calendar.objects.dates('starts_on', 'year', order='DESC')]
     year = request.GET.get('year')
     filters = QueryDict(mutable=True)
     if year in years:
         filters['year'] = year
-        events = [event for event in events if str(event['date'].year) == year]
+        events = events.filter(starts_on__year=year)
     if period != 'upcoming':
         filters['period'] = period
 
     months = []
-    for month, group in groupby(events, key=lambda event: event['date'].replace(day=1)):
+    for month, group in groupby(events, key=lambda event: event.starts_on.replace(day=1)):
         items = list(group)
         months.append({
             'date': month,
-            'weeks': Calendar().monthdayscalendar(month.year, month.month),
-            'days': {event['date'].day for event in items},
+            'weeks': MonthCalendar().monthdayscalendar(month.year, month.month),
+            'days': {event.starts_on.day for event in items},
             'events': items,
         })
     return render(request, 'core/calendar.html', {
         'months': months,
-        'regulations': {doc['file'] for doc in content.DOCUMENTS if doc['group'] == 'rules'},
         'years': years,
         'periods': periods,
         'period': period,
         'filters': filters,
         'today': today,
-        'has_events': bool(content.EVENTS),
+        'has_events': bool(years),
     })
 
 
 def archive(request):
-    categories, category, news = _news_by_category(request)
-    years = [str(day.year) for day in News.objects.filter(is_published=True).dates('published_at', 'year', order='DESC')]
+    visible = _visible_news(request.user)
+    categories, category, news = _news_by_category(request, visible)
+    years = [str(day.year) for day in visible.datetimes('display_date', 'year', order='DESC')]
     year = request.GET.get('year', '')
     filters = QueryDict(mutable=True)
     if year in years:
         filters['year'] = year
-        news = news.filter(published_at__year=year)
+        news = news.filter(display_date__year=year)
     if category != 'all':
         filters['category'] = category
 
     paginator = Paginator(news, 6)
     page = paginator.get_page(request.GET.get('page'))
-    return render(request, 'core/archive.html', {
+    return _render_news(request, 'core/archive.html', {
         'categories': categories,
         'category': category,
         'years': years,
@@ -120,9 +140,9 @@ def archive(request):
 
 
 def article(request, pk):
-    items = News.objects.select_related('category', 'cover_template', 'tournament__protocol', 'tournament__year')
-    if not (request.user.is_active and request.user.is_staff):
-        items = items.filter(is_published=True)
+    items = _visible_news(request.user).select_related(
+        'category', 'cover_template', 'tournament__protocol', 'tournament__year',
+    )
     item = get_object_or_404(items, pk=pk)
     filters = request.GET.copy()
     filters.pop('division', None)
@@ -143,10 +163,7 @@ def article(request, pk):
         context['parent_url'] = reverse(
             'core:results', query={'year': year} if year else None, fragment=f'tournament-{item.tournament_id}',
         )
-    response = render(request, 'core/detail.html', context)
-    if not item.is_published:
-        add_never_cache_headers(response)
-    return response
+    return _render_news(request, 'core/detail.html', context)
 
 
 def report(request, slug):
@@ -178,10 +195,11 @@ def documents(request):
     if tab not in content.DOCUMENT_TABS:
         tab = 'all'
     groups = []
+    records = catalog()
     for key, label in content.DOCUMENT_TABS.items():
         if key == 'all' or tab not in ('all', key):
             continue
-        files = [doc for doc in content.DOCUMENTS if doc['group'] == key]
+        files = [doc for doc in records if doc['group'] == key]
         if files:
             groups.append({'title': label, 'files': files})
     return render(request, 'core/documents.html', {

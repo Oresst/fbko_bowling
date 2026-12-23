@@ -106,10 +106,26 @@ class NewsCreateTests(TestCase):
         self.client.post(url, {'action': 'publish'})
         self.assertContains(self.client.get('/'), self.template.url)
         self.assertContains(self.client.get('/news/'), item.title)
+        self.assertNotContains(self.client.get(f'/news/{item.pk}/'), item.summary)
         self.client.post(url, {'action': 'unpublish'})
+        self.assertContains(self.client.get('/news/'), 'Не опубликована')
+        self.client.logout()
         self.assertNotContains(self.client.get('/news/'), item.title)
         item.refresh_from_db()
         self.assertIsNone(item.published_at)
+
+    def test_creator_and_last_editor_in_panel(self):
+        self.client.post(self.url, self.data)
+        item = News.objects.get()
+        editor = get_user_model().objects.create_user(
+            'publisher', first_name='Анна', last_name='Петрова', is_staff=True,
+        )
+        self.client.force_login(editor)
+        self.client.post(reverse('panel:news_publication', args=[item.pk]), {'action': 'publish'})
+        page = self.client.get('/panel/news/', {'q': 'writer Петрова'})
+        self.assertContains(page, '<td data-label="Создатель">writer</td>', html=True)
+        self.assertContains(page, '<td data-label="Редактор">Анна Петрова</td>', html=True)
+        self.assertNotContains(self.client.get('/panel/news/', {'q': 'Иванов'}), item.title)
 
     def test_invalid_input_leaves_no_records(self):
         for fields in [
@@ -181,6 +197,7 @@ class NewsCreateTests(TestCase):
         self.assertTrue(event.is_published)
         response = self.client.get(f'/news/{item.pk}/')
         self.assertContains(response, event.pdf_url)
+        self.assertContains(response, item.summary)
         self.assertContains(response, '1111')
         self.assertContains(self.client.get('/results/'), f'/news/{item.pk}/?from=results')
         self.assertContains(self.client.post(self.url, data), 'Новость не сохранена')

@@ -32,6 +32,7 @@
                         <img src="{{ item.cover_url }}" width="754" height="386" alt=""{% if not forloop.first %} loading="lazy"{% endif %}>
                     </div>
                     <div class="meta">
+                        {% if not item.is_published %}<span class="draft-label">Не опубликована</span>{% endif %}
                         <span class="label">{{ item.category }}</span>
                         <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"j E Y" }}</time>
                     </div>

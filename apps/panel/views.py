@@ -18,12 +18,13 @@ from minio.error import MinioException
 from urllib3.exceptions import HTTPError
 
 from apps.core import content
-from apps.core.results import result_articles
-from apps.core.models import News
+from apps.core.documents import catalog
+from apps.core.results import demo_results, result_articles
+from apps.core.models import Calendar, News
 from apps.core.news import news_blocks
 
 from . import data
-from .forms import CategoryCreateForm, NewsCreateForm
+from .forms import CalendarCreateForm, CategoryCreateForm, NewsCreateForm
 
 logger = logging.getLogger(__name__)
 
@@ -42,26 +43,38 @@ class PanelLoginView(LoginView):
         return super().get(request, *args, **kwargs)
 
 
+def _display_name(user):
+    return user.get_full_name() or user.get_username()
+
+
 def _news():
+    items = News.objects.select_related('category', 'created_by', 'updated_by').only(
+        'title', 'is_published', 'published_at', 'created_at', 'tournament_id', 'category__name',
+        'created_by__first_name', 'created_by__last_name', 'created_by__username',
+        'updated_by__first_name', 'updated_by__last_name', 'updated_by__username',
+    ).order_by(Coalesce('published_at', 'created_at').desc(), '-pk')
     return [
         {'id': item.pk, 'title': item.title, 'published': item.is_published,
+         'creator': _display_name(item.created_by), 'editor': _display_name(item.updated_by),
          'date': item.date, 'tag': item.category.name, 'tournament': item.tournament_id}
-        for item in News.objects.select_related('category').defer('content', 'summary').order_by(
-            Coalesce('published_at', 'created_at').desc(), '-pk',
-        )
+        for item in items
     ]
 
 
 def _documents():
-    return [{**doc, 'group_title': content.DOCUMENT_TABS[doc['group']]} for doc in content.DOCUMENTS]
+    return [{**doc, 'group_title': content.DOCUMENT_TABS[doc['group']]} for doc in catalog()]
 
 
 def _calendar():
-    return content.EVENTS
+    return [
+        {'date': event.starts_on, 'ends_on': event.ends_on, 'title': event.title, 'venue': event.venue,
+         'format': event.get_tournament_type_display(), 'regulation': event.regulation}
+        for event in Calendar.objects.select_related('regulation').order_by('-starts_on', '-pk')
+    ]
 
 
 def _protocols():
-    events = {event['slug']: event for event in content.EVENTS}
+    events = {event['slug']: event for event in demo_results()}
     return [
         {'date': imported, 'event': events[key], 'published': published}
         for imported, key, published in data.PROTOCOLS
@@ -72,13 +85,13 @@ def _years():
     counts = {
         key: Counter(row['date'].year for row in records)
         for key, records in (
-            ('news', _news()), ('documents', content.DOCUMENTS), ('calendar', content.EVENTS),
+            ('news', _news()), ('documents', _documents()), ('calendar', _calendar()),
             ('protocols', _protocols()), ('results', result_articles()),
         )
     }
     return [
         {'year': year, **{key: count[year] for key, count in counts.items()}}
-        for year in sorted(set(data.YEARS) | counts['news'].keys(), reverse=True)
+        for year in sorted(set(data.YEARS).union(*counts.values()), reverse=True)
     ]
 
 
@@ -104,7 +117,7 @@ def _normalize(text):
 
 def _matches_search(row, publication, words):
     item = row.get('event', row)
-    fields = [item.get(key, '') for key in ('title', 'tag', 'group_title', 'format', 'city', 'venue')]
+    fields = [item.get(key, '') for key in ('title', 'tag', 'creator', 'editor', 'group_title', 'format', 'city', 'venue')]
     fields.append(row['date'].strftime('%d.%m.%Y'))
     if 'event' in row:
         fields.append(item['date'].strftime('%d.%m.%Y'))
@@ -159,7 +172,7 @@ def _panel_context(user, key):
     return {
         'section': key,
         'title': navigation[key],
-        'admin_name': user.get_full_name() or user.get_username(),
+        'admin_name': _display_name(user),
         'navigation': navigation.items(),
     }
 
@@ -188,6 +201,28 @@ def backups(request):
     context = _panel_context(request.user, 'backups')
     context.update(_list_context('backups', data.BACKUPS, request.GET))
     return render(request, 'panel/backups.html', context)
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+def calendar_create(request):
+    form = CalendarCreateForm(request.POST, request.FILES) if request.method == 'POST' else CalendarCreateForm()
+    if request.method == 'POST' and form.is_valid():
+        try:
+            event = form.save(request.user)
+        except IntegrityError:
+            logger.exception('Конфликт при создании события')
+            form.add_error(None, 'Не удалось сохранить событие. Проверьте доступность регламента.')
+        except (MinioException, HTTPError, OSError):
+            logger.exception('Не удалось загрузить регламент')
+            form.add_error(None, 'Не удалось загрузить регламент. Выберите PDF и повторите попытку.')
+        else:
+            messages.success(request, f'«{event.title}» добавлено в календарь.')
+            return redirect('panel:calendar')
+    return render(request, 'panel/calendar_create.html', {
+        **_panel_context(request.user, 'calendar'), 'title': 'Создание события', 'form': form,
+    })
 
 
 @never_cache

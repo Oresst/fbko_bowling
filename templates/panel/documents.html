@@ -5,7 +5,7 @@
 {% endblock %}
 {% block row %}
     <tr>
-        <th scope="row"><a href="{% static 'documents/'|add:row.file|add:'.pdf' %}" target="_blank" rel="noopener">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a></th>
+        <th scope="row"><a href="{% if row.url %}{{ row.url }}{% else %}{% static 'documents/'|add:row.file|add:'.pdf' %}{% endif %}" target="_blank" rel="noopener">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a></th>
         <td data-label="Раздел">{{ row.group_title }}</td>
         <td data-label="Дата">{{ row.date|date:"d.m.Y" }}</td>
     </tr>

@@ -108,7 +108,7 @@
     color: var(--navy);
 }
 
-.schedule-events time, .venue {
+.schedule-events time, .venue, .event-range {
     font-size: 15px;
     color: var(--muted);
 }
@@ -136,12 +136,7 @@
     text-wrap: pretty;
 }
 
-.venue strong {
-    display: block;
-    color: var(--text);
-    font-size: 17px;
-    margin-bottom: 4px;
-}
+.event-range { display: block; margin-top: 6px; }
 
 .schedule-empty {
     display: flex;
@@ -181,16 +176,6 @@
 
     .venue {
         grid-column: 2;
-    }
-
-    .venue strong {
-        display: inline;
-        font-size: inherit;
-        color: inherit;
-    }
-
-    .venue strong::after {
-        content: " ·";
     }
 }
 

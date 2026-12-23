@@ -1,0 +1,112 @@
+from datetime import date
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.core.models import Calendar, Document, DocumentType, Tournament, TournamentType, Year
+
+
+def pdf():
+    return SimpleUploadedFile('Кубок.pdf', b'%PDF-1.7', content_type='application/pdf')
+
+
+class CalendarCreateTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = get_user_model().objects.create_user('writer', is_staff=True)
+        cls.url = reverse('panel:calendar_create')
+        cls.data = {
+            'title': 'Кубок города', 'starts_on': '2029-03-01',
+            'tournament_type': TournamentType.DOUBLES, 'venue': 'Калуга, Клуб',
+        }
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+
+    def test_staff_only(self):
+        self.client.force_login(get_user_model().objects.create_user('ordinary'))
+        for response in [self.client.get(self.url), self.client.post(self.url, self.data)]:
+            self.assertRedirects(response, f'/panel/login/?next={self.url}', fetch_redirect_response=False)
+        self.assertFalse(Calendar.objects.exists())
+
+    def test_one_day_event_on_site_and_in_panel(self):
+        self.assertContains(self.client.get('/panel/calendar/'), self.url)
+        page = self.client.get(self.url)
+        self.assertContains(page, 'Файл сохранится в разделе «Документы» на вкладке «Регламенты».')
+        for label in TournamentType.labels:
+            self.assertContains(page, label)
+        self.assertRedirects(self.client.post(self.url, self.data), '/panel/calendar/')
+        event = Calendar.objects.get()
+        self.assertEqual(event.year.year, 2029)
+        self.assertEqual(event.starts_on, event.ends_on)
+        self.assertEqual(event.created_by, self.staff)
+        self.assertEqual(event.updated_by, self.staff)
+        self.assertIsNone(event.regulation)
+        self.assertFalse(Tournament.objects.exists())
+        with patch('apps.core.views.timezone.localdate', return_value=date(2029, 3, 1)):
+            for url in ['/', '/calendar/', '/panel/calendar/?year=2029&q=Калуга']:
+                response = self.client.get(url)
+                self.assertContains(response, event.title)
+                self.assertContains(response, event.venue)
+        years = self.client.get('/panel/years/').context['rows']
+        self.assertEqual(next(row['calendar'] for row in years if row['year'] == 2029), 1)
+
+    @patch('apps.core.storage._client')
+    def test_new_and_existing_regulation(self, client):
+        data = self.data | {'ends_on': '2029-03-03', 'regulation_file': pdf()}
+        self.assertRedirects(self.client.post(self.url, data), '/panel/calendar/')
+        doc = Document.objects.get()
+        self.assertEqual(doc.document_type, DocumentType.REGULATION)
+        self.assertTrue(doc.object_key.startswith('regulation/2029/'))
+        self.assertContains(self.client.get(self.url), 'Кубок · 2029')
+        with patch('apps.core.views.timezone.localdate', return_value=date(2029, 3, 3)):
+            response = self.client.get('/calendar/')
+            self.assertContains(response, 'Идёт сейчас')
+            self.assertContains(response, '01.03.2029 – 03.03.2029')
+            self.assertNotContains(self.client.get('/calendar/?period=past'), doc.url)
+        for url in ['/calendar/?period=all', '/documents/?tab=rules', '/panel/documents/', '/panel/calendar/']:
+            self.assertContains(self.client.get(url), doc.url)
+        second = self.data | {'regulation': doc.pk, 'title': 'Второй турнир'}
+        self.assertRedirects(self.client.post(self.url, second), '/panel/calendar/')
+        self.assertEqual(doc.events.count(), 2)
+        self.assertEqual(Year.objects.count(), 1)
+        self.assertEqual(client().put_object.call_count, 1)
+        invalid = self.client.post(self.url, second | {'regulation_file': pdf()})
+        self.assertIn('regulation_file', invalid.context['form'].errors)
+        self.assertEqual(client().put_object.call_count, 1)
+
+    @patch('apps.core.storage._client')
+    def test_validate_before_saving(self, client):
+        for fields in [
+            {'ends_on': '2029-02-28'}, {'starts_on': ''}, {'tournament_type': 'unknown'},
+            {'venue': ' '}, {'regulation_file': SimpleUploadedFile('bad.pdf', b'bad')},
+        ]:
+            with self.subTest(fields=fields):
+                response = self.client.post(self.url, self.data | {'regulation_file': pdf()} | fields)
+                self.assertContains(response, 'Событие не сохранено')
+        self.assertFalse(Calendar.objects.exists())
+        self.assertFalse(Year.objects.exists())
+        client.assert_not_called()
+
+    def test_reject_other_document_types(self):
+        audit = {'created_by': self.staff, 'updated_by': self.staff}
+        doc = Document.objects.create(
+            year=Year.objects.create(year=2029, **audit), document_type=DocumentType.NEWS,
+            original_name='news.pdf', object_key='news/2029/one.pdf', title='К новости', size=45, **audit,
+        )
+        self.assertNotContains(self.client.get(self.url), doc.title)
+        response = self.client.post(self.url, self.data | {'regulation': doc.pk})
+        self.assertIn('regulation', response.context['form'].errors)
+        self.assertFalse(Calendar.objects.exists())
+
+    @patch('apps.core.storage._client')
+    def test_storage_and_database_rollback(self, client):
+        with patch.object(Calendar, 'save', side_effect=OSError), self.assertLogs('apps.panel.views'):
+            response = self.client.post(self.url, self.data | {'regulation_file': pdf()})
+        self.assertContains(response, 'Не удалось загрузить регламент')
+        self.assertFalse(Document.objects.exists())
+        self.assertFalse(Year.objects.exists())
+        client().remove_object.assert_called_once_with(*client().put_object.call_args.args[:2])

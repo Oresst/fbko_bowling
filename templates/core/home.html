@@ -20,6 +20,7 @@
                 </a>
                 <div class="lead">
                     <div class="meta">
+                        {% if not featured.is_published %}<span class="draft-label">Не опубликована</span>{% endif %}
                         <span class="label">{{ featured.category }}</span>
                         <time datetime="{{ featured.date|date:'Y-m-d' }}">{{ featured.date|date:"d E Y" }}</time>
                     </div>
@@ -52,13 +53,13 @@
         </div>
         {% for event in events %}
             <article class="event">
-                <time datetime="{{ event.date|date:'Y-m-d' }}">
-                    <span class="day">{{ event.date|date:"d" }}</span>
-                    <span class="month">{{ event.date|date:"E" }}</span>
-                    <span class="short-month">{{ event.date|date:"E"|slice:":3" }}</span>
+                <time datetime="{{ event.starts_on|date:'Y-m-d' }}">
+                    <span class="day">{{ event.starts_on|date:"d" }}</span>
+                    <span class="month">{{ event.starts_on|date:"E" }}</span>
+                    <span class="short-month">{{ event.starts_on|date:"E"|slice:":3" }}</span>
                 </time>
                 <strong>{{ event.title }}</strong>
-                <span class="city">{{ event.city }}</span>
+                <span class="city">{{ event.venue }}</span>
             </article>
         {% empty %}
             <div class="no-starts">

@@ -402,6 +402,16 @@ svg {
     color: var(--label);
 }
 
+.draft-label {
+    display: inline-block;
+    padding: 3px 9px;
+    background: var(--accent);
+    color: var(--navy);
+    border-radius: 6px;
+    font: bold 13px/1.35 Arial, sans-serif;
+    white-space: nowrap;
+}
+
 .lead .meta {
     margin: 29px 0 14px;
 }

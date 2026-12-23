@@ -17,12 +17,12 @@
 {% block body %}
     {% include "includes/breadcrumbs.html" %}
     <div class="meta">
-        {% if is_draft %}<span class="label">Не опубликована</span>{% endif %}
+        {% if is_draft %}<span class="draft-label">Не опубликована</span>{% endif %}
         <span class="label">{{ item.category }}</span>
         <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E Y" }}</time>
     </div>
     <h1>{{ item.title }}</h1>
-    {% if item.summary %}<p><strong>{{ item.summary }}</strong></p>{% endif %}
+    {% if item.tournament_id and item.summary %}<p><strong>{{ item.summary }}</strong></p>{% endif %}
     {% if blocks %}{% include "includes/news_body.html" %}{% endif %}
     {% if item.tournament %}{% include "core/results/database.html" %}{% endif %}
     {% if photos %}

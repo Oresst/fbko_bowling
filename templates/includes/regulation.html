@@ -1,6 +1,5 @@
-{% load static %}
-{% if event.slug in regulations %}
-    <a class="icon-button regulation" href="{% static 'documents/'|add:event.slug|add:'.pdf' %}"
+{% if event.regulation_id %}
+    <a class="icon-button regulation" href="{{ event.regulation.url }}"
        target="_blank" rel="noopener" title="Открыть регламент (PDF)"
        aria-label="Открыть регламент турнира «{{ event.title }}» (PDF, новая вкладка)">
         <svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round">
