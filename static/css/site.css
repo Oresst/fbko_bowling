@@ -180,8 +180,13 @@ svg {
     gap: 12px;
 }
 
+.brand img, .brand-short {
+    flex: none;
+}
+
 .brand-short {
     font-size: 30px;
+    white-space: nowrap;
 }
 
 .brand-name {
@@ -1066,6 +1071,10 @@ svg {
         min-height: 67px;
     }
 
+    .brand, .brand-name {
+        min-width: 0;
+    }
+
     .brand img {
         width: 34px;
         height: 34px;
@@ -1112,13 +1121,19 @@ svg {
     }
 }
 
+@media (max-width: 410px) {
+    .header-inner, .brand {
+        gap: 5px;
+    }
+
+    .site-header .brand-name {
+        padding-left: 6px;
+    }
+}
+
 @media (max-width: 380px) {
     .container {
         width: calc(100% - 28px);
-    }
-
-    .header-inner, .brand {
-        gap: 5px;
     }
 
     .brand-short {
@@ -1127,7 +1142,6 @@ svg {
 
     .site-header .brand-name {
         width: 112px;
-        padding-left: 6px;
         font-size: 10px;
     }
 
@@ -1144,5 +1158,20 @@ svg {
     .footer-meta {
         flex-wrap: wrap;
         padding-block: 12px;
+    }
+}
+
+@media (max-width: 335px) {
+    .header-inner {
+        gap: 0;
+    }
+
+    .brand {
+        gap: 4px;
+    }
+
+    .site-header .brand-name {
+        padding-left: 5px;
+        margin-left: 0;
     }
 }
