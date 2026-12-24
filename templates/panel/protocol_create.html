@@ -1,0 +1,47 @@
+{% extends "panel/base.html" %}
+{% load assets static %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% stylesheet 'css/standings.css' %}{% endblock %}
+{% block main %}
+<form class="editor protocol-editor" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <a class="editor-back" href="{% url 'panel:protocols' %}">← Все протоколы</a>
+    <div class="panel-tools">
+        <h1>{{ title }}</h1>
+        <div class="editor-actions">
+            <a class="secondary" href="{% url 'panel:protocols' %}">Отмена</a>
+            <button type="submit" class="panel-action">Проверить файл</button>
+        </div>
+    </div>
+    <div class="editor-layout">
+        <section class="editor-card">
+            <h2>Сведения о протоколе</h2>
+            <div class="field">
+                <label for="id_title">{{ form.title.label }} <i>*</i></label>
+                {{ form.title }}
+                <p class="hint" id="protocol-title-hint">Название используется только в панели управления. На сайте его не увидят.</p>
+            </div>
+            <div class="field">
+                <label for="id_tournament_type">{{ form.tournament_type.label }} <i>*</i></label>
+                <div class="panel-select">{{ form.tournament_type }}</div>
+                <p class="hint">Выберите тип турнира, которому соответствует протокол в Excel.</p>
+            </div>
+        </section>
+        <section class="editor-card">
+            <h2>{{ form.file.label }} <i>*</i></h2>
+            <div class="field">
+                <label class="cover-zone" for="id_file">
+                    {% include 'panel/icon.html' with icon='protocols' %}
+                    <strong id="file-name">Выбрать файл Excel</strong>
+                    <small id="file-size">XLSX или XLS</small>
+                    {{ form.file }}
+                </label>
+                <button class="remove-image" type="button" hidden>Убрать файл</button>
+                <p class="hint">Приложите одну книгу с мужским и женским зачётами. Исходный файл не сохраняется на сервере.</p>
+                <a class="preview-toggle" href="{% static 'protocols/FBKO-Singles.xlsx' %}" download>Скачать шаблон для личных соревнований (XLSX)</a>
+            </div>
+        </section>
+    </div>
+</form>
+<div id="protocol-check" class="editor" aria-live="polite" tabindex="-1">{% include 'panel/protocol_check.html' %}</div>
+{% endblock %}
+{% block scripts %}{% script 'js/protocol-editor.js' %}{% endblock %}

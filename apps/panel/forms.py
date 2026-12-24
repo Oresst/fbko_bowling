@@ -3,6 +3,7 @@
 from contextlib import ExitStack
 from io import BytesIO
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile
 
 from django import forms
 from django.conf import settings
@@ -11,8 +12,10 @@ from django.db import transaction
 from django.db.models import Max, Q
 from django.utils import timezone
 from PIL import Image, ImageOps
+from python_calamine import CalamineError, CalamineWorkbook, PasswordError, SheetTypeEnum
 
 from apps.core import storage
+from apps.core.singles import read_singles
 from apps.core.models import (
     Calendar, Category, CoverTemplate, Document, DocumentType, News, Photo, Tournament, TournamentType, Year,
 )
@@ -80,6 +83,53 @@ class YearCreateForm(forms.Form):
         return Year.objects.get_or_create(
             year=self.cleaned_data['year'], defaults={'created_by': user, 'updated_by': user},
         )
+
+
+class ProtocolCreateForm(forms.Form):
+    title = forms.CharField(
+        label='Название протокола', max_length=255,
+        widget=forms.TextInput(attrs={'placeholder': 'Например, Кубок области 2026 · I этап',
+                                      'aria-describedby': 'protocol-title-hint'}),
+    )
+    tournament_type = forms.TypedChoiceField(
+        label='Тип турнира', choices=[('', 'Выберите тип турнира'), *TournamentType.choices],
+        coerce=TournamentType,
+    )
+    file = forms.FileField(
+        label='Файл Excel', widget=forms.FileInput(attrs={'accept': '.xlsx,.xls'}),
+        error_messages={'required': 'Выберите файл Excel.'},
+    )
+
+    def clean_file(self):
+        file = self.cleaned_data['file']
+        extension = Path(file.name).suffix.lower()
+        if extension not in ('.xlsx', '.xls'):
+            raise forms.ValidationError('Выберите файл Excel в формате XLSX или XLS.')
+        if file.size > 10 * 1024 * 1024:
+            raise forms.ValidationError('Размер файла Excel не должен превышать 10 МБ.')
+        try:
+            if extension == '.xlsx':
+                with ZipFile(file) as archive:
+                    archive.getinfo('xl/workbook.xml')
+                    if sum(entry.file_size for entry in archive.infolist()) > 64 * 1024 * 1024:
+                        raise forms.ValidationError('Книга слишком велика. Удалите лишние данные и оформление.')
+            elif file.read(8) != bytes.fromhex('D0CF11E0A1B11AE1'):
+                raise forms.ValidationError('Файл не соответствует формату XLS.')
+            file.seek(0)
+            with CalamineWorkbook.from_filelike(file) as workbook:
+                self.sheet_names = [sheet.name for sheet in workbook.sheets_metadata
+                                    if sheet.typ == SheetTypeEnum.WorkSheet]
+                if self.cleaned_data.get('tournament_type') == TournamentType.SINGLES:
+                    self.singles = read_singles(workbook, self.sheet_names)
+        except PasswordError as error:
+            raise forms.ValidationError('Снимите пароль с файла Excel и загрузите его заново.') from error
+        except (BadZipFile, KeyError, CalamineError, OSError, ValueError) as error:
+            raise forms.ValidationError('Не удалось открыть книгу Excel. Проверьте файл и его формат.') from error
+        finally:
+            file.seek(0)
+        if not self.sheet_names:
+            raise forms.ValidationError('В книге Excel нет рабочих листов.')
+        return file
 
 
 class DocumentForm(forms.ModelForm):

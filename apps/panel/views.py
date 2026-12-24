@@ -23,12 +23,13 @@ from urllib3.exceptions import HTTPError
 
 from apps.core import content
 from apps.core.documents import catalog_entry
-from apps.core.results import demo_results, result_articles
+from apps.core.results import result_articles
+from apps.core.protocol_import import confirm_import, preview_import, saved_divisions
 from apps.core.models import Calendar, Document, DocumentType, News, NewsDocument, Protocol, Technical, Tournament, Year
 from apps.core.news import news_blocks
 
 from . import data
-from .forms import CalendarForm, CategoryCreateForm, DocumentForm, NewsForm, YearCreateForm
+from .forms import CalendarForm, CategoryCreateForm, DocumentForm, NewsForm, ProtocolCreateForm, YearCreateForm
 
 logger = logging.getLogger(__name__)
 
@@ -91,10 +92,15 @@ def _calendar():
 
 
 def _protocols():
-    events = {event['slug']: event for event in demo_results()}
+    records = Protocol.objects.select_related('created_by', 'tournament').order_by('-created_at', '-pk')
     return [
-        {'date': imported, 'event': events[key], 'published': published}
-        for imported, key, published in data.PROTOCOLS
+        {
+            'id': item.pk, 'title': str(item), 'format': item.get_tournament_type_display(),
+            'date': timezone.localdate(item.created_at), 'creator': _display_name(item.created_by),
+            'tournament': item.tournament, 'status': 'free' if not item.tournament_id else
+            ('published' if item.tournament.is_published else 'draft'),
+        }
+        for item in records
     ]
 
 
@@ -132,12 +138,16 @@ SECTIONS = {
 
 PUBLICATION_LABELS = {
     'news': {'published': 'Опубликована', 'draft': 'Не опубликована'},
-    'protocols': {'published': 'Опубликован', 'draft': 'Не опубликован'},
+    'protocols': {'free': 'Свободен', 'published': 'Опубликован', 'draft': 'Не опубликован'},
 }
 
 
 def _normalize(text):
     return text.casefold().replace('ё', 'е')
+
+
+def _status(row):
+    return row.get('status') or ('published' if row['published'] else 'draft')
 
 
 def _matches_search(row, publication, words):
@@ -147,7 +157,9 @@ def _matches_search(row, publication, words):
     if 'event' in row:
         fields.append(item['date'].strftime('%d.%m.%Y'))
     if publication:
-        fields.append(publication['published' if row['published'] else 'draft'])
+        fields.append(publication[_status(row)])
+    if row.get('status') and row.get('tournament'):
+        fields.append(row['tournament'].title)
     if row.get('protocol'):
         fields.append('PDF')
     text = _normalize(' '.join(filter(None, fields)))
@@ -168,7 +180,7 @@ def _list_context(key, rows, params):
         status = params.get('status')
         if publication and status in publication:
             filters['status'] = status
-            rows = [row for row in rows if row['published'] == (status == 'published')]
+            rows = [row for row in rows if _status(row) == status]
         query = params.get('q', '').strip()
         if query:
             filters['q'] = query
@@ -389,6 +401,55 @@ def calendar_delete(request, pk):
     return render(request, 'panel/calendar_delete.html', {
         **_panel_context(request.user, 'calendar'), 'title': 'Удаление события',
         'item': event, 'confirmation': confirmation, 'error': error,
+    })
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+def protocol_create(request):
+    form = ProtocolCreateForm(request.POST if request.method == 'POST' else None, request.FILES or None)
+    context = {'form': form}
+    if request.method == 'POST':
+        if form.is_valid():
+            context.update(sheet_names=form.sheet_names, tournament_type=form.cleaned_data['tournament_type'])
+            if hasattr(form, 'singles'):
+                try:
+                    context.update(preview_import(form.singles, form.cleaned_data['title'], request.user))
+                except ValidationError as error:
+                    form.add_error('file', error)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return render(request, 'panel/protocol_check.html', context)
+    return render(request, 'panel/protocol_create.html', {
+        **_panel_context(request.user, 'protocols'), **context, 'title': 'Создание протокола',
+    })
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_POST
+def protocol_confirm(request):
+    try:
+        protocol = confirm_import(request.POST.get('token', ''), request.user, request.POST)
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+        return redirect('panel:protocol_create')
+    except IntegrityError:
+        logger.exception('Ошибка сохранения протокола')
+        messages.error(request, 'Не удалось сохранить протокол. Изменения отменены.')
+        return redirect('panel:protocol_create')
+    messages.success(request, f'Протокол «{protocol}» сохранён.')
+    return redirect('panel:protocol_detail', pk=protocol.pk)
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_safe
+def protocol_detail(request, pk):
+    protocol = get_object_or_404(Protocol.objects.select_related('created_by', 'tournament'), pk=pk)
+    return render(request, 'panel/protocol_detail.html', {
+        **_panel_context(request.user, 'protocols'), 'title': str(protocol), 'protocol': protocol,
+        'creator': _display_name(protocol.created_by), 'divisions': saved_divisions(protocol),
     })
 
 

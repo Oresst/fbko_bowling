@@ -6,7 +6,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.models import Technical, Year
+from apps.core.models import Division, DivisionCode, Protocol, Technical, TournamentType, Year
 from apps.core.testing import NewsFixture
 
 from . import data, views
@@ -36,7 +36,7 @@ class PanelTests(NewsFixture):
                 self.assertContains(response, 'method="post" action="/panel/logout/"', count=1)
                 with self.assertLogs('django.request', level='WARNING'):
                     self.assertEqual(self.client.post(url).status_code, 405)
-                expected = 200 if key in ('news', 'calendar', 'years', 'documents') else 404
+                expected = 200 if key in ('news', 'calendar', 'years', 'documents', 'protocols') else 404
                 self.assertEqual(self.client.get(url + 'create/').status_code, expected)
 
     def test_panel_news_list_uses_site_records(self):
@@ -117,15 +117,20 @@ class PanelTests(NewsFixture):
             self.assertIn('private', response['Cache-Control'])
             self.assertContains(self.client.get('/news/'), draft.title)
 
-    def test_protocol_versions_and_published_results(self):
+    def test_protocol_list_and_published_results(self):
+        protocol = Protocol.objects.create(title='Кубок', created_by=self.editor, tournament_type=TournamentType.SINGLES)
+        for code in DivisionCode:
+            Division.objects.create(protocol=protocol, div=code)
         response = self.client.get('/panel/protocols/')
-        self.assertContains(response, '<span class="status">Опубликован</span>')
-        self.assertContains(response, '<span class="status">Не опубликован</span>')
+        self.assertContains(response, '<span class="status">Свободен</span>')
+        self.assertContains(response, reverse('panel:protocol_detail', args=[protocol.pk]))
+        self.assertNotContains(self.client.get('/panel/protocols/?status=draft'), 'Кубок')
+        self.assertContains(self.client.get('/panel/protocols/?status=free&q=кубок'), 'Кубок')
         self.assertContains(response, 'Дата импорта')
         self.assertNotContains(response, 'Файл Excel')
         self.assertNotContains(response, '.xlsx')
         self.assertTrue(all('filename' not in row for row in response.context['rows']))
-        self.assertEqual(len(response.context['rows']), len(data.PROTOCOLS))
+        self.assertEqual(len(response.context['rows']), 1)
         results = self.client.get('/panel/results/')
         self.assertNotContains(results, '.xlsx')
         self.assertContains(results, 'href="/results/team-fives/#results"')

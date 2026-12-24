@@ -1,11 +1,18 @@
 {% extends "panel/base.html" %}
+{% block actions %}
+    <a class="panel-action" href="{% url 'panel:protocol_create' %}"><span aria-hidden="true">＋</span> Создать протокол</a>
+{% endblock %}
 {% block columns %}
-    <th scope="col">Турнир</th><th scope="col">Дата импорта</th><th scope="col">Статус</th>
+    <th scope="col">Протокол</th><th scope="col">Дата импорта</th><th scope="col">Автор</th><th scope="col">Статус</th>
 {% endblock %}
 {% block row %}
-    <tr data-status="{% if row.published %}published{% else %}draft{% endif %}">
-        <th scope="row">{{ row.event.title }}<small>{{ row.event.format }} · {{ row.event.date|date:"d.m.Y" }}</small></th>
+    <tr data-status="{{ row.status }}">
+        <th scope="row">
+            <a href="{% url 'panel:protocol_detail' row.id %}">{{ row.title }}</a>
+            <small>{{ row.format }}{% if row.tournament %} · {{ row.tournament.title }}{% endif %}</small>
+        </th>
         <td data-label="Дата импорта">{{ row.date|date:"d.m.Y" }}</td>
-        <td data-label="Статус"><span class="status">{% if row.published %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span></td>
+        <td data-label="Автор">{{ row.creator }}</td>
+        <td data-label="Статус"><span class="status">{% if row.status == 'free' %}{{ publication.free }}{% elif row.status == 'published' %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span></td>
     </tr>
 {% endblock %}

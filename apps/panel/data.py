@@ -1,4 +1,4 @@
-"""Демонстрационные записи панели. Импорт протоколов и резервное копирование пока не подключены."""
+"""Демонстрационные записи панели. Резервное копирование пока не подключено."""
 
 from datetime import date, timedelta
 
@@ -11,14 +11,3 @@ for offset in range(30):
         'date': day,
         'size': (12680 - 57 * offset) * 1024,
     })
-
-# Дата импорта, ключ турнира, опубликован ли этот вариант.
-PROTOCOLS = [
-    (date(2026, 12, 21), 'junior-new-year', False),
-    (date(2026, 12, 20), 'junior-new-year', True),
-    (date(2026, 11, 25), 'cup-first-stage', False),
-    (date(2026, 11, 23), 'cup-first-stage', True),
-    (date(2026, 11, 15), 'team-fives', True),
-    (date(2026, 9, 27), 'autumn-pairs', True),
-    (date(2025, 12, 21), 'winter-pairs', True),
-]

@@ -63,8 +63,9 @@
                     <label class="panel-select">
                         <select class="publication" name="status" aria-label="Статус публикации">
                             <option value="">Все статусы</option>
-                            <option value="published"{% if filters.status == 'published' %} selected{% endif %}>{{ publication.published }}</option>
-                            <option value="draft"{% if filters.status == 'draft' %} selected{% endif %}>{{ publication.draft }}</option>
+                            {% for value, label in publication.items %}
+                                <option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
                         </select>
                     </label>
                 {% endif %}

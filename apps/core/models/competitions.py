@@ -84,6 +84,9 @@ class ProtocolQuerySet(models.QuerySet):
 
 
 class Protocol(models.Model):
+    title = models.CharField('Название в панели управления', max_length=255)
+    import_id = models.UUIDField('Идентификатор подтверждения', null=True, unique=True, editable=False)
+
     tournament = models.OneToOneField(
         Tournament, on_delete=models.PROTECT, null=True, blank=True,
         related_name='protocol', verbose_name='Турнир',
@@ -114,7 +117,7 @@ class Protocol(models.Model):
             raise ValidationError('Протокол должен содержать мужской и женский зачёты.')
 
     def __str__(self):
-        return f'№ {self.pk} · {self.get_tournament_type_display()}'
+        return self.title or f'№ {self.pk} · {self.get_tournament_type_display()}'
 
 
 class DivisionCode(models.TextChoices):

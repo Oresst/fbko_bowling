@@ -1,0 +1,62 @@
+{% if form.errors %}
+    <div class="editor-alert" role="alert">
+        <strong>Проверьте данные протокола</strong>
+        {% for field in form %}
+            {% if field.errors %}<p>{{ field.label }} — {{ field.errors|join:" " }}</p>{% endif %}
+        {% endfor %}
+    </div>
+{% elif token %}
+    <form class="import-review" action="{% url 'panel:protocol_confirm' %}" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="token" value="{{ token }}">
+        <section class="editor-card">
+            <h2>Предпросмотр · {{ form.cleaned_data.title }}</h2>
+            <p>Личные соревнования. Проверьте участников, игры и итоговые места в обоих зачётах.</p>
+            <details class="new-players">
+                <summary>Новые спортсмены ({{ new_players|length }})</summary>
+                <ul>
+                    {% for player in new_players %}
+                        <li>{{ player.name.last_name }} {{ player.name.first_name }} · {{ player.grade.label }}</li>
+                    {% empty %}
+                        <li>Все спортсмены уже есть в справочнике.</li>
+                    {% endfor %}
+                </ul>
+            </details>
+        </section>
+        {% include 'panel/protocol_tables.html' %}
+        {% if reviews %}
+            <section class="editor-card">
+                <h2>Похожие имена</h2>
+                <p>Проверьте каждое совпадение. Если нашли опечатку, исправьте Excel и загрузите файл заново.</p>
+                {% for name, candidates in reviews %}
+                    <fieldset class="field">
+                        <legend>{{ name.last_name }} {{ name.first_name }}</legend>
+                        <ul>
+                            {% for candidate in candidates %}
+                                <li>{{ candidate.name.last_name }} {{ candidate.name.first_name }} · {% if candidate.sportsman_id %}в справочнике{% else %}в этом файле{% endif %}</li>
+                            {% endfor %}
+                        </ul>
+                        <div class="review-options">
+                            <label><input required type="radio" name="review_{{ forloop.counter0 }}" value="new"> Новый спортсмен</label>
+                            <label><input type="radio" name="review_{{ forloop.counter0 }}" value="typo"> Опечатка</label>
+                        </div>
+                    </fieldset>
+                {% endfor %}
+            </section>
+        {% endif %}
+        <div class="editor-card">
+            <p>После подтверждения протокол появится в панели. Его можно будет привязать к турниру.</p>
+            <div class="editor-actions">
+                <a class="secondary" href="{% url 'panel:protocols' %}">Отмена</a>
+                <button class="panel-action" type="submit">Подтвердить импорт</button>
+            </div>
+        </div>
+    </form>
+{% elif sheet_names %}
+    <section class="editor-card">
+        <h2>{{ form.cleaned_data.title }}</h2>
+        <p>Книга Excel открыта. Тип турнира — {{ tournament_type.label }}.</p>
+        <p>Рабочие листы · {{ sheet_names|join:", " }}</p>
+        <p class="hint">Для этого формата доступна только проверка книги. Импорт результатов подключён для личных соревнований.</p>
+    </section>
+{% endif %}

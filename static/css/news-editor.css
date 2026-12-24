@@ -171,11 +171,11 @@
     .editor-actions button { flex: 1 1 145px; padding-inline: 8px; }
 }
 
-:is(.calendar-editor, .document-editor) .editor-layout { align-items: start; }
+:is(.calendar-editor, .document-editor, .protocol-editor) .editor-layout { align-items: start; }
 .calendar-editor .event-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 16px; }
 .calendar-editor .event-dates + .hint { margin-top: -10px; }
-:is(.calendar-editor, .document-editor) .cover-zone svg { width: 36px; height: 36px; stroke: currentColor; fill: none; stroke-width: 1.5; }
-:is(.calendar-editor, .document-editor) .cover-zone { grid-template-columns: minmax(0, 1fr); text-align: center; }
+:is(.calendar-editor, .document-editor, .protocol-editor) .cover-zone svg { width: 36px; height: 36px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+:is(.calendar-editor, .document-editor, .protocol-editor) .cover-zone { grid-template-columns: minmax(0, 1fr); text-align: center; }
 .editor-actions a { display: inline-flex; align-items: center; justify-content: center; }
 .year-editor { max-width: 520px; }
 .year-editor .editor-actions { justify-content: flex-end; margin-top: 0; }
@@ -262,4 +262,25 @@ html:has(#document-library[open]) { overflow: hidden; }
     .library-count { width: 100%; }
     .library-page, .library-page nav { gap: 8px; }
     .document-choice { gap: 8px; }
+}
+
+.protocol-editor .cover-zone { overflow-wrap: anywhere; }
+.protocol-editor button:disabled { opacity: .65; cursor: wait; }
+#protocol-check { margin-top: 20px; order: 4; overflow-wrap: anywhere; }
+#protocol-check:not(:has(> *)) { display: none; }
+#protocol-check ul { padding-left: 22px; }
+
+.import-review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; overflow-wrap: anywhere; }
+.import-review .import-division { margin-top: 0; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.import-review .standings-scroll { border-radius: 10px; border: 1px solid var(--line); }
+.import-review .standings h3 { font: bold 18px/1.3 Arial, sans-serif; margin-top: 8px; }
+.import-review .standings tbody th { background: var(--panel-surface); }
+.import-review .standings tbody tr:nth-child(even) :is(td, th) { background: var(--panel-count); }
+.import-review .editor-actions, .review-options { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 16px; }
+.new-players ul { columns: 260px; margin-top: 12px; }
+.new-players li { break-inside: avoid; line-height: 1.6; }
+.import-review legend { margin-bottom: 8px; }
+@media (max-width: 600px) {
+    .import-review .standings th:nth-child(2) { min-width: 7rem; max-width: 9rem; }
+    .import-review .standings :is(th, td) { padding: 10px 7px; }
 }

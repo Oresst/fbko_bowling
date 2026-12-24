@@ -1,0 +1,51 @@
+{% for group in divisions %}
+    <section class="editor-card standings import-division">
+        <h2>{{ group.code.label }} · {{ group.players|length }}</h2>
+        <h3>Квалификация</h3>
+        <div class="standings-scroll" tabindex="0">
+            <table aria-label="{{ group.code.label }} · Квалификация">
+                <thead><tr>
+                    <th>№</th><th>Спортсмен</th><th>Разряд</th>
+                    {% for game in group.players.0.games %}<th>Игра {{ forloop.counter }}</th>{% endfor %}
+                    <th>Сумма</th><th>Среднее</th><th>Место в турнире</th>
+                </tr></thead>
+                <tbody>
+                    {% for player in group.players %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <th scope="row">{{ player.name.last_name }} {{ player.name.first_name }}</th>
+                            <td>{{ player.grade.label }}</td>
+                            {% for score in player.games %}<td>{{ score }}</td>{% endfor %}
+                            <td>{{ player.total }}</td><td>{{ player.average }}</td><td>{{ player.place }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% for stage, matches in group.stages.items %}
+            <h3>{{ stage.label }}</h3>
+            <div class="standings-scroll" tabindex="0">
+                <table aria-label="{{ group.code.label }} · {{ stage.label }}">
+                    <thead><tr>
+                        <th>Матч</th><th>Спортсмен</th><th>Игра</th><th>Ролл-офф</th><th>Исход</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for match in matches %}
+                            {% for side in match %}
+                                <tr>
+                                    <td>{{ forloop.parentloop.counter }}</td>
+                                    <th scope="row">{{ side.player.name.last_name }} {{ side.player.name.first_name }}</th>
+                                    <td>{{ side.pins }}</td>
+                                    <td>{{ side.throws|default:"—" }}</td>
+                                    <td>{% if side.won %}Победа{% else %}<small>Поражение</small>{% endif %}</td>
+                                </tr>
+                            {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endfor %}
+    </section>
+{% empty %}
+    <p>Для этого протокола нет таблиц личных соревнований.</p>
+{% endfor %}

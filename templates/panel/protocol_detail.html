@@ -1,0 +1,14 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% stylesheet 'css/standings.css' %}{% endblock %}
+{% block main %}
+    <div class="editor">
+        <a class="editor-back" href="{% url 'panel:protocols' %}">← Все протоколы</a>
+        <div class="import-review">
+            <h1>{{ title }}</h1>
+            <p>{{ protocol.get_tournament_type_display }} · {{ protocol.created_at|date:"j E Y, H:i" }} · {{ creator }}</p>
+            <p>{% if protocol.tournament %}Турнир · {{ protocol.tournament.title }}{% else %}Протокол свободен для привязки к турниру.{% endif %}</p>
+            {% include 'panel/protocol_tables.html' %}
+        </div>
+    </div>
+{% endblock %}
