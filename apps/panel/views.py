@@ -1,4 +1,5 @@
 import logging
+from datetime import timedelta
 from itertools import groupby
 
 from django.contrib import messages
@@ -21,7 +22,7 @@ from urllib3.exceptions import HTTPError
 from apps.core import content
 from apps.core.documents import catalog
 from apps.core.results import demo_results, result_articles
-from apps.core.models import Calendar, Document, DocumentType, News, Protocol, Tournament, Year
+from apps.core.models import Calendar, Document, DocumentType, News, Protocol, Technical, Tournament, Year
 from apps.core.news import news_blocks
 
 from . import data
@@ -176,6 +177,26 @@ def _list_context(key, rows, params):
     }
 
 
+def _technical_context():
+    snapshot = Technical.objects.filter(pk=1).first()
+    if not snapshot:
+        return {}
+
+    def used(total, free):
+        return round(100 * (total - free) / total, 2) if total else 0
+
+    days, remainder = divmod(snapshot.uptime, 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes = remainder // 60
+    return {
+        'snapshot': snapshot,
+        'stale': timezone.now() - snapshot.updated_at > timedelta(minutes=10),
+        'ram_used': used(snapshot.ram_total, snapshot.ram_available),
+        'disk_used': used(snapshot.disk_total, snapshot.disk_free),
+        'uptime': (f'{days} дн. ' if days else '') + f'{hours} ч {minutes} мин',
+    }
+
+
 def _panel_context(user, key):
     navigation = {name: label for name, (label, _) in SECTIONS.items()}
     if user.is_superuser:
@@ -194,7 +215,7 @@ def _panel_context(user, key):
 def section(request, key):
     context = _panel_context(request.user, key)
     if key == 'technical':
-        context['resources'] = data.RESOURCES
+        context.update(_technical_context())
     else:
         _, get_rows = SECTIONS[key]
         context.update(_list_context(key, get_rows(), request.GET))

@@ -305,7 +305,7 @@ main {
     margin-top: 32px;
 }
 
-.panel-list, .resources > div {
+.panel-list, .resources > div, .resource-details {
     border-radius: 14px;
     border: 1px solid var(--line);
     background: var(--panel-surface);
@@ -441,6 +441,46 @@ main {
 }
 
 .resource-note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    justify-content: space-between;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.resource-note strong {
+    width: 100%;
+    color: var(--label);
+}
+
+.resource-note time {
+    font-weight: bold;
+    white-space: nowrap;
+    color: var(--text);
+}
+
+.resource-details {
+    padding: 0 24px;
+}
+
+.resource-details > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 16px;
+    padding: 18px 0;
+}
+
+.resource-details > div + div {
+    border-top: 1px solid var(--panel-divider);
+}
+
+.resource-details dd {
+    margin: 0;
+}
+
+.resource-details dt {
     color: var(--muted);
 }
 
@@ -458,19 +498,29 @@ main {
 
 .resources > div {
     padding: 24px;
+    display: flex;
+    flex-direction: column;
 }
 
-.resources dt {
+.resources dt, .resource-details dd {
     font-weight: bold;
 }
 
 .resources dd {
+    display: flex;
+    flex-direction: column;
     font: 700 42px/1.2 var(--heading);
-    margin: 16px 0;
+    margin: 16px 0 0;
+    flex: 1;
+}
+
+.resources small {
+    margin-bottom: 16px;
 }
 
 .resources meter {
     display: block;
+    margin-top: auto;
     width: 100%;
     height: 12px;
 }
@@ -623,6 +673,10 @@ main {
 }
 
 @media (max-width: 560px) {
+    .resource-details > div {
+        flex-direction: column;
+    }
+
     .panel-top {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto auto;

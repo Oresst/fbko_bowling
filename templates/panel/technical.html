@@ -1,13 +1,38 @@
 {% extends "panel/base.html" %}
+{% load l10n %}
+{% block extra_head %}<meta http-equiv="refresh" content="300">{% endblock %}
 {% block content %}
-    <p class="resource-note">Демонстрационные показатели. Мониторинг сервера пока не подключён.</p>
-    <dl class="resources">
-        {% for metric in resources %}
+    {% if snapshot %}
+        <div class="resource-note">
+            {% if stale %}<strong role="alert">Данные устарели. Проверьте работу мониторинга.</strong>{% endif %}
+            <span>Последний замер <time datetime="{{ snapshot.updated_at|date:'c' }}">{{ snapshot.updated_at|date:"d.m.Y в H:i:s" }} МСК</time></span>
+            <span>Обновление каждые 5 минут</span>
+        </div>
+        <dl class="resources">
             <div>
-                <dt>{{ metric.name }}</dt>
-                <dd>{{ metric.value }}<small>{{ metric.detail }}</small></dd>
-                <meter min="0" max="100" value="{{ metric.used }}" aria-label="{{ metric.name }} — использовано {{ metric.used }} %"></meter>
+                <dt>Оперативная память</dt>
+                <dd>{{ snapshot.ram_available|filesizeformat }}<small>доступно из {{ snapshot.ram_total|filesizeformat }}</small>
+                    <meter min="0" max="100" value="{{ ram_used|unlocalize }}" aria-label="Занято оперативной памяти"></meter>
+                </dd>
             </div>
-        {% endfor %}
-    </dl>
+            <div>
+                <dt>Диск</dt>
+                <dd>{{ snapshot.disk_free|filesizeformat }}<small>свободно из {{ snapshot.disk_total|filesizeformat }}</small>
+                    <meter min="0" max="100" value="{{ disk_used|unlocalize }}" aria-label="Занято на диске"></meter>
+                </dd>
+            </div>
+            <div>
+                <dt>Процессор</dt>
+                <dd>{{ snapshot.cpu_usage|floatformat:"-2" }} %<small>загрузка за 1 с · логических ядер — {{ snapshot.cpu_cores }}</small>
+                    <meter min="0" max="100" value="{{ snapshot.cpu_usage|unlocalize }}" aria-label="Загрузка процессора"></meter>
+                </dd>
+            </div>
+        </dl>
+        <dl class="resource-details">
+            <div><dt>Время работы сервера</dt><dd>{{ uptime }}</dd></div>
+            <div><dt>Размер базы PostgreSQL</dt><dd>{{ snapshot.database_size|filesizeformat }}</dd></div>
+        </dl>
+    {% else %}
+        <p class="resource-note">Показателей пока нет. Сбор данных выполняется каждые 5 минут.</p>
+    {% endif %}
 {% endblock %}

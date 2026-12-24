@@ -1,0 +1,1 @@
+*/5 * * * * cd /app && /usr/bin/flock -n /run/fbko-monitor.lock /usr/bin/timeout 60 /usr/local/bin/python manage.py collect_metrics

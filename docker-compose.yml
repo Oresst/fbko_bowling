@@ -51,6 +51,27 @@ services:
       minio:
         condition: service_healthy
 
+  monitor:
+    build:
+      context: .
+      target: monitor
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+    environment:
+      <<: *postgres-env
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+    volumes:
+      - ./manage.py:/app/manage.py:ro
+      - ./apps:/app/apps:ro
+      - ./config:/app/config:ro
+
   web:
     build: .
     depends_on:

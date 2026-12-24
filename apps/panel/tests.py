@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -5,7 +6,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.models import Year
+from apps.core.models import Technical, Year
 from apps.core.testing import NewsFixture
 
 from . import data, views
@@ -147,10 +148,33 @@ class PanelTests(NewsFixture):
         self.assertNotContains(filtered, 'id="month-2025-12"')
         self.assertNotContains(self.client.get('/panel/years/'), 'id="month-')
 
-    def test_resource_examples(self):
+    def test_monitoring_before_first_measurement(self):
         response = self.client.get('/panel/technical/')
-        self.assertContains(response, 'Демонстрационные показатели')
+        self.assertContains(response, 'Показателей пока нет')
+        self.assertNotContains(response, '<meter ')
+        self.assertFalse(Technical.objects.exists())
+
+    def test_monitoring_shows_last_sample_and_warns_when_stale(self):
+        snapshot = Technical.objects.create(
+            ram_total=8000, ram_available=3500, disk_total=10000, disk_free=2000,
+            cpu_usage='12.75', cpu_cores=4, uptime=93720, database_size=1048576,
+        )
+        response = self.client.get('/panel/technical/')
+        self.assertContains(response, 'каждые 5 минут')
+        self.assertContains(response, '1 дн. 2 ч 2 мин')
+        self.assertContains(response, 'Размер базы PostgreSQL')
+        self.assertContains(response, '12,75 %')
         self.assertContains(response, '<meter ', count=3)
+        for value in ('56.25', '80.0', '12.75'):
+            self.assertContains(response, f'value="{value}"')
+        self.assertNotContains(response, 'Данные устарели')
+        old = snapshot.updated_at - timedelta(minutes=11)
+        Technical.objects.update(updated_at=old)
+        response = self.client.get('/panel/technical/')
+        self.assertContains(response, 'Данные устарели')
+        self.assertContains(response, timezone.localtime(old).strftime('%d.%m.%Y в %H:%M:%S'))
+        self.assertContains(response, '12,75 %')
+        self.assertEqual(Technical.objects.get().updated_at, old)
 
     def test_staff_footer_and_login_redirect(self):
         self.assertContains(self.client.get('/'), 'href="/panel/">Панель управления</a>')
