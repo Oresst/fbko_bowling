@@ -1,0 +1,41 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<div class="editor delete-editor tournament-publication">
+    <a class="editor-back" href="{% url 'panel:results' %}">← Все результаты</a>
+    <div class="panel-tools"><h1>{{ title }}</h1></div>
+    {% if error %}<p class="editor-alert" role="alert">{{ error }}</p>{% endif %}
+    <form class="editor-card" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="confirm" value="{{ confirmation }}">
+        <div class="field">
+            <h2>{{ item.title }}</h2>
+            <p>{{ item.starts_on|date:"d.m.Y" }}{% if item.starts_on != item.ends_on %} – {{ item.ends_on|date:"d.m.Y" }}{% endif %} · {{ item.venue }}</p>
+            <a class="current-file" href="{{ item.pdf_url }}" target="_blank" rel="noopener">Открыть протокол PDF ↗</a>
+        </div>
+        {% if item.is_published %}
+            <p>Турнир и ссылка на PDF исчезнут со страницы «Результаты». Протокол останется в панели управления.</p>
+            {% if article.is_published %}
+                <p><strong>Новость «{{ article.title }}» тоже будет снята с публикации.</strong></p>
+            {% endif %}
+        {% else %}
+            <p>Турнир и ссылка на PDF появятся на странице «Результаты».</p>
+            {% if article %}
+                <p>К турниру привязана новость «{{ article.title }}». Её можно опубликовать вместе с турниром или оставить в черновиках.</p>
+            {% endif %}
+        {% endif %}
+        <div class="editor-actions">
+            <a class="secondary" href="{% url 'panel:results' %}">Отмена</a>
+            {% if item.is_published %}
+                <button type="submit" class="panel-action" name="action" value="unpublish">Снять с публикации</button>
+            {% elif article %}
+                <button type="submit" class="secondary" name="action" value="publish">Только турнир</button>
+                <button type="submit" class="panel-action" name="action" value="publish_all">Опубликовать с новостью</button>
+            {% else %}
+                <button type="submit" class="panel-action" name="action" value="publish">Опубликовать</button>
+            {% endif %}
+        </div>
+    </form>
+</div>
+{% endblock %}

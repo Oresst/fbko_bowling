@@ -1,5 +1,4 @@
 from calendar import Calendar as MonthCalendar
-from collections import defaultdict
 from itertools import groupby
 
 from django.core.paginator import Paginator
@@ -11,12 +10,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 
-from . import content, protocols
+from . import content
 from .documents import catalog
 from .news import news_blocks
-from .results import demo_results, result_articles, tournament_results
-from .models import Calendar, News, Photo, Year
-from .protocol_data import ARCHIVE_GAMES, ATHLETES
+from .results import DIVISIONS, result_articles, tournament_results
+from .models import Calendar, DivisionCode, Gender, News, Photo, Sportsman, Year
+from .statistics import athlete_season, published_games, seasons, standings
 
 STATISTICS_PAGE_SIZE = 15
 
@@ -171,30 +170,6 @@ def article(request, pk):
     return _render_news(request, 'core/detail.html', context)
 
 
-def report(request, slug):
-    event = next((row for row in demo_results() if row['slug'] == slug), None)
-    if not event:
-        raise Http404
-    year = request.GET.get('year')
-    context = {
-        'event': event, 'item': {**event, 'protocol_title': event['title'], 'category': event['format']},
-        'parent': 'Результаты',
-        'parent_url': reverse('core:results', query={'year': year} if year else None, fragment=slug),
-    }
-    template = 'core/detail.html'
-    if slug in protocols.REPORTS:
-        division = request.GET.get('division')
-        if division not in protocols.DIVISIONS:
-            division = 'men'
-        data = protocols.REPORTS[slug](division)
-        context.update(division=division, divisions=protocols.DIVISIONS,
-                       division_name=protocols.DIVISIONS[division], report=data)
-        template = data['template']
-    elif slug in content.RESULTS:
-        context['standings'] = _standings(slug)
-    return render(request, template, context)
-
-
 def documents(request):
     tab = request.GET.get('tab', 'all')
     if tab not in content.DOCUMENT_TABS:
@@ -214,21 +189,8 @@ def documents(request):
     })
 
 
-def _standings(slug):
-    rows = [
-        {
-            'name': ATHLETES[key].name if key in ATHLETES else key,
-            'slug': key if key in ATHLETES else None,
-            'games': games,
-            'total': sum(games),
-        }
-        for key, *games in content.RESULTS[slug]
-    ]
-    return sorted(rows, key=lambda row: row['total'], reverse=True)
-
-
 def results(request):
-    events = sorted(result_articles(), key=lambda event: event['date'], reverse=True)
+    events = list(result_articles())
     years = sorted({str(event['date'].year) for event in events}, reverse=True)
     filters = QueryDict(mutable=True)
     year = request.GET.get('year')
@@ -242,36 +204,6 @@ def results(request):
     })
 
 
-def _individual_results():
-    for event in demo_results():
-        key = event['slug']
-        if key in protocols.REPORTS:
-            for division in protocols.DIVISIONS:
-                report = protocols.REPORTS[key](division)
-                for slug, (place, games) in protocols.player_results(report).items():
-                    yield event, slug, division, place, games
-        elif key in content.RESULTS:
-            for place, row in enumerate(_standings(key), 1):
-                if row['slug'] and row['games']:
-                    yield event, row['slug'], None, place, list(protocols.numbered_games(row['games']))
-        else:
-            for slug, (place, scores, matches) in ARCHIVE_GAMES.get(key, {}).items():
-                yield event, slug, None, place, [*protocols.numbered_games(scores), *matches]
-
-
-def _year_stats(tournaments):
-    scores = [score for event in tournaments for _, score in event['games']]
-    total = sum(scores)
-    return {
-        'tournament_count': len(tournaments),
-        'total': total,
-        'game_count': len(scores),
-        'average': protocols.average_score(total, len(scores)),
-        'best': max(scores, default=None),
-        'worst': min(scores, default=None),
-    }
-
-
 def _selected_year(request, years):
     year = request.GET.get('year')
     if year in years:
@@ -279,92 +211,52 @@ def _selected_year(request, years):
     return years[0] if years else None
 
 
-def _seasons():
-    seasons = defaultdict(lambda: defaultdict(list))
-    for event, slug, division, place, games in _individual_results():
-        if games:
-            seasons[str(event['date'].year)][slug].append({
-                **event, 'division': division, 'place': place, 'games': games,
-            })
-    return seasons
-
-
-def _statistics_rows(season, division):
-    rows = [
-        {'slug': slug, 'athlete': ATHLETES[slug], **_year_stats(tournaments)}
-        for slug, tournaments in season.items() if ATHLETES[slug].division == division
-    ]
-    rows.sort(key=lambda row: (-row['total'], row['athlete'].name))
-    return rows
-
-
 def statistics(request):
-    seasons = _seasons()
-    years = sorted(seasons, reverse=True)
+    years = seasons(published_games())
     year = _selected_year(request, years)
     division = request.GET.get('division')
-    if division not in protocols.DIVISIONS:
-        division = 'men'
+    if division not in DIVISIONS:
+        division = DivisionCode.MEN
     filters = QueryDict(mutable=True)
     if year:
         filters['year'] = year
     filters['division'] = division
-    rows = _statistics_rows(seasons.get(year, {}), division)
+    rows = standings(year, division)
     paginator = Paginator(rows, STATISTICS_PAGE_SIZE)
     page = paginator.get_page(request.GET.get('page'))
     return render(request, 'core/statistics.html', {
         'years': years,
         'filters': filters,
-        'divisions': protocols.DIVISIONS,
-        'division_name': protocols.DIVISIONS[division],
+        'divisions': DIVISIONS,
+        'division_name': DIVISIONS[division],
         'page_obj': page,
         'page_numbers': paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1),
     })
 
 
-def _athlete_tournaments(events):
-    for event in sorted(events, key=lambda event: event['date'], reverse=True):
-        scores = [score for _, score in event['games']]
-        total = sum(scores)
-        yield {
-            **event, 'best': max(scores), 'total': total,
-            'average': protocols.average_score(total, len(scores)),
-            'url': reverse(
-                'core:report', args=[event['slug']],
-                query={'division': event['division']} if event['division'] else None,
-                fragment='results' if event['has_table'] else None,
-            ),
-        }
-
-
-def athlete(request, slug):
-    if slug not in ATHLETES:
+def athlete(request, pk):
+    games = published_games().filter(member__sportsman_id=pk)
+    years = seasons(games)
+    if not years:
         raise Http404
-    seasons = _seasons()
-    years = sorted((year for year, season in seasons.items() if slug in season), reverse=True)
+    player = get_object_or_404(Sportsman, pk=pk)
     year = _selected_year(request, years)
-    season = seasons.get(year, {})
-    tournaments = list(_athlete_tournaments(season.get(slug, [])))
     from_statistics = request.GET.get('from') == 'statistics'
     parent = 'core:statistics' if from_statistics else 'core:results'
-    parent_query = {'year': year} if year else {}
+    parent_query = {'year': year}
     filters = {'year': year}
     if from_statistics:
         filters['from'] = 'statistics'
-        division = ATHLETES[slug].division
+        division = DivisionCode.MEN if player.gender == Gender.MALE else DivisionCode.WOMEN
         parent_query['division'] = division
-        # После смены года в профиле позиция в таблице может измениться.
-        for index, row in enumerate(_statistics_rows(season, division)):
-            if row['slug'] == slug:
+        for index, row in enumerate(standings(year, division)):
+            if row['athlete_id'] == pk:
                 parent_query['page'] = index // STATISTICS_PAGE_SIZE + 1
                 break
     return render(request, 'core/athlete.html', {
-        'athlete': ATHLETES[slug],
-        'years': years,
-        'filters': filters,
-        'tournaments': tournaments,
-        **_year_stats(tournaments),
+        'athlete': player, 'years': years, 'filters': filters,
+        **athlete_season(games, year),
         'parent': 'Статистика' if from_statistics else 'Результаты',
-        'parent_url': reverse(parent, query=parent_query, fragment=slug if from_statistics else None),
-        'current': ATHLETES[slug].name,
+        'parent_url': reverse(parent, query=parent_query, fragment=f'athlete-{pk}' if from_statistics else None),
+        'current': str(player),
     })

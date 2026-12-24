@@ -1,9 +1,23 @@
 (() => {
     const form = document.querySelector('.calendar-editor');
-    const {starts_on: start, ends_on: end, regulation, regulation_file: file} = form.elements;
+    const {starts_on: start, ends_on: end, regulation} = form.elements;
+    const file = form.querySelector('input[type=file]');
     const name = form.querySelector('#file-name');
     const remove = form.querySelector('.remove-image');
     let previousRegulation = regulation?.value;
+
+    const protocolLink = form.querySelector('#protocol-link');
+    if (protocolLink) {
+        const listUrl = protocolLink.href;
+        const protocol = form.elements.protocol;
+        function updateProtocol() {
+            protocolLink.href = protocol.value
+                ? protocolLink.dataset.detail.replace('/0/', '/' + protocol.value + '/') : listUrl;
+            protocolLink.textContent = protocol.value ? 'Открыть выбранный протокол ↗' : 'Посмотреть протоколы ↗';
+        }
+        protocol.addEventListener('change', updateProtocol);
+        updateProtocol();
+    }
 
     let previousStart = start.value;
     function updateDates() {

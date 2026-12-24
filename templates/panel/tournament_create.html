@@ -1,0 +1,66 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<form class="editor calendar-editor tournament-editor" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <a class="editor-back" href="{% url 'panel:results' %}">← Все результаты</a>
+    <div class="panel-tools">
+        <h1>{{ title }}</h1>
+        <div class="editor-actions">
+            <a class="secondary" href="{% url 'panel:results' %}">Отмена</a>
+            {% if has_protocols %}
+                <button type="submit" class="panel-action">Создать турнир</button>
+            {% else %}
+                <a class="panel-action" href="{% url 'panel:protocol_create' %}">Загрузить протокол</a>
+            {% endif %}
+        </div>
+    </div>
+    {% if form.errors %}
+        <div class="editor-alert" role="alert">
+            <strong>Турнир не создан</strong>
+            {{ form.non_field_errors }}
+            {% if form.pdf.value %}Выберите PDF заново.{% endif %}
+        </div>
+    {% endif %}
+    <fieldset class="editor-layout"{% if not has_protocols %} disabled{% endif %}>
+        <section class="editor-card">
+            <h2>Сведения о турнире</h2>
+            <div class="field">
+                {% if has_protocols %}
+                    <label for="id_protocol">Протокол из Excel <i>*</i></label>
+                    <div class="panel-select">{{ form.protocol }}</div>
+                    <p class="hint">В списке только свободные протоколы. Выбранный протокол определяет формат турнира.</p>
+                    <a class="current-file" id="protocol-link" href="{% url 'panel:protocols' %}" data-detail="{% url 'panel:protocol_detail' 0 %}" target="_blank" rel="noopener">Посмотреть протоколы ↗</a>
+                {% else %}
+                    <strong>Нет свободных протоколов</strong>
+                    <p class="hint">Сначала загрузите Excel и подтвердите импорт. Затем нажмите «Создать турнир» в карточке протокола.</p>
+                {% endif %}
+                {{ form.protocol.errors }}
+            </div>
+            <div class="field">
+                <label for="id_title">Название <i>*</i></label>
+                {{ form.title }}{{ form.title.errors }}
+            </div>
+            {% include 'panel/competition_dates.html' %}
+            <p class="hint">Для однодневного турнира достаточно даты начала. По ней определится год турнира.</p>
+        </section>
+        <section class="editor-card">
+            <h2>Итоговый протокол</h2>
+            <div class="field">
+                <label for="id_pdf">Протокол для сайта <i>*</i></label>
+                <label class="cover-zone">
+                    {% include 'panel/icon.html' with icon='documents' %}
+                    <strong id="file-name">Выбрать файл</strong>
+                    <small>Один документ PDF</small>
+                    {{ form.pdf }}
+                </label>
+                <button class="remove-image" type="button" hidden>Убрать файл</button>
+                {{ form.pdf.errors }}
+            </div>
+            <p class="hint">Турнир сохранится как черновик. После публикации на странице «Результаты» появятся название турнира и PDF.</p>
+        </section>
+    </fieldset>
+</form>
+{% endblock %}
+{% block scripts %}{% script 'js/calendar-editor.js' %}{% endblock %}

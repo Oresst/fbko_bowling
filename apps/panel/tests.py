@@ -36,7 +36,7 @@ class PanelTests(NewsFixture):
                 self.assertContains(response, 'method="post" action="/panel/logout/"', count=1)
                 with self.assertLogs('django.request', level='WARNING'):
                     self.assertEqual(self.client.post(url).status_code, 405)
-                expected = 200 if key in ('news', 'calendar', 'years', 'documents', 'protocols') else 404
+                expected = 200 if key in ('news', 'calendar', 'years', 'documents', 'protocols', 'results') else 404
                 self.assertEqual(self.client.get(url + 'create/').status_code, expected)
 
     def test_panel_news_list_uses_site_records(self):
@@ -133,7 +133,7 @@ class PanelTests(NewsFixture):
         self.assertEqual(len(response.context['rows']), 1)
         results = self.client.get('/panel/results/')
         self.assertNotContains(results, '.xlsx')
-        self.assertContains(results, 'href="/results/team-fives/#results"')
+        self.assertContains(results, 'Записей не найдено')
         self.assertCountEqual(results.context['rows'], self.client.get('/results/').context['tournaments'])
 
     def test_dated_lists_have_separate_months_in_reverse_order(self):
@@ -148,9 +148,6 @@ class PanelTests(NewsFixture):
                 for month, items in groups:
                     self.assertContains(response, f'id="month-{month:%Y-%m}"', count=1)
                     self.assertTrue(all(row['date'].replace(day=1) == month for row in items))
-        filtered = self.client.get('/panel/results/?year=2026')
-        self.assertContains(filtered, 'id="month-2026-12"')
-        self.assertNotContains(filtered, 'id="month-2025-12"')
         self.assertNotContains(self.client.get('/panel/years/'), 'id="month-')
 
     def test_monitoring_before_first_measurement(self):

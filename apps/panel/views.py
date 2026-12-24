@@ -29,7 +29,9 @@ from apps.core.models import Calendar, Document, DocumentType, News, NewsDocumen
 from apps.core.news import news_blocks
 
 from . import data
-from .forms import CalendarForm, CategoryCreateForm, DocumentForm, NewsForm, ProtocolCreateForm, YearCreateForm
+from .forms import (
+    CalendarForm, CategoryCreateForm, DocumentForm, NewsForm, ProtocolCreateForm, TournamentCreateForm, YearCreateForm,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -132,12 +134,13 @@ SECTIONS = {
     'years': ('Годы', _years),
     'calendar': ('Календарь', _calendar),
     'protocols': ('Протоколы', _protocols),
-    'results': ('Результаты', result_articles),
+    'results': ('Результаты', lambda: result_articles(include_drafts=True)),
     'technical': ('Технический', None),
 }
 
 PUBLICATION_LABELS = {
     'news': {'published': 'Опубликована', 'draft': 'Не опубликована'},
+    'results': {'published': 'Опубликован', 'draft': 'Не опубликован'},
     'protocols': {'free': 'Свободен', 'published': 'Опубликован', 'draft': 'Не опубликован'},
 }
 
@@ -151,16 +154,13 @@ def _status(row):
 
 
 def _matches_search(row, publication, words):
-    item = row.get('event', row)
-    fields = [item.get(key, '') for key in ('title', 'tag', 'creator', 'editor', 'group_title', 'format', 'city', 'venue')]
+    fields = [row.get(key, '') for key in ('title', 'tag', 'creator', 'editor', 'group_title', 'format', 'city', 'venue')]
     fields.append(row['date'].strftime('%d.%m.%Y'))
-    if 'event' in row:
-        fields.append(item['date'].strftime('%d.%m.%Y'))
     if publication:
         fields.append(publication[_status(row)])
     if row.get('status') and row.get('tournament'):
         fields.append(row['tournament'].title)
-    if row.get('protocol'):
+    if row.get('pdf_url'):
         fields.append('PDF')
     text = _normalize(' '.join(filter(None, fields)))
     return all(word in text for word in words)
@@ -450,6 +450,71 @@ def protocol_detail(request, pk):
     return render(request, 'panel/protocol_detail.html', {
         **_panel_context(request.user, 'protocols'), 'title': str(protocol), 'protocol': protocol,
         'creator': _display_name(protocol.created_by), 'divisions': saved_divisions(protocol),
+    })
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+def tournament_create(request):
+    form = TournamentCreateForm(
+        request.POST if request.method == 'POST' else None, request.FILES or None,
+        initial={'protocol': request.GET.get('protocol')},
+    )
+    if request.method == 'POST' and form.is_valid():
+        try:
+            item = form.save(request.user)
+        except ValidationError as error:
+            form.add_error(None, error.messages)
+        except IntegrityError:
+            logger.exception('Конфликт при создании турнира')
+            form.add_error(None, 'Не удалось создать турнир. Проверьте доступность протокола.')
+        except (MinioException, HTTPError, OSError):
+            logger.exception('Не удалось загрузить PDF турнира')
+            form.add_error(None, 'Не удалось загрузить PDF. Повторите попытку.')
+        else:
+            messages.success(request, f'Турнир «{item.title}» создан. Для показа на сайте опубликуйте его.')
+            return redirect('panel:results')
+    return render(request, 'panel/tournament_create.html', {
+        **_panel_context(request.user, 'results'), 'title': 'Создание турнира', 'form': form,
+        'has_protocols': form.fields['protocol'].queryset.exists(),
+    })
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+@transaction.atomic
+def tournament_publication(request, pk):
+    submitted = request.method == 'POST'
+    item = get_object_or_404(Tournament.objects.select_for_update() if submitted else Tournament, pk=pk)
+    news = News.objects.filter(tournament=item)
+    article = (news.select_for_update() if submitted else news).first()
+    state = (item.pk, item.updated_at, item.is_published, article and (article.pk, article.updated_at, article.is_published))
+    confirmation = Signer(salt='panel.tournament_publication').signature(str(state))
+    error = None
+    if submitted:
+        action = request.POST.get('action')
+        if request.POST.get('confirm') != confirmation:
+            error = 'Данные изменились. Проверьте турнир и связанную новость ещё раз.'
+        elif item.is_published and action == 'unpublish':
+            item.unpublish(request.user)
+            messages.success(request, f'Турнир «{item.title}» снят с публикации.')
+            return redirect('panel:results')
+        elif not item.is_published and (action == 'publish' or (action == 'publish_all' and article)):
+            try:
+                item.publish(request.user, publish_news=action == 'publish_all')
+            except ValidationError as exc:
+                error = ' '.join(exc.messages)
+            else:
+                messages.success(request, f'Турнир «{item.title}» опубликован.')
+                return redirect('panel:results')
+        else:
+            return HttpResponseBadRequest()
+    return render(request, 'panel/tournament_publication.html', {
+        **_panel_context(request.user, 'results'),
+        'title': 'Снятие турнира с публикации' if item.is_published else 'Публикация турнира',
+        'item': item, 'article': article, 'confirmation': confirmation, 'error': error,
     })
 
 

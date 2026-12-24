@@ -17,7 +17,7 @@ from python_calamine import CalamineError, CalamineWorkbook, PasswordError, Shee
 from apps.core import storage
 from apps.core.singles import read_singles
 from apps.core.models import (
-    Calendar, Category, CoverTemplate, Document, DocumentType, News, Photo, Tournament, TournamentType, Year,
+    Calendar, Category, CoverTemplate, Document, DocumentType, News, Photo, Protocol, Tournament, TournamentType, Year,
 )
 
 
@@ -92,8 +92,9 @@ class ProtocolCreateForm(forms.Form):
                                       'aria-describedby': 'protocol-title-hint'}),
     )
     tournament_type = forms.TypedChoiceField(
-        label='Тип турнира', choices=[('', 'Выберите тип турнира'), *TournamentType.choices],
-        coerce=TournamentType,
+        label='Тип турнира', choices=[(TournamentType.SINGLES, TournamentType.SINGLES.label)],
+        initial=TournamentType.SINGLES, coerce=TournamentType,
+        error_messages={'invalid_choice': 'Пока доступны только личные соревнования.'},
     )
     file = forms.FileField(
         label='Файл Excel', widget=forms.FileInput(attrs={'accept': '.xlsx,.xls'}),
@@ -182,12 +183,8 @@ class DocumentForm(forms.ModelForm):
         return document
 
 
-class CalendarForm(forms.ModelForm):
-    regulation_file = PDFField(required=False)
-
+class CompetitionForm(forms.ModelForm):
     class Meta:
-        model = Calendar
-        fields = ['title', 'tournament_type', 'venue', 'starts_on', 'ends_on', 'regulation']
         widgets = {
             'title': forms.TextInput(attrs={'placeholder': 'Например, Кубок Калужской области'}),
             'venue': forms.TextInput(attrs={'placeholder': 'Город и название клуба'}),
@@ -198,11 +195,6 @@ class CalendarForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['ends_on'].required = False
-        self.fields['tournament_type'].choices = [('', 'Выберите формат'), *TournamentType.choices]
-        regulation = self.fields['regulation']
-        regulation.empty_label = 'Без регламента'
-        regulation.queryset = regulation.queryset.select_related('year').order_by('-year__year', 'title')
-        regulation.label_from_instance = lambda doc: f'{doc.title} · {doc.year}'
 
     def clean(self):
         data = super().clean()
@@ -212,6 +204,66 @@ class CalendarForm(forms.ModelForm):
                 data['ends_on'] = start
             elif data['ends_on'] < start:
                 self.add_error('ends_on', 'Дата окончания не может быть раньше даты начала.')
+        return data
+
+
+class TournamentCreateForm(CompetitionForm):
+    protocol = forms.ModelChoiceField(
+        queryset=Protocol.objects.available().order_by('-created_at', '-pk'),
+        empty_label='Выберите свободный протокол',
+        error_messages={'invalid_choice': 'Протокол отсутствует или уже привязан к другому турниру.'},
+    )
+    pdf = PDFField(max_length=255)
+
+    class Meta(CompetitionForm.Meta):
+        model = Tournament
+        fields = ['title', 'venue', 'starts_on', 'ends_on', 'protocol', 'pdf']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['protocol'].label_from_instance = self.protocol_label
+
+    @staticmethod
+    def protocol_label(protocol):
+        date = timezone.localdate(protocol.created_at)
+        return f'{protocol.title or "Протокол"} · {protocol.get_tournament_type_display()} · {date:%d.%m.%Y} · № {protocol.pk}'
+
+    def save(self, user):
+        data = self.cleaned_data
+        audit = {'created_by': user, 'updated_by': user}
+        pdf = data['pdf']
+        year = data['starts_on'].year
+        with ExitStack() as cleanup:
+            key = storage.upload_protocol(pdf, year=year)
+            cleanup.callback(storage.remove, settings.MINIO_DOCUMENT_BUCKET, key)
+            with transaction.atomic():
+                season, _ = Year.objects.get_or_create(year=year, defaults=audit)
+                tournament = Tournament.create_with_protocol(
+                    protocol_id=data['protocol'].pk, year=season, title=data['title'], venue=data['venue'],
+                    starts_on=data['starts_on'], ends_on=data['ends_on'], pdf_object_key=key,
+                    pdf_original_name=pdf.name, pdf_size=pdf.size, **audit,
+                )
+            cleanup.pop_all()
+        return tournament
+
+
+class CalendarForm(CompetitionForm):
+    regulation_file = PDFField(required=False)
+
+    class Meta(CompetitionForm.Meta):
+        model = Calendar
+        fields = ['title', 'tournament_type', 'venue', 'starts_on', 'ends_on', 'regulation']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['tournament_type'].choices = [('', 'Выберите формат'), *TournamentType.choices]
+        regulation = self.fields['regulation']
+        regulation.empty_label = 'Без регламента'
+        regulation.queryset = regulation.queryset.select_related('year').order_by('-year__year', 'title')
+        regulation.label_from_instance = lambda doc: f'{doc.title} · {doc.year}'
+
+    def clean(self):
+        data = super().clean()
         if data.get('regulation') and data.get('regulation_file'):
             self.add_error('regulation_file', 'Выберите один регламент из списка или загрузите PDF.')
         return data

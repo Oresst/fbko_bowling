@@ -762,8 +762,8 @@ main {
     padding: 14px 20px;
     margin-bottom: 20px;
 }
-.publication-form button { margin-top: 6px; font-size: 13px; font-weight: bold; color: var(--label); }
-.publication-form button:hover { text-decoration: underline; }
+.publication-form :is(button, a) { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: bold; color: var(--label); }
+.publication-form :is(button, a):hover { text-decoration: underline; }
 @media (max-width: 800px) {
     .panel-list td:has(.publication-form) { flex-wrap: wrap; }
     .publication-form { width: 100%; text-align: right; }

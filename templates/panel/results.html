@@ -1,16 +1,30 @@
 {% extends "panel/base.html" %}
-{% load static %}
+{% block actions %}
+    <a class="panel-action" href="{% url 'panel:tournament_create' %}"><span aria-hidden="true">＋</span> Создать турнир</a>
+{% endblock %}
 {% block columns %}
-    <th scope="col">Турнир</th><th scope="col">Город</th><th scope="col">Дата</th><th scope="col">Протокол</th>
+    <th scope="col">Турнир</th><th scope="col">Дата</th><th scope="col">Протокол</th><th scope="col">Статус</th>
 {% endblock %}
 {% block row %}
-    <tr>
+    <tr data-status="{% if row.published %}published{% else %}draft{% endif %}">
         <th scope="row">
-            <a href="{{ row.url }}{% if row.has_table %}#results{% endif %}">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
-            <small>{{ row.format }}</small>
+            {% if row.published %}
+                <a href="{{ row.url }}{% if row.has_table %}#results{% endif %}">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
+            {% else %}
+                {{ row.title }}
+            {% endif %}
+            <small>{{ row.format }} · {{ row.city }}</small>
         </th>
-        <td data-label="Город">{{ row.city }}</td>
-        <td data-label="Дата">{{ row.date|date:"d.m.Y" }}</td>
-        <td data-label="Протокол">{% if row.protocol or row.pdf_url %}<a href="{% if row.pdf_url %}{{ row.pdf_url }}{% else %}{% static row.protocol %}{% endif %}" target="_blank" rel="noopener" aria-label="Открыть PDF «{{ row.title }}»">PDF {% include 'panel/icon.html' with icon='external' %}</a>{% else %}—{% endif %}</td>
+        <td data-label="Дата">{{ row.date|date:"d.m.Y" }}{% if row.ends_on and row.ends_on != row.date %} – {{ row.ends_on|date:"d.m.Y" }}{% endif %}</td>
+        <td data-label="Протокол">
+            <a href="{% url 'panel:protocol_detail' row.protocol_id %}">Таблицы</a> ·
+            <a href="{{ row.pdf_url }}" target="_blank" rel="noopener" aria-label="Открыть PDF «{{ row.title }}»">PDF {% include 'panel/icon.html' with icon='external' %}</a>
+        </td>
+        <td data-label="Статус">
+            <span class="status">{% if row.published %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span>
+            <div class="publication-form">
+                <a href="{% url 'panel:tournament_publication' row.id %}">{% if row.published %}Снять с публикации{% else %}Опубликовать{% endif %}</a>
+            </div>
+        </td>
     </tr>
 {% endblock %}

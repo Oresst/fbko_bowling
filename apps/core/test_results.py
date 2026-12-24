@@ -1,0 +1,164 @@
+from datetime import date
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import (
+    Category, CoverTemplate, Division, DivisionCode, Game, Gender, Grade, Member, News, Outcome, Protocol,
+    Sportsman, Stage, StageCode, StageResult, Tournament, TournamentType, Year,
+)
+
+
+class TournamentResultsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = get_user_model().objects.create_user('editor', is_staff=True)
+        cls.audit = {'created_by': cls.staff, 'updated_by': cls.staff}
+        cls.player = Sportsman.objects.create(first_name='Ирина', last_name='Котова', gender=Gender.FEMALE, grade=Grade.KMS)
+        cls.profile = reverse('core:athlete', args=[cls.player.pk])
+
+    def protocol(self, kind=TournamentType.SINGLES):
+        protocol = Protocol.objects.create(created_by=self.staff, tournament_type=kind, title='Название для панели')
+        for code in DivisionCode:
+            group = Division.objects.create(protocol=protocol, div=code)
+            Stage.objects.create(division=group, code=StageCode.QUALIFICATION)
+        return protocol
+
+    def play(self, protocol, scores, *, person=None, number=1, final=None):
+        person = person or self.player
+        code = DivisionCode.WOMEN if person.gender == Gender.FEMALE else DivisionCode.MEN
+        division = protocol.divisions.get(div=code)
+        member = Member.objects.create(division=division, sportsman=person, result_no=number, slot=1)
+        result = StageResult.objects.create(
+            stage=division.stages.get(code=StageCode.QUALIFICATION), result_no=number,
+            official_total=sum(scores), final_place=number if final is None else None,
+        )
+        Game.objects.bulk_create([
+            Game(member=member, stage_result=result, game_no=n, pins=score) for n, score in enumerate(scores, 1)
+        ])
+        if final is not None:
+            result = StageResult.objects.create(
+                stage=Stage.objects.create(division=division, code=StageCode.FINAL), result_no=number,
+                match_no=1, side=1, outcome=Outcome.WON, rolof=[10, 9], official_total=final, final_place=1,
+            )
+            Game.objects.create(member=member, stage_result=result, game_no=1, pins=final)
+
+    def tournament(self, day, *, protocol=None, published=True):
+        protocol = protocol or self.protocol()
+        year, _ = Year.objects.get_or_create(year=day.year, defaults=self.audit)
+        item = Tournament.create_with_protocol(
+            protocol_id=protocol.pk, year=year, title=f'Кубок {day}', starts_on=day, ends_on=day,
+            venue='Калуга', pdf_object_key=f'protocol/{year}/{protocol.pk}.pdf',
+            pdf_original_name='Итоги.pdf', pdf_size=500, **self.audit,
+        )
+        if published:
+            item.publish(self.staff, publish_news=False)
+        return item
+
+    def test_empty_database_and_removed_demo_urls(self):
+        self.assertContains(self.client.get('/results/'), 'Результаты соревнований пока не опубликованы.')
+        self.assertContains(self.client.get('/statistics/'), 'Статистика спортсменов пока не опубликована.')
+        self.assertEqual(self.client.get(self.profile).status_code, 404)
+        self.assertEqual(self.client.get('/results/team-fives/').status_code, 404)
+        self.assertIsNone(finders.find('protocols/team-fives.pdf'))
+        self.assertIsNotNone(finders.find('protocols/FBKO-Singles.xlsx'))
+        self.client.force_login(self.staff)
+        for path in ('/panel/results/', '/panel/protocols/'):
+            self.assertContains(self.client.get(path), 'Записей не найдено')
+
+    def test_grouping_and_pdf_without_news(self):
+        dates = [date(2028, 2, 1), date(2028, 1, 27), date(2028, 1, 2), date(2027, 12, 9)]
+        events = [self.tournament(day) for day in dates]
+        with self.assertNumQueries(1):
+            page = self.client.get('/results/')
+        self.assertEqual([row['date'] for row in page.context['tournaments']], dates)
+        self.assertContains(page, 'id="month-2028-01"', count=1)
+        self.assertContains(page, events[0].pdf_url, count=3)
+        self.assertNotContains(page, 'Название для панели')
+        filtered = self.client.get('/results/?year=2027')
+        self.assertContains(filtered, events[-1].title)
+        self.assertNotContains(filtered, events[0].pdf_url)
+        self.client.force_login(self.staff)
+        panel = self.client.get('/panel/results/?year=2028&q=PDF')
+        self.assertContains(panel, 'id="month-2028-01"', count=1)
+        self.assertNotContains(panel, 'id="month-2027-12"')
+
+    def test_publication_controls_visibility_in_results_and_statistics(self):
+        protocol = self.protocol()
+        self.play(protocol, [150, 190, 220, 200, 170, 240])
+        self.assertEqual(self.client.get(self.profile).status_code, 404)
+        event = self.tournament(date(2028, 5, 3), protocol=protocol, published=False)
+        self.assertNotContains(self.client.get('/results/'), event.title)
+        self.assertEqual(self.client.get(self.profile).status_code, 404)
+        event.publish(self.staff, publish_news=False)
+        self.assertContains(self.client.get(self.profile), event.pdf_url)
+        event.unpublish(self.staff)
+        self.assertNotContains(self.client.get('/results/'), event.pdf_url)
+        self.assertContains(self.client.get('/statistics/'), 'Статистика спортсменов пока не опубликована.')
+        self.assertEqual(self.client.get(self.profile).status_code, 404)
+
+    def test_news_links_preserve_year_and_division(self):
+        protocol = self.protocol()
+        self.play(protocol, [200]*6)
+        item = self.tournament(date(2025, 9, 8), protocol=protocol)
+        article = News.objects.create(
+            title='Обзор соревнований', tournament=item,
+            category=Category.objects.create(name='Спорт', **self.audit),
+            cover_template=CoverTemplate.objects.create(name='Обложка', object_key='ball.jpg', **self.audit),
+            **self.audit,
+        )
+        path = reverse('core:article', args=[article.pk])
+        self.assertNotContains(self.client.get('/results/'), path)
+        article.publish(self.staff)
+        results = self.client.get('/results/?year=2025')
+        self.assertContains(results, f'{path}?from=results&amp;year=2025#results')
+        response = self.client.get(path, {'year': '2025', 'from': 'results', 'division': 'women'})
+        self.assertContains(response, f'/results/?year=2025#tournament-{item.pk}')
+        self.assertContains(response, self.profile + '?year=2025')
+        self.assertContains(response, item.pdf_url, count=2)
+        self.assertContains(response, '1200')
+        self.assertContains(self.client.get(self.profile), path + '?division=women#results')
+        article.unpublish(self.staff)
+        self.assertContains(self.client.get(self.profile), item.pdf_url)
+
+    def test_statistics_count_personal_games_without_rolloffs_or_fives(self):
+        singles, doubles = self.protocol(), self.protocol(TournamentType.DOUBLES)
+        self.play(singles, [100, 220, 200, 140, 150, 160], final=220)
+        self.play(doubles, [160]*6)
+        self.tournament(date(2027, 2, 1), protocol=singles)
+        self.tournament(date(2027, 6, 1), protocol=doubles)
+        self.tournament(date(2028, 1, 1), protocol=self.protocol(TournamentType.FIVES))
+        archive = self.protocol()
+        self.play(archive, [180]*6)
+        self.tournament(date(2026, 3, 2), protocol=archive)
+        page = self.client.get('/statistics/?division=women')
+        self.assertEqual(page.context['years'], ['2027', '2026'])
+        self.assertContains(page, 'Ирина Котова')
+        self.assertContains(page, 'КМС')
+        row = page.context['page_obj'][0]
+        self.assertEqual((row['game_count'], row['total'], row['tournament_count']), (13, 2150, 2))
+        self.assertEqual((row['best'], row['worst'], row['average']), (220, 100, Decimal('165.4')))
+        self.assertNotContains(self.client.get('/statistics/'), 'Ирина Котова')
+        profile = self.client.get(self.profile)
+        self.assertEqual(profile.context['total'], 2150)
+        self.assertEqual(profile.context['tournaments'][1]['place'], 1)
+        self.assertEqual(profile.context['tournaments'][1]['games'][-1], ('Финал', 220))
+        self.assertEqual(self.client.get(self.profile, {'year': '2026'}).context['total'], 1080)
+
+    def test_pagination_and_profile_return(self):
+        protocol = self.protocol()
+        self.play(protocol, [100]*6)
+        for n in range(2, 17):
+            person = Sportsman.objects.create(first_name='Участница', last_name=str(n), gender=Gender.FEMALE)
+            self.play(protocol, [100+n]*6, person=person, number=n)
+        self.tournament(date(2029, 9, 8), protocol=protocol)
+        page = self.client.get('/statistics/?year=2029&division=women')
+        self.assertEqual(len(page.context['page_obj']), 15)
+        self.assertEqual(page.context['page_obj'][0]['total'], 696)
+        second = self.client.get('/statistics/?year=2029&division=women&page=2')
+        self.assertContains(second, self.profile + '?year=2029&amp;from=statistics')
+        profile = self.client.get(self.profile, {'from': 'statistics'})
+        self.assertContains(profile, f'/statistics/?year=2029&amp;division=women&amp;page=2#athlete-{self.player.pk}')

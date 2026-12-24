@@ -34,20 +34,7 @@
                 <div class="panel-select">{{ form.tournament_type }}</div>
                 {{ form.tournament_type.errors }}
             </div>
-            <div class="field">
-                <label for="id_venue">Место проведения <i>*</i></label>
-                {{ form.venue }}{{ form.venue.errors }}
-            </div>
-            <div class="event-dates">
-                <div class="field">
-                    <label for="id_starts_on">Дата начала <i>*</i></label>
-                    {{ form.starts_on }}{{ form.starts_on.errors }}
-                </div>
-                <div class="field">
-                    <label for="id_ends_on">Дата окончания</label>
-                    {{ form.ends_on }}{{ form.ends_on.errors }}
-                </div>
-            </div>
+            {% include 'panel/competition_dates.html' %}
             <p class="hint">Для однодневного турнира достаточно даты начала. По ней определится и год события.</p>
         </section>
         <div class="editor-column">

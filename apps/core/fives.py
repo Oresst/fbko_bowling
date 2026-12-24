@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_HALF_UP
 from itertools import combinations
 
-from .protocol_data import ATHLETES, FIVES
+from .models import DivisionCode, Gender
 
 
 @dataclass(eq=False)
@@ -38,15 +38,16 @@ def _record(team, opponent, games, against):
 
 def qualify(division, rosters, tours):
     """Номера составов в исходном протоколе начинаются с единицы."""
+    gender = {DivisionCode.MEN: Gender.MALE, DivisionCode.WOMEN: Gender.FEMALE}[division]
     teams = {}
     seen = set()
     for number, roster in enumerate(rosters, 1):
         if len(set(roster)) != 5 or len(roster) != 5 or seen.intersection(roster):
             raise ValueError('В каждой пятёрке должно быть пять разных игроков без замен между составами.')
-        if any(ATHLETES[slug].division != division for slug in roster):
+        if any(player.gender != gender for player in roster):
             raise ValueError('Игроки должны принадлежать к одному зачёту.')
         seen.update(roster)
-        teams[number] = Team([{'slug': slug, 'name': ATHLETES[slug].name} for slug in roster])
+        teams[number] = Team(list(roster))
 
     if len(teams) < 2:
         raise ValueError('Для кругового этапа нужны минимум две пятёрки.')
@@ -135,18 +136,8 @@ def playoff(left, right, left_games, right_games, rolloff=None, game_rolloffs=(N
     return {'sides': sides, 'winner': winner['entry'], 'rolloff': rolloff is not None}
 
 
-def fives(division='men'):
-    data = FIVES[division]
-    rows = qualify(division, data['rosters'], data['tours'])
-    report = {
-        'template': 'core/results/fives.html', 'team_only': True, 'rows': rows,
-        'rounds': [], 'cutoff': 0, 'champion': rows[0],
-        'no_playoffs': [key for key, group in FIVES.items() if len(group['rosters']) < 4],
-    }
-    if len(rows) >= 4:
-        first, second, decider = data['playoffs']
-        semis = [playoff(rows[0], rows[3], *first), playoff(rows[1], rows[2], *second)]
-        final = playoff(semis[0]['winner'], semis[1]['winner'], *decider)
-        report.update(cutoff=4, rounds=[('1/2 финала', semis), ('Финал', [final])],
-                      final=final, champion=final['winner'])
-    return report
+def playoffs(rows, first, second, decider):
+    """Полуфиналы и финал для четырёх лучших пятёрок квалификации."""
+    semis = [playoff(rows[0], rows[3], *first), playoff(rows[1], rows[2], *second)]
+    final = playoff(semis[0]['winner'], semis[1]['winner'], *decider)
+    return semis, final

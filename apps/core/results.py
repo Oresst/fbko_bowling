@@ -1,37 +1,23 @@
-"""Демонстрационные протоколы и опубликованные турниры."""
+"""Результаты турниров и таблицы из подтверждённых протоколов."""
 
 from collections import Counter
-from datetime import date
 
 from django.urls import reverse
 
-from . import content, protocols
-from .models import StageCode, Tournament
+from .models import DivisionCode, StageCode, Tournament
+
+DIVISIONS = dict(DivisionCode.choices)
 
 
-def demo_results():
-    for event in content.DEMO_REPORTS:
-        key = event['slug']
-        if key in protocols.REPORTS or key in content.RESULTS:
-            yield {**event, 'protocol': f'protocols/{key}.pdf', 'has_table': True}
-    for key, title, day, city, kind in [
-        ('summer-league', 'Летняя клубная лига', date(2025, 8, 23), 'Калуга', 'Командный зачёт'),
-        ('regional-final-2024', 'Финал Кубка области', date(2024, 12, 8), 'Калуга', 'Личный зачёт'),
-        ('student-league', 'Студенческий турнир', date(2024, 5, 19), 'Обнинск', 'Командный зачёт'),
-    ]:
-        yield {
-            'slug': key, 'title': title, 'date': day, 'city': city, 'format': kind,
-            'protocol': f'protocols/{key}.pdf', 'has_table': False,
-        }
-
-
-def result_articles():
-    for event in demo_results():
-        yield {**event, 'url': reverse('core:report', args=[event['slug']])}
-    for event in Tournament.objects.filter(is_published=True).select_related('protocol', 'news'):
+def result_articles(*, include_drafts=False):
+    events = Tournament.objects.select_related('protocol', 'news').order_by('-starts_on', '-pk')
+    if not include_drafts:
+        events = events.filter(is_published=True)
+    for event in events:
         article = getattr(event, 'news', None)
         published = article and article.is_published
         yield {
+            'id': event.pk, 'protocol_id': event.protocol.pk, 'published': event.is_published, 'ends_on': event.ends_on,
             'slug': f'tournament-{event.pk}', 'title': event.title, 'date': event.starts_on,
             'city': event.venue, 'format': event.protocol.get_tournament_type_display(),
             'pdf_url': event.pdf_url, 'has_table': bool(published),
@@ -41,12 +27,12 @@ def result_articles():
 
 def tournament_results(tournament, division):
     """Таблицы связанного протокола по реальным составам и результатам."""
-    if division not in protocols.DIVISIONS:
-        division = 'men'
+    if division not in DIVISIONS:
+        division = DivisionCode.MEN
     group = tournament.protocol.divisions.get(div=division)
     names = {}
     for member in group.members.select_related('sportsman').order_by('slot'):
-        names.setdefault(member.result_no, []).append(str(member.sportsman))
+        names.setdefault(member.result_no, []).append(member.sportsman)
     stages = {stage.code: stage for stage in group.stages.prefetch_related(
         'results__games', 'results__team_rounds',
     )}
@@ -84,4 +70,4 @@ def tournament_results(tournament, division):
             rows.sort(key=lambda row: (row['result'].match_no, row['result'].side))
         if rows:
             tables.append({'label': code.label, 'rows': rows, 'qualification': code == StageCode.QUALIFICATION})
-    return {'division': division, 'divisions': protocols.DIVISIONS, 'tables': tables}
+    return {'division': division, 'divisions': DIVISIONS, 'tables': tables}

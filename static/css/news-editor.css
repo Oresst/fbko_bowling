@@ -284,3 +284,12 @@ html:has(#document-library[open]) { overflow: hidden; }
     .import-review .standings th:nth-child(2) { min-width: 7rem; max-width: 9rem; }
     .import-review .standings :is(th, td) { padding: 10px 7px; }
 }
+
+.tournament-editor .cover-zone { overflow-wrap: anywhere; }
+.tournament-editor select { text-overflow: ellipsis; }
+.tournament-editor fieldset:disabled :is(input, .cover-zone) { opacity: .6; cursor: not-allowed; }
+.tournament-editor fieldset:disabled .cover-zone input { opacity: 0; }
+@media (max-width: 830px) {
+    .tournament-editor:has(fieldset:disabled) .editor-actions { order: 0; margin: 0 0 18px; }
+}
+.tournament-publication .editor-actions { flex-wrap: wrap; }

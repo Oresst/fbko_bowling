@@ -44,11 +44,11 @@
             </thead>
             <tbody>
                 {% for row in page_obj %}
-                    <tr id="{{ row.slug }}">
+                    <tr id="athlete-{{ row.athlete_id }}">
                         <td class="position">{{ page_obj.start_index|add:forloop.counter0 }}</td>
                         <th scope="row">
-                            <a class="athlete-link" href="{% url 'core:athlete' row.slug %}?year={{ filters.year }}&amp;from=statistics">{{ row.athlete.name }}</a>
-                            {% if row.athlete.grade %}<span>{{ row.athlete.grade }}</span>{% endif %}
+                            <a class="athlete-link" href="{% url 'core:athlete' row.athlete_id %}?year={{ filters.year }}&amp;from=statistics">{{ row.first_name }} {{ row.last_name }}</a>
+                            {% if row.grade %}<span>{{ row.grade }}</span>{% endif %}
                         </th>
                         <td data-label="Турниры">{{ row.tournament_count }}</td>
                         <td data-label="Игры">{{ row.game_count }}</td>

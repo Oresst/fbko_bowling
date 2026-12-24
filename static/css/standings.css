@@ -7,10 +7,6 @@
     color: var(--text);
 }
 
-.standings-header {
-    margin-bottom: 16px;
-}
-
 .standings-scroll {
     overflow: auto;
     max-height: 65vh;

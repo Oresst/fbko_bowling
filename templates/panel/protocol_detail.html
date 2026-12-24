@@ -5,7 +5,12 @@
     <div class="editor">
         <a class="editor-back" href="{% url 'panel:protocols' %}">← Все протоколы</a>
         <div class="import-review">
-            <h1>{{ title }}</h1>
+            <div class="panel-tools">
+                <h1>{{ title }}</h1>
+                {% if not protocol.tournament_id %}
+                    <a class="panel-action" href="{% url 'panel:tournament_create' %}?protocol={{ protocol.pk }}">Создать турнир</a>
+                {% endif %}
+            </div>
             <p>{{ protocol.get_tournament_type_display }} · {{ protocol.created_at|date:"j E Y, H:i" }} · {{ creator }}</p>
             <p>{% if protocol.tournament %}Турнир · {{ protocol.tournament.title }}{% else %}Протокол свободен для привязки к турниру.{% endif %}</p>
             {% include 'panel/protocol_tables.html' %}

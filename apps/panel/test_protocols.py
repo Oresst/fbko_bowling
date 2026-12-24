@@ -73,8 +73,9 @@ class ProtocolCreateTests(TestCase):
         self.assertContains(page, 'enctype="multipart/form-data"')
         self.assertContains(page, 'accept=".xlsx,.xls"')
         self.assertNotContains(page, 'Проверьте данные протокола')
-        for label in TournamentType.labels:
-            self.assertContains(page, label)
+        self.assertContains(page, '<option value="singles" selected>Личные</option>', html=True)
+        for kind in (TournamentType.DOUBLES, TournamentType.TRIPLES, TournamentType.FIVES):
+            self.assertNotContains(page, f'<option value="{kind}"')
 
     def test_singles_template(self):
         path = 'protocols/FBKO-Singles.xlsx'
@@ -85,16 +86,12 @@ class ProtocolCreateTests(TestCase):
         self.assertNotContains(response, 'Подтвердить импорт')
 
     @patch('apps.core.storage._client')
-    def test_real_workbook_check_without_persistence(self, storage):
+    def test_only_singles_available_for_import(self, storage):
         for kind in (TournamentType.DOUBLES, TournamentType.TRIPLES, TournamentType.FIVES):
             page = self.client.post(self.url, self.data | {'tournament_type': kind, 'file': workbook()},
                                     HTTP_X_REQUESTED_WITH='XMLHttpRequest')
-            self.assertContains(page, 'Книга Excel открыта')
-            self.assertContains(page, self.data['title'])
-            self.assertContains(page, kind.label)
-            self.assertContains(page, 'Мужчины')
-            self.assertContains(page, 'Женщины')
-            self.assertNotContains(page, 'Кубок.XLSX')
+            self.assertContains(page, 'Пока доступны только личные соревнования.')
+            self.assertNotIn('token', page.context)
         self.assertFalse(Protocol.objects.exists())
         storage.assert_not_called()
 

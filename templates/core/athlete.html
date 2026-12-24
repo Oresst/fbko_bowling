@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load assets %}
 
-{% block title %}{{ athlete.name }} — статистика{% if filters.year %} за {{ filters.year }} год{% endif %} — ФБКО{% endblock %}
+{% block title %}{{ athlete }} — статистика{% if filters.year %} за {{ filters.year }} год{% endif %} — ФБКО{% endblock %}
 {% block extra_head %}
     {% stylesheet 'css/archive.css' %}
     {% stylesheet 'css/athlete.css' %}
@@ -13,11 +13,11 @@
     <header class="archive-title">
         <div>
             <span class="label">Статистика спортсмена</span>
-            <h1>{{ athlete.name }}</h1>
+            <h1>{{ athlete }}</h1>
             <p class="athlete-grade">
-                {% if athlete.grade == 'МС' %}Мастер спорта (МС)
-                {% elif athlete.grade == 'КМС' %}Кандидат в мастера спорта (КМС)
-                {% elif athlete.grade %}{{ athlete.grade }} спортивный разряд
+                {% if athlete.get_grade_display == 'МС' %}Мастер спорта (МС)
+                {% elif athlete.get_grade_display == 'КМС' %}Кандидат в мастера спорта (КМС)
+                {% elif athlete.grade %}{{ athlete.get_grade_display }}
                 {% else %}Разряд не указан{% endif %}
             </p>
         </div>
@@ -46,7 +46,7 @@
                         <strong>{{ tournament.title }}</strong>
                     </span>
                     <span class="athlete-totals">
-                        <span class="athlete-subtotal">Место <b>{{ tournament.place }}</b></span>
+                        <span class="athlete-subtotal">Место <b>{{ tournament.place|default:"—" }}</b></span>
                         <span class="athlete-subtotal">Игр <b>{{ tournament.games|length }}</b></span>
                         <span class="athlete-subtotal">Средний <b>{{ tournament.average|floatformat:1 }}</b></span>
                         <span class="athlete-subtotal">Очки <b>{{ tournament.total }}</b></span>

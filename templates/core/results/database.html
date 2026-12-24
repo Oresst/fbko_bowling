@@ -17,7 +17,15 @@
                     {% for row in table.rows %}
                         <tr>
                             <td>{% if table.qualification %}{{ forloop.counter }}{% else %}{{ row.result.match_no }}{% endif %}</td>
-                            <th scope="row">{{ row.names|join:", " }}</th>
+                            <th scope="row">
+                                {% for player in row.names %}
+                                    {% if item.tournament.is_published and not row.rounds and row.games %}
+                                        <a class="athlete-link" href="{% url 'core:athlete' player.pk %}?year={{ item.tournament.year }}">{{ player }}</a>{% if not forloop.last %}, {% endif %}
+                                    {% else %}
+                                        {{ player }}{% if not forloop.last %}, {% endif %}
+                                    {% endif %}
+                                {% endfor %}
+                            </th>
                             <td>{{ row.games|join:" · " }}
                                 {% for r in row.rounds %}
                                     {% if r.rolof_1 %}<br>Ролл-офф за игру 1 · {{ r.rolof_1|join:" " }}{% endif %}
