@@ -5,7 +5,6 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core import content
 from apps.core.models import Year
 from apps.core.testing import NewsFixture
 
@@ -36,18 +35,23 @@ class PanelTests(NewsFixture):
                 self.assertContains(response, 'method="post" action="/panel/logout/"', count=1)
                 with self.assertLogs('django.request', level='WARNING'):
                     self.assertEqual(self.client.post(url).status_code, 405)
-                expected = 200 if key in ('news', 'calendar', 'years') else 404
+                expected = 200 if key in ('news', 'calendar', 'years', 'documents') else 404
                 self.assertEqual(self.client.get(url + 'create/').status_code, expected)
 
-    def test_panel_lists_use_site_records(self):
+    def test_panel_news_list_uses_site_records(self):
         news = views._news()
-        for key, items in [('news', news), ('documents', content.DOCUMENTS)]:
-            with self.subTest(key=key):
-                response = self.client.get(f'/panel/{key}/')
-                self.assertEqual(response.context['page_obj'].paginator.count, len(items))
-                self.assertContains(response, items[0]['title'])
-                filtered = self.client.get(f'/panel/{key}/?year=2026')
-                self.assertEqual(filtered.context['page_obj'].paginator.count, sum(item['date'].year == 2026 for item in items))
+        response = self.client.get('/panel/news/')
+        self.assertEqual(response.context['page_obj'].paginator.count, len(news))
+        self.assertContains(response, news[0]['title'])
+        filtered = self.client.get('/panel/news/?year=2026')
+        self.assertEqual(filtered.context['page_obj'].paginator.count, sum(item['date'].year == 2026 for item in news))
+
+    def test_empty_document_list(self):
+        response = self.client.get('/panel/documents/')
+        self.assertEqual(response.context['page_obj'].paginator.count, 0)
+        self.assertContains(response, 'Записей не найдено')
+        self.assertContains(response, reverse('panel:document_create'))
+        self.assertNotContains(response, '/static/documents/')
 
     @override_settings(DEBUG=False)
     def test_staff_header_uses_profile_name_or_login(self):

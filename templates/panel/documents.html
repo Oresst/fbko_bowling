@@ -1,12 +1,18 @@
 {% extends "panel/base.html" %}
-{% load static %}
+{% block actions %}
+    <a class="panel-action" href="{% url 'panel:document_create' %}"><span aria-hidden="true">＋</span> Создать документ</a>
+{% endblock %}
 {% block columns %}
-    <th scope="col">Документ</th><th scope="col">Раздел</th><th scope="col">Дата</th>
+    <th scope="col">Документ</th><th scope="col">Раздел</th><th scope="col">Год</th><th scope="col">Дата добавления</th>
 {% endblock %}
 {% block row %}
     <tr>
-        <th scope="row"><a href="{% if row.url %}{{ row.url }}{% else %}{% static 'documents/'|add:row.file|add:'.pdf' %}{% endif %}" target="_blank" rel="noopener">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a></th>
+        <th scope="row">
+            <a href="{{ row.url }}" target="_blank" rel="noopener">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
+            <small>PDF · {{ row.size|filesizeformat }}</small>
+        </th>
         <td data-label="Раздел">{{ row.group_title }}</td>
-        <td data-label="Дата">{{ row.date|date:"d.m.Y" }}</td>
+        <td data-label="Год">{{ row.year }}</td>
+        <td data-label="Дата добавления">{{ row.date|date:"d.m.Y" }}</td>
     </tr>
 {% endblock %}

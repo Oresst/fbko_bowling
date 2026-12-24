@@ -1,0 +1,5 @@
+<nav class="categories" aria-label="Тип новости">
+    <a href="{{ request.path }}{% if filters.year %}{% querystring filters category=None %}{% endif %}"{% if not filters.category %} aria-current="page"{% endif %}>Все</a>
+    <a href="{{ request.path }}{% querystring filters category='news' %}"{% if filters.category == 'news' %} aria-current="page"{% endif %}>Новости</a>
+    <a href="{{ request.path }}{% querystring filters category='tournaments' %}"{% if filters.category == 'tournaments' %} aria-current="page"{% endif %}>Турниры</a>
+</nav>

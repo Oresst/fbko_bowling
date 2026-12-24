@@ -161,11 +161,11 @@
     .editor-actions button { flex: 1 1 145px; padding-inline: 8px; }
 }
 
-.calendar-editor .editor-layout { align-items: start; }
+:is(.calendar-editor, .document-editor) .editor-layout { align-items: start; }
 .calendar-editor .event-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 16px; }
 .calendar-editor .event-dates + .hint { margin-top: -10px; }
-.calendar-editor .cover-zone svg { width: 36px; height: 36px; stroke: currentColor; fill: none; stroke-width: 1.5; }
-.calendar-editor .cover-zone { grid-template-columns: minmax(0, 1fr); text-align: center; }
+:is(.calendar-editor, .document-editor) .cover-zone svg { width: 36px; height: 36px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+:is(.calendar-editor, .document-editor) .cover-zone { grid-template-columns: minmax(0, 1fr); text-align: center; }
 .editor-actions a { display: inline-flex; align-items: center; justify-content: center; }
 .year-editor { max-width: 520px; }
 .year-editor .editor-actions { justify-content: flex-end; margin-top: 0; }

@@ -1,16 +1,54 @@
-<ul class="news-list">
-    {% for item in items %}
-        <li>
-            <a href="{% url 'core:article' item.pk %}">
-                <span class="meta">
-                    {% if not item.is_published %}<span class="draft-label">Не опубликована</span>{% endif %}
-                    <span class="label">{{ item.category }}</span>
-                    <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E" }}</time>
-                </span>
-                <span class="headline diagonal">{{ item.title }}</span>
-            </a>
-        </li>
-    {% empty %}
-        <li class="empty">Публикаций пока нет.</li>
-    {% endfor %}
-</ul>
+{% extends "base.html" %}
+{% load assets %}
+
+{% block title %}Все новости{% if filters.year %} за {{ filters.year }} год{% endif %}{% if page_obj.number > 1 %} · Страница {{ page_obj.number }}{% endif %} — ФБКО{% endblock %}
+{% block extra_head %}
+    {% stylesheet 'css/archive.css' %}
+{% endblock %}
+
+{% block content %}
+<section class="container archive">
+    {% include "includes/breadcrumbs.html" with current="Все новости" %}
+    <div class="archive-title">
+        <h1>Все новости</h1>
+        {% if years %}{% include "includes/year_filter.html" with label="Год публикации" %}{% endif %}
+    </div>
+    <div class="archive-tools">
+        {% include "includes/news_tabs.html" %}
+        {% if page_obj %}
+            <span class="result-count">{{ page_obj.start_index }}–{{ page_obj.end_index }} из {{ page_obj.paginator.count }}</span>
+        {% endif %}
+    </div>
+
+    <div class="article-grid">
+        {% for item in page_obj %}
+            <article class="news-card">
+                <a href="{% url 'core:article' item.pk %}{% if page_obj.number > 1 %}{% querystring filters page=page_obj.number %}{% else %}{% querystring filters %}{% endif %}">
+                    <div class="card-art">
+                        <img src="{{ item.cover_url }}" width="754" height="386" alt=""{% if not forloop.first %} loading="lazy"{% endif %}>
+                    </div>
+                    <div class="meta">
+                        {% if not item.is_published %}<span class="draft-label">Не опубликована</span>{% endif %}
+                        <span class="label">{{ item.category }}</span>
+                        <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"j E Y" }}</time>
+                    </div>
+                    <h2 class="diagonal">{{ item.title }}</h2>
+                    {% if item.summary %}<p>{{ item.summary }}</p>{% endif %}
+                </a>
+            </article>
+        {% empty %}
+            <div class="empty">
+                {% if filters.category == 'tournaments' %}
+                    <p>Новостей о турнирах пока нет.</p>
+                {% elif filters.year %}
+                    <p>За выбранный год публикаций нет.</p>
+                {% else %}
+                    <p>Публикаций пока нет.</p>
+                {% endif %}
+                {% if filters %}<a class="back" href="{% url 'core:news_list' %}">Сбросить фильтры</a>{% endif %}
+            </div>
+        {% endfor %}
+    </div>
+    {% include "includes/pagination.html" with label="Страницы новостей" %}
+</section>
+{% endblock %}

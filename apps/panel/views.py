@@ -21,11 +21,11 @@ from urllib3.exceptions import HTTPError
 from apps.core import content
 from apps.core.documents import catalog
 from apps.core.results import demo_results, result_articles
-from apps.core.models import Calendar, Document, News, Protocol, Tournament, Year
+from apps.core.models import Calendar, Document, DocumentType, News, Protocol, Tournament, Year
 from apps.core.news import news_blocks
 
 from . import data
-from .forms import CalendarCreateForm, CategoryCreateForm, NewsCreateForm, YearCreateForm
+from .forms import CalendarCreateForm, CategoryCreateForm, DocumentCreateForm, NewsCreateForm, YearCreateForm
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +63,8 @@ def _news():
 
 
 def _documents():
-    return [{**doc, 'group_title': content.DOCUMENT_TABS[doc['group']]} for doc in catalog()]
+    labels = {**content.DOCUMENT_TABS, 'news': DocumentType.NEWS.label}
+    return [{**doc, 'group_title': labels[doc['group']]} for doc in catalog(include_news=True)]
 
 
 def _calendar():
@@ -144,11 +145,11 @@ def _list_context(key, rows, params):
     years = []
     if key != 'years':
         rows = sorted(rows, key=lambda row: row['date'], reverse=True)
-        years = sorted({str(row['date'].year) for row in rows}, reverse=True)
+        years = sorted({str(row.get('year', row['date'].year)) for row in rows}, reverse=True)
         year = params.get('year')
         if year in years:
             filters['year'] = year
-            rows = [row for row in rows if str(row['date'].year) == year]
+            rows = [row for row in rows if str(row.get('year', row['date'].year)) == year]
         status = params.get('status')
         if publication and status in publication:
             filters['status'] = status
@@ -229,6 +230,32 @@ def year_create(request):
         form.add_error('year', f'{season.year} год уже есть в списке.')
     return render(request, 'panel/year_create.html', {
         **_panel_context(request.user, 'years'), 'title': 'Создание года', 'form': form, 'current': current,
+    })
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+def document_create(request):
+    current = Year.current()
+    if request.method == 'POST':
+        form = DocumentCreateForm(request.POST, request.FILES)
+        if form.is_valid():
+            try:
+                document = form.save(request.user)
+            except IntegrityError:
+                logger.exception('Конфликт при создании документа')
+                form.add_error(None, 'Не удалось сохранить документ. Проверьте выбранный год.')
+            except (MinioException, HTTPError, OSError):
+                logger.exception('Не удалось загрузить документ')
+                form.add_error(None, 'Не удалось загрузить PDF. Попробуйте ещё раз.')
+            else:
+                messages.success(request, f'Документ «{document.title}» добавлен.')
+                return redirect('panel:documents')
+    else:
+        form = DocumentCreateForm(initial={'year': current})
+    return render(request, 'panel/document_create.html', {
+        **_panel_context(request.user, 'documents'), 'title': 'Создание документа', 'form': form, 'current': current,
     })
 
 

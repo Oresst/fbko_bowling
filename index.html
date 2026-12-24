@@ -213,27 +213,8 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
 
 /* ---------- Документы ---------- */
 .docs-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-.doc-group{background:var(--white);border:1px solid var(--line);border-radius:3px;padding:18px 18px 6px}
-.doc-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:10px}
-.doc-group h3{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin:0;color:var(--ink)}
-.doc-group-head span{font-size:10px;color:var(--muted)}
-.doc-item{display:flex;gap:11px;padding:13px 0;border-top:1px solid var(--line);text-decoration:none;align-items:flex-start}
-.doc-item:hover .doc-name{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
-.file{
-  flex:0 0 auto;width:32px;height:40px;display:grid;place-items:center;
-  font-size:8.5px;font-weight:700;letter-spacing:.04em;
-  border:1px solid var(--line);border-radius:2px;background:#FBFAF5;color:var(--muted);
-}
-.file--pdf{color:#B23B24;border-color:#EDC9BE;background:#FDF3EF}
-.file--doc{color:#2C5C8F;border-color:#C9D8E8;background:#F2F7FC}
-.doc-name{display:block;font-size:12.5px;line-height:1.35;font-weight:500;color:var(--ink)}
-.doc-meta{display:block;font-size:10.5px;color:var(--muted);margin-top:3px}
-.docs-note{
-  display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
-  margin-top:18px;padding:16px 18px;border:1px dashed #C9C1B1;border-radius:3px;
-}
-.docs-note p{margin:0;font-size:12.5px;color:var(--body)}
-.docs-note a{font-size:12.5px;font-weight:600;text-decoration:none;border-bottom:1px solid var(--accent);padding-bottom:2px;white-space:nowrap}
+.doc-item{display:flex;align-items:center;padding:18px;border:1px solid var(--line);border-radius:3px;text-decoration:none;font-weight:600}
+.doc-item:hover{border-color:var(--accent)}
 
 /* ---------- Команда ---------- */
 .team-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
@@ -285,8 +266,6 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
   transition:border-color .15s,background .15s;
 }
 .social:hover{border-color:var(--paper);background:rgba(246,243,236,.06)}
-.requisites{margin:18px 0 0;font-size:10.5px;line-height:1.7;color:#7E919A}
-.requisites a{color:#A9B8BE}
 
 .form{background:var(--ink-2);border:1px solid var(--line-dark);border-radius:4px;padding:clamp(20px,2.6vw,28px)}
 .form h3{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:20px;letter-spacing:.03em;margin:0 0 4px;color:var(--paper)}
@@ -380,7 +359,6 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
   .field input,.field select,.field textarea{font-size:16px}
   .footer-grid{grid-template-columns:1fr}
   .footer-bottom a{margin-left:0;margin-right:14px}
-  .docs-note{align-items:flex-start;flex-direction:column}
   .c-row{grid-template-columns:1fr;gap:2px;padding:12px 0}
   .c-row dt{padding-top:0}
 }
@@ -477,8 +455,7 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
           <p class="lead">Проводим официальные соревнования, формируем сборную и ведём документы, по которым спортсмен получает разряд, а клуб — право проводить турнир.</p>
           <p class="about-copy">Федерация боулинга Калужской области — региональная общественная организация, основанная в [2011] году. В федерации — [5] клубов, [420] спортсменов, [14] тренеров и [6] судей. Соревнования проводим по правилам Федерации боулинга России.</p>
           <p class="accred">
-            <b>Аккредитация:</b> [Министерство спорта Калужской области], свидетельство № [__] от [__], действует до [__].<br>
-            <a href="#">Свидетельство об аккредитации — PDF</a>
+            <a href="/documents/?tab=general">Документы федерации</a>
           </p>
         </div>
 
@@ -561,74 +538,17 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
       <div class="section-head">
         <div>
           <p class="kicker"><b>03</b> Документы</p>
-          <h2>Документы и реестры</h2>
-          <p class="section-sub">Первоисточники без посредников: устав, положения, протоколы и разрядные требования. Скачивание — без регистрации.</p>
+          <h2>Документы федерации</h2>
         </div>
         <div class="head-links">
-          <a class="arrow-link" href="#">Все документы <span aria-hidden="true">→</span></a>
+          <a class="arrow-link" href="/documents/">Все документы <span aria-hidden="true">→</span></a>
         </div>
       </div>
-
       <div class="docs-grid">
-        <div class="doc-group">
-          <div class="doc-group-head"><h3>Федерация</h3><span>3 файла</span></div>
-          <a class="doc-item" href="#">
-            <span class="file file--pdf" aria-hidden="true">PDF</span>
-            <span><span class="doc-name">Устав ФБКО</span><span class="doc-meta">PDF · 1,2 МБ · ред. от [12.03.2025]</span></span>
-          </a>
-          <a class="doc-item" href="#">
-            <span class="file file--pdf" aria-hidden="true">PDF</span>
-            <span><span class="doc-name">Свидетельство об аккредитации</span><span class="doc-meta">PDF · 0,4 МБ · до [31.12.2027]</span></span>
-          </a>
-          <a class="doc-item" href="#">
-            <span class="file file--pdf" aria-hidden="true">PDF</span>
-            <span><span class="doc-name">Реквизиты организации</span><span class="doc-meta">PDF · 0,2 МБ</span></span>
-          </a>
-        </div>
-
-        <div class="doc-group">
-          <div class="doc-group-head"><h3>Соревнования</h3></div>
-          <a class="doc-item" href="/calendar/">Календарь турниров</a>
-          <a class="doc-item" href="/documents/?tab=rules">Регламенты турниров</a>
-          <a class="doc-item" href="/results/">Протоколы соревнований</a>
-        </div>
-
-        <div class="doc-group">
-          <div class="doc-group-head"><h3>Разряды и нормы</h3><span>3 файла</span></div>
-          <a class="doc-item" href="#">
-            <span class="file file--pdf" aria-hidden="true">PDF</span>
-            <span><span class="doc-name">Разрядные нормы по боулингу</span><span class="doc-meta">PDF · 0,6 МБ · [2026]</span></span>
-          </a>
-          <a class="doc-item" href="#">
-            <span class="file file--pdf" aria-hidden="true">PDF</span>
-            <span><span class="doc-name">Порядок присвоения разрядов</span><span class="doc-meta">PDF · 0,3 МБ</span></span>
-          </a>
-          <a class="doc-item" href="#">
-            <span class="file file--pdf" aria-hidden="true">PDF</span>
-            <span><span class="doc-name">Требования ЕВСК</span><span class="doc-meta">PDF · ссылка на первоисточник</span></span>
-          </a>
-        </div>
-
-        <div class="doc-group">
-          <div class="doc-group-head"><h3>Клубам и тренерам</h3><span>3 файла</span></div>
-          <a class="doc-item" href="#">
-            <span class="file file--doc" aria-hidden="true">DOCX</span>
-            <span><span class="doc-name">Заявка на соревнование</span><span class="doc-meta">DOCX · 0,1 МБ · форма</span></span>
-          </a>
-          <a class="doc-item" href="#">
-            <span class="file file--doc" aria-hidden="true">DOCX</span>
-            <span><span class="doc-name">Заявка на присвоение разряда</span><span class="doc-meta">DOCX · 0,1 МБ · форма</span></span>
-          </a>
-          <a class="doc-item" href="#">
-            <span class="file file--pdf" aria-hidden="true">PDF</span>
-            <span><span class="doc-name">Реестр аккредитованных клубов</span><span class="doc-meta">PDF · 0,2 МБ · [2026]</span></span>
-          </a>
-        </div>
-      </div>
-
-      <div class="docs-note">
-        <p>Нет нужного файла? Напишите — отправим в течение [2] рабочих дней. Архив протоколов до [2019] года — по запросу.</p>
-        <a href="#contacts">Написать в федерацию →</a>
+        <a class="doc-item" href="/documents/?tab=rules">Регламенты турниров</a>
+        <a class="doc-item" href="/documents/?tab=ranks">Разряды</a>
+        <a class="doc-item" href="/documents/?tab=general">Документы федерации</a>
+        <a class="doc-item" href="/results/">Протоколы соревнований</a>
       </div>
     </div>
   </section>
@@ -755,10 +675,6 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
             <a class="social" href="#">Telegram <span aria-hidden="true">↗</span></a>
           </div>
 
-          <p class="requisites">
-            Реквизиты: ОГРН [__], ИНН [__], КПП [__].<br>
-            Полные реквизиты — <a href="#">PDF</a>. Политика обработки персональных данных — <a href="#">здесь</a>.
-          </p>
         </div>
 
         <form class="form" id="contact-form" novalidate>
@@ -842,11 +758,10 @@ h2{font-family:var(--head);font-weight:500;text-transform:uppercase;font-size:cl
       <div>
         <h4>Документы</h4>
         <nav class="footer-links" aria-label="Документы">
-          <a href="#">Устав</a>
-          <a href="#">Аккредитация</a>
-          <a href="#">Регламенты</a>
-          <a href="#">Протоколы</a>
-          <a href="#">Разрядные нормы</a>
+          <a href="/documents/?tab=rules">Регламенты</a>
+          <a href="/documents/?tab=ranks">Разряды</a>
+          <a href="/documents/?tab=general">Документы федерации</a>
+          <a href="/results/">Протоколы</a>
         </nav>
       </div>
 

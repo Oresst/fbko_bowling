@@ -1,0 +1,66 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<form class="editor document-editor" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <a class="editor-back" href="{% url 'panel:documents' %}">← Все документы</a>
+    <div class="panel-tools">
+        <h1>Создание документа</h1>
+        <div class="editor-actions">
+            <a class="secondary" href="{% url 'panel:documents' %}">Отмена</a>
+            {% if current %}<button type="submit" class="panel-action">Сохранить документ</button>{% endif %}
+        </div>
+    </div>
+    {% if not current %}
+        <section class="editor-card">
+            <h2>Сначала добавьте год</h2>
+            <p>Каждый документ привязывается к сезону. В списке пока нет ни одного года.</p>
+            <div><a class="panel-action" href="{% url 'panel:year_create' %}">Создать год</a></div>
+        </section>
+    {% else %}
+        {% if form.errors %}
+            <div class="editor-alert" role="alert">
+                <strong>Документ не сохранён</strong>
+                {{ form.non_field_errors }}
+                Проверьте поля и выберите PDF заново.
+            </div>
+        {% endif %}
+        <div class="editor-layout">
+            <section class="editor-card">
+                <h2>Сведения о документе</h2>
+                <div class="field">
+                    <label for="id_title">Название <i>*</i></label>
+                    {{ form.title }}{{ form.title.errors }}
+                </div>
+                <div class="field">
+                    <label for="id_document_type">Тип документа <i>*</i></label>
+                    <div class="panel-select">{{ form.document_type }}</div>
+                    {{ form.document_type.errors }}
+                    <p class="hint" id="type-hint" aria-live="polite">Тип определяет, где появится документ после сохранения.</p>
+                </div>
+                <div class="field">
+                    <label for="id_year">Год <i>*</i></label>
+                    <div class="panel-select">{{ form.year }}</div>
+                    {{ form.year.errors }}
+                </div>
+            </section>
+            <section class="editor-card">
+                <h2>Файл PDF <i>*</i></h2>
+                <div class="field">
+                    <label class="cover-zone" for="id_file">
+                        {% include 'panel/icon.html' with icon='documents' %}
+                        <strong id="file-name">Выбрать файл</strong>
+                        <small id="file-size">Один документ PDF</small>
+                        {{ form.file }}
+                    </label>
+                    <button class="remove-image" type="button" hidden>Убрать файл</button>
+                    {{ form.file.errors }}
+                    <p class="hint">Файл загрузится на сервер после нажатия «Сохранить документ».</p>
+                </div>
+            </section>
+        </div>
+    {% endif %}
+</form>
+{% endblock %}
+{% block scripts %}{% if current %}{% script 'js/document-editor.js' %}{% endif %}{% endblock %}

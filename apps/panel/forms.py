@@ -53,11 +53,11 @@ class PDFField(forms.FileField):
         return file
 
 
-def save_document(file, kind, season, audit, cleanup):
+def save_document(file, kind, season, audit, cleanup, *, title=None):
     key = storage.upload_document(file, document_type=kind, year=season.year)
     cleanup.callback(storage.remove, settings.MINIO_DOCUMENT_BUCKET, key)
     return Document.objects.create(
-        **audit, year=season, title=Path(file.name).stem, document_type=kind,
+        **audit, year=season, title=title or Path(file.name).stem, document_type=kind,
         object_key=key, original_name=file.name, size=file.size,
     )
 
@@ -79,6 +79,24 @@ class YearCreateForm(forms.Form):
         return Year.objects.get_or_create(
             year=self.cleaned_data['year'], defaults={'created_by': user, 'updated_by': user},
         )
+
+
+class DocumentCreateForm(forms.Form):
+    title = forms.CharField(max_length=255, widget=forms.TextInput(attrs={'placeholder': 'Название документа'}))
+    document_type = forms.ChoiceField(choices=[('', 'Выберите тип документа'), *DocumentType.choices])
+    year = forms.ModelChoiceField(queryset=Year.objects.all(), empty_label='Выберите год')
+    file = PDFField()
+
+    def save(self, user):
+        data = self.cleaned_data
+        audit = {'created_by': user, 'updated_by': user}
+        with ExitStack() as cleanup:
+            with transaction.atomic():
+                document = save_document(
+                    data['file'], data['document_type'], data['year'], audit, cleanup, title=data['title'],
+                )
+            cleanup.pop_all()
+        return document
 
 
 class CalendarCreateForm(forms.ModelForm):

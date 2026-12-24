@@ -7,7 +7,7 @@ app_name = 'core'
 
 urlpatterns = [
     path('', views.home, name='home'),
-    path('news/', views.archive, name='archive'),
+    path('news/', views.news_list, name='news_list'),
     path('news/<int:pk>/', views.article, name='article'),
     path('calendar/', views.calendar, name='calendar'),
     path('documents/', views.documents, name='documents'),

@@ -6,11 +6,7 @@
 <section class="container news" id="news">
     <div class="news-heading">
         <h1>Новости федерации</h1>
-        <nav class="categories" aria-label="Тип новости">
-            {% for key, label in categories.items %}
-                <a href="{% url 'core:home' %}{% if key != 'all' %}?category={{ key }}{% endif %}"{% if category == key %} aria-current="page"{% endif %}>{{ label }}</a>
-            {% endfor %}
-        </nav>
+        {% include "includes/news_tabs.html" %}
     </div>
     {% if featured %}
         <div class="news-layout{% if not feed %} single{% endif %}">
@@ -32,15 +28,15 @@
             {% if feed %}
                 <div class="feed">
                     <h2>Лента новостей</h2>
-                    {% include "core/news_list.html" with items=feed %}
-                    <a class="archive-link arrow" href="{% url 'core:archive' %}">Все новости</a>
+                    {% include "includes/news_feed.html" with items=feed %}
+                    <a class="archive-link arrow" href="{% url 'core:news_list' %}{% querystring filters %}">Все новости</a>
                 </div>
             {% else %}
-                <a class="archive-link arrow" href="{% url 'core:archive' %}">Все новости</a>
+                <a class="archive-link arrow" href="{% url 'core:news_list' %}{% querystring filters %}">Все новости</a>
             {% endif %}
         </div>
     {% else %}
-        <p class="empty">{% if category == 'tournaments' %}Новостей о турнирах пока нет.{% else %}Публикаций пока нет.{% endif %}</p>
+        <p class="empty">{% if filters.category == 'tournaments' %}Новостей о турнирах пока нет.{% else %}Публикаций пока нет.{% endif %}</p>
     {% endif %}
 </section>
 

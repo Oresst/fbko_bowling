@@ -36,41 +36,49 @@ def _visible_news(user):
 
 def _render_news(request, template, context):
     response = render(request, template, context)
+
     if _can_view_drafts(request.user):
         add_never_cache_headers(response)
+
     return response
 
 
-def _news_cards(items):
-    return items.select_related('category', 'cover_template').prefetch_related(
+def _news_cards(items, params, years=()):
+    filters = QueryDict(mutable=True)
+    year = params.get('year')
+    if year in years:
+        filters['year'] = year
+        items = items.filter(display_date__year=year)
+
+    category = params.get('category')
+    if category in ('news', 'tournaments'):
+        filters['category'] = category
+        items = items.filter(tournament__isnull=category == 'news')
+
+    cards = items.select_related('category', 'cover_template').prefetch_related(
         Prefetch('photos', queryset=Photo.objects.filter(is_cover=True)),
     ).defer('content').order_by('-display_date', '-pk')
+    return cards, filters
 
 
 def _events(period, today):
     events = Calendar.objects.order_by('starts_on', 'pk')
+
     if period == 'upcoming':
         return events.filter(ends_on__gte=today)
+
     if period == 'past':
         return events.filter(ends_on__lt=today).reverse()
+
     return events
 
 
 def home(request):
-    categories = {'all': 'Все', 'tournaments': 'Турниры'}
-    category = request.GET.get('category')
-
-    news = _visible_news(request.user)
-    if category == 'tournaments':
-        news = news.filter(tournament__isnull=False)
-    else:
-        category = 'all'
-
-    news = list(_news_cards(news)[:5])
+    cards, filters = _news_cards(_visible_news(request.user), request.GET)
+    news = list(cards[:5])
 
     return _render_news(request, 'core/home.html', {
-        'categories': categories,
-        'category': category,
+        'filters': filters,
         'featured': news[0] if news else None,
         'feed': news[1:5],
         'season': Year.current(),
@@ -83,15 +91,19 @@ def calendar(request):
     today = timezone.localdate()
     periods = {'upcoming': 'Предстоящие', 'past': 'Прошедшие', 'all': 'Все'}
     period = request.GET.get('period')
+
     if period not in periods:
         period = 'upcoming'
+
     events = _events(period, today).select_related('regulation')
     years = [str(d.year) for d in Calendar.objects.dates('starts_on', 'year', order='DESC')]
     year = request.GET.get('year')
+
     filters = QueryDict(mutable=True)
     if year in years:
         filters['year'] = year
         events = events.filter(starts_on__year=year)
+
     if period != 'upcoming':
         filters['period'] = period
 
@@ -104,6 +116,7 @@ def calendar(request):
             'days': {event.starts_on.day for event in items},
             'events': items,
         })
+
     return render(request, 'core/calendar.html', {
         'months': months,
         'years': years,
@@ -115,32 +128,15 @@ def calendar(request):
     })
 
 
-def archive(request):
+def news_list(request):
     visible = _visible_news(request.user)
-    categories = {'all': 'Все'}
-    categories.update({
-        str(pk): name for pk, name in visible.order_by('category__name')
-        .values_list('category_id', 'category__name').distinct()
-    })
-    category = request.GET.get('category', 'all')
-    if category not in categories:
-        category = 'all'
-    news = _news_cards(visible)
     years = [str(day.year) for day in visible.datetimes('display_date', 'year', order='DESC')]
-    year = request.GET.get('year', '')
-    filters = QueryDict(mutable=True)
-    if year in years:
-        filters['year'] = year
-        news = news.filter(display_date__year=year)
-    if category != 'all':
-        filters['category'] = category
-        news = news.filter(category_id=category)
+    news, filters = _news_cards(visible, request.GET, years)
 
     paginator = Paginator(news, 6)
     page = paginator.get_page(request.GET.get('page'))
-    return _render_news(request, 'core/archive.html', {
-        'categories': categories,
-        'category': category,
+
+    return _render_news(request, 'core/news_list.html', {
         'years': years,
         'filters': filters,
         'page_obj': page,
@@ -159,7 +155,7 @@ def article(request, pk):
         'item': item, 'is_draft': not item.is_published,
         'blocks': news_blocks(item.content or ''), 'attachments': item.documents.order_by('title'),
         'photos': item.photos.filter(is_cover=False),
-        'parent': 'Все новости', 'parent_url': reverse('core:archive', query=filters),
+        'parent': 'Все новости', 'parent_url': reverse('core:news_list', query=filters),
     }
     if item.tournament_id:
         context.update(tournament_results(item.tournament, request.GET.get('division')))

@@ -2,15 +2,16 @@
 
 from django.utils import timezone
 
-from . import content
 from .models import Document, DocumentType
 
 
-def catalog():
+def catalog(*, include_news=False):
     groups = {DocumentType.REGULATION: 'rules', DocumentType.FEDERATION: 'general'}
-    files = Document.objects.filter(document_type__in=groups).order_by('-created_at')
+    if include_news:
+        groups[DocumentType.NEWS] = 'news'
+    files = Document.objects.filter(document_type__in=groups).select_related('year').order_by('-created_at')
     return [
         {'title': doc.title, 'group': groups[doc.document_type], 'url': doc.url,
-         'size': doc.size, 'date': timezone.localdate(doc.created_at)}
+         'size': doc.size, 'year': doc.year.year, 'date': timezone.localdate(doc.created_at)}
         for doc in files
-    ] + content.DOCUMENTS
+    ]

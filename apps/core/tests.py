@@ -58,7 +58,7 @@ class HomePageTests(NewsFixture):
             with self.subTest(query=query):
                 response = self.client.get('/' + query)
                 nav = response.content.decode().split('aria-label="Тип новости">')[1].split('</nav>')[0]
-                self.assertEqual(re.findall(r'<a [^>]+>([^<]+)</a>', nav), ['Все', 'Турниры'])
+                self.assertEqual(re.findall(r'<a [^>]+>([^<]+)</a>', nav), ['Все', 'Новости', 'Турниры'])
                 self.assertEqual(nav.count('aria-current="page"'), 1)
                 if query == '?category=tournaments':
                     self.assertIn('aria-current="page">Турниры', nav)
@@ -94,7 +94,7 @@ class HomePageTests(NewsFixture):
         self.assertIn('>О федерации</summary>', federation)
         self.assertEqual(re.findall(r'href="([^"]+)"', federation), ['/about/', '/documents/', '/contacts/'])
         self.assertEqual(re.findall(r'href="([^"]+)"', links), ['/news/', '/calendar/', '/results/', '/statistics/'])
-        for name in ['about', 'archive', 'calendar', 'documents', 'results', 'statistics', 'contacts']:
+        for name in ['about', 'news_list', 'calendar', 'documents', 'results', 'statistics', 'contacts']:
             with self.subTest(name=name):
                 url = reverse(f'core:{name}')
                 self.assertContains(homepage, f'href="{url}"')
@@ -174,23 +174,35 @@ class DocumentTests(TestCase):
         for url in ['/documents/', '/documents/?tab=general', '/documents/?tab=rules', '/results/']:
             self.assertContains(response, f'href="{url}"')
 
-    def test_document_tabs_and_downloads(self):
-        general = self.client.get('/documents/?tab=general')
-        self.assertContains(general, 'aria-current="page">Документы федерации</a>')
-        self.assertContains(general, '<h2>Документы федерации</h2>')
+    def test_empty_document_tabs(self):
         for tab in content.DOCUMENT_TABS:
             with self.subTest(tab=tab):
                 response = self.client.get('/documents/', {'tab': tab})
                 self.assertEqual(response.context['tab'], tab)
-                for doc in content.DOCUMENTS:
-                    path = f'documents/{doc["file"]}.pdf'
-                    if tab in ('all', doc['group']):
-                        self.assertContains(response, doc['title'])
-                        self.assertContains(response, static(path))
-                        self.assertIsNotNone(finders.find(path))
-                    else:
-                        self.assertNotContains(response, doc['title'])
+                self.assertContains(response, 'В этом разделе пока нет документов.')
+                self.assertNotContains(response, 'class="file"')
         self.assertEqual(self.client.get('/documents/?tab=unknown').context['tab'], 'all')
+
+    def test_public_catalog_uses_database_and_excludes_news_files(self):
+        user = get_user_model().objects.create_user('writer')
+        audit = {'created_by': user, 'updated_by': user}
+        year = Year.objects.create(year=2026, **audit)
+        for kind in DocumentType:
+            Document.objects.create(
+                year=year, document_type=kind, title=f'Файл {kind}', size=500,
+                original_name=f'{kind}.pdf', object_key=f'{kind}/2026/example.pdf', **audit,
+            )
+        for tab, expected in [('all', ['regulation', 'federation']), ('rules', ['regulation']),
+                              ('general', ['federation']), ('ranks', [])]:
+            with self.subTest(tab=tab):
+                response = self.client.get('/documents/', {'tab': tab})
+                self.assertContains(response, 'class="file"', count=len(expected))
+                for doc in Document.objects.all():
+                    if doc.document_type in expected:
+                        self.assertContains(response, doc.title)
+                        self.assertContains(response, f'href="{doc.url}"')
+                    else:
+                        self.assertNotContains(response, doc.url)
 
 
 class ResultTests(TestCase):
@@ -675,10 +687,10 @@ class BreadcrumbTests(NewsFixture):
                 self.assertNotContains(response, '← На главную')
                 self.assertNotContains(response, 'href="/privacy/"')
         for item in self.items:
-            response = self.client.get(reverse('core:article', args=[item.pk]), {'category': item.category_id, 'page': 2})
+            response = self.client.get(reverse('core:article', args=[item.pk]), {'year': item.date.year, 'page': 2})
             self.assertContains(response, f'<h1>{item.title}</h1>')
             crumbs = response.content.decode().split('<nav class="breadcrumbs"', 1)[1].split('</nav>', 1)[0]
-            self.assertIn(f'href="/news/?category={item.category_id}&amp;page=2">Все новости</a>', crumbs)
+            self.assertIn(f'href="/news/?year={item.date.year}&amp;page=2">Все новости</a>', crumbs)
             self.assertNotIn(item.title, crumbs)
 
 
@@ -789,9 +801,9 @@ class CalendarTests(TestCase):
         self.assertContains(response, self.events[2].title)
 
 
-class ArchiveTests(NewsFixture):
+class NewsListTests(NewsFixture):
     def setUp(self):
-        self.url = reverse('core:archive')
+        self.url = reverse('core:news_list')
 
     def test_archive_pages(self):
         first = self.client.get(self.url)
@@ -816,7 +828,7 @@ class ArchiveTests(NewsFixture):
         self.assertContains(first, 'href="?year=2026&amp;page=2"')
         second = self.client.get(self.url, {'year': 2026, 'page': 2})
         self.assertContains(second, 'href="?year=2026&amp;page=1"')
-        self.assertContains(second, f'href="/news/?year=2026&amp;category={self.category.pk}"')
+        self.assertContains(second, 'href="/news/?year=2026&amp;category=tournaments"')
         for item in second.context['page_obj']:
             self.assertEqual(item.date.year, 2026)
             url = reverse('core:article', args=[item.pk])
@@ -824,15 +836,24 @@ class ArchiveTests(NewsFixture):
             article = self.client.get(url, {'year': 2026, 'page': 2})
             self.assertContains(article, 'href="/news/?year=2026&amp;page=2"')
 
-    def test_year_and_category(self):
+    def test_news_tabs_keep_year_and_ignore_old_category_ids(self):
         response = self.client.get(self.url, {'year': 2025, 'category': self.sport.pk})
-        self.assertContains(response, f'name="category" value="{self.sport.pk}"')
-        self.assertNotContains(response, 'class="pagination"')
-        expected = [
-            item for item in self.items
-            if item.date.year == 2025 and item.category == self.sport
-        ]
-        self.assertEqual(list(response.context['page_obj'].object_list), expected)
+        self.assertTemplateUsed(response, 'core/news_list.html')
+        self.assertTemplateUsed(response, 'includes/news_tabs.html')
+        self.assertEqual(list(response.context['page_obj']), self.items[16:])
+        self.assertNotContains(response, 'name="category"')
+        nav = response.content.decode().split('aria-label="Тип новости">')[1].split('</nav>')[0]
+        self.assertEqual(re.findall(r'<a [^>]+>([^<]+)</a>', nav), ['Все', 'Новости', 'Турниры'])
+        self.assertIn('aria-current="page">Все', nav)
+        regular = self.client.get(self.url, {'year': 2026, 'category': 'news'})
+        self.assertContains(regular, 'href="?year=2026&amp;category=news&amp;page=2"')
+        self.assertContains(regular, 'href="/news/?year=2026&amp;category=tournaments"')
+        filtered = self.client.get(self.url, {'year': 2025, 'category': 'tournaments'})
+        self.assertContains(filtered, 'name="category" value="tournaments"')
+        self.assertContains(filtered, 'aria-current="page">Турниры')
+        self.assertContains(filtered, 'href="/news/?year=2025"')
+        self.assertContains(filtered, 'Новостей о турнирах пока нет.')
+        self.assertEqual(filtered.context['page_obj'].paginator.count, 0)
 
     def test_invalid_filters(self):
         response = self.client.get(self.url, {'year': 'none', 'category': 'unknown', 'page': 'bad'})
