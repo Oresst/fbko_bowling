@@ -110,3 +110,69 @@ class CalendarCreateTests(TestCase):
         self.assertFalse(Document.objects.exists())
         self.assertFalse(Year.objects.exists())
         client().remove_object.assert_called_once_with(*client().put_object.call_args.args[:2])
+
+
+class CalendarDeleteTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = get_user_model().objects.create_user('writer', is_staff=True)
+        audit = {'created_by': cls.staff, 'updated_by': cls.staff}
+        year = Year.objects.create(year=2029, **audit)
+        cls.doc = Document.objects.create(
+            year=year, document_type=DocumentType.REGULATION, title='Общий регламент',
+            object_key='regulation/2029/cup.pdf', original_name='cup.pdf', size=1000, **audit,
+        )
+        fields = {
+            **audit, 'year': year, 'tournament_type': TournamentType.DOUBLES,
+            'starts_on': date(2029, 3, 1), 'ends_on': date(2029, 3, 2), 'venue': 'Калуга', 'regulation': cls.doc,
+        }
+        cls.event = Calendar.objects.create(title='Первый этап', **fields)
+        cls.other = Calendar.objects.create(title='Второй этап', **fields)
+        cls.url = reverse('panel:calendar_delete', args=[cls.event.pk])
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+
+    @patch('apps.core.views.timezone.localdate', return_value=date(2029, 3, 1))
+    @patch('apps.core.storage.remove')
+    def test_delete_event_keeps_regulation_and_other_events(self, remove, localdate):
+        for url in ['/panel/calendar/', reverse('panel:calendar_edit', args=[self.event.pk])]:
+            self.assertContains(self.client.get(url), self.url)
+        page = self.client.get(self.url)
+        for text in [self.event.title, '01.03.2029 – 02.03.2029', 'Пары', self.event.venue,
+                     self.doc.title, self.doc.url, 'Регламент останется']:
+            self.assertContains(page, text)
+        for url in ['/', '/calendar/']:
+            self.assertContains(self.client.get(url), self.event.title)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.url, {'confirm': page.context['confirmation']})
+        self.assertRedirects(response, '/panel/calendar/')
+        self.assertEqual(Calendar.objects.get(), self.other)
+        self.assertEqual(self.other.regulation_id, Document.objects.get().pk)
+        self.assertEqual(self.doc.events.get(), self.other)
+        remove.assert_not_called()
+        for url in ['/', '/calendar/']:
+            self.assertNotContains(self.client.get(url), self.event.title)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_changed_event_requires_new_confirmation(self):
+        old = self.client.get(self.url).context['confirmation']
+        self.event.ends_on = self.event.starts_on
+        self.event.regulation = None
+        self.event.save()
+        response = self.client.post(self.url, {'confirm': old})
+        self.assertContains(response, 'подтвердите удаление заново')
+        self.assertNotContains(response, self.doc.url)
+        self.assertContains(response, '01.03.2029', count=1)
+        self.assertTrue(Calendar.objects.filter(pk=self.event.pk).exists())
+        self.assertRedirects(self.client.post(self.url, {'confirm': response.context['confirmation']}), '/panel/calendar/')
+
+    def test_staff_and_confirmation_required(self):
+        token = self.client.get(self.url).context['confirmation']
+        self.assertEqual(self.client.post(self.url, {}).status_code, 200)
+        self.assertEqual(self.client.post(reverse('panel:calendar_delete', args=[self.other.pk]),
+                                          {'confirm': token}).status_code, 200)
+        self.client.force_login(get_user_model().objects.create_user('visitor'))
+        for response in [self.client.get(self.url), self.client.post(self.url, {'confirm': token})]:
+            self.assertRedirects(response, f'/panel/login/?next={self.url}', fetch_redirect_response=False)
+        self.assertEqual(Calendar.objects.count(), 2)

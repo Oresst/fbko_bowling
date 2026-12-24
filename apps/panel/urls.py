@@ -18,6 +18,7 @@ urlpatterns = [
     path('documents/<int:pk>/delete/', views.document_delete, name='document_delete'),
     path('calendar/create/', views.calendar_editor, name='calendar_create'),
     path('calendar/<int:pk>/edit/', views.calendar_editor, name='calendar_edit'),
+    path('calendar/<int:pk>/delete/', views.calendar_delete, name='calendar_delete'),
     path('news/create/', views.news_editor, name='news_create'),
     path('news/<int:pk>/edit/', views.news_editor, name='news_edit'),
     path('news/<int:pk>/delete/', views.news_delete, name='news_delete'),

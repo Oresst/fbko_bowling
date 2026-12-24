@@ -373,6 +373,28 @@ def calendar_editor(request, pk=None):
 @never_cache
 @staff_member_required(login_url='panel:login')
 @require_http_methods(['GET', 'POST'])
+@transaction.atomic
+def calendar_delete(request, pk):
+    submitted = request.method == 'POST'
+    event = get_object_or_404(Calendar.objects.select_for_update() if submitted else Calendar, pk=pk)
+    state = (event.pk, event.updated_at, event.regulation_id)
+    confirmation = Signer(salt='panel.calendar_delete').signature(str(state))
+    error = None
+    if submitted:
+        if request.POST.get('confirm') == confirmation:
+            event.delete()
+            messages.success(request, f'Событие «{event.title}» удалено из календаря.')
+            return redirect('panel:calendar')
+        error = 'Событие изменилось. Проверьте данные и подтвердите удаление заново.'
+    return render(request, 'panel/calendar_delete.html', {
+        **_panel_context(request.user, 'calendar'), 'title': 'Удаление события',
+        'item': event, 'confirmation': confirmation, 'error': error,
+    })
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
 def news_editor(request, pk=None):
     instance = get_object_or_404(News, pk=pk) if pk is not None else None
     form = NewsForm(request.POST if request.method == 'POST' else None, request.FILES or None, instance=instance)

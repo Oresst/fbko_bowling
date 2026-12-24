@@ -1,0 +1,32 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<div class="editor delete-editor">
+    <a class="editor-back" href="{% url 'panel:calendar' %}">← Календарь</a>
+    <div class="panel-tools"><h1>{{ title }}</h1></div>
+    {% if error %}<p class="editor-alert" role="alert">{{ error }}</p>{% endif %}
+    <form class="editor-card" method="post">
+        {% csrf_token %}
+        <div class="field">
+            <h2>{{ item.title }}</h2>
+            <p>{{ item.starts_on|date:"d.m.Y" }}{% if item.ends_on != item.starts_on %} – {{ item.ends_on|date:"d.m.Y" }}{% endif %} · {{ item.get_tournament_type_display }}</p>
+            <p class="hint">{{ item.venue }}</p>
+        </div>
+        <div class="field">
+            <p><strong>Событие будет удалено из календаря навсегда.</strong> Оно также исчезнет из блока «Ближайшие старты» на главной.</p>
+            <p class="hint">Новости, протоколы и результаты турниров сохранятся.</p>
+        </div>
+        {% if item.regulation_id %}
+            <div class="field">
+                <strong>Регламент останется в разделе «Документы»</strong>
+                <a class="current-file" href="{{ item.regulation.url }}" target="_blank" rel="noopener">{{ item.regulation.title }} · PDF ↗</a>
+            </div>
+        {% endif %}
+        <div class="editor-actions">
+            <a class="secondary" href="{% url 'panel:calendar' %}">Отмена</a>
+            <button type="submit" class="panel-action" name="confirm" value="{{ confirmation }}">Удалить навсегда</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

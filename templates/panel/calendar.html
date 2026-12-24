@@ -10,7 +10,10 @@
         <th scope="row">
             {{ row.title }}
             {% if row.regulation %}<small><a href="{{ row.regulation.url }}" target="_blank" rel="noopener">Регламент PDF {% include 'panel/icon.html' with icon='external' %}</a></small>{% endif %}
-            <a class="edit-link" href="{% url 'panel:calendar_edit' row.id %}" aria-label="Редактировать «{{ row.title }}»">Редактировать</a>
+            <div class="record-actions">
+                <a class="edit-link" href="{% url 'panel:calendar_edit' row.id %}" aria-label="Редактировать «{{ row.title }}»">Редактировать</a>
+                <a class="delete-link" href="{% url 'panel:calendar_delete' row.id %}" aria-label="Удалить «{{ row.title }}»">Удалить</a>
+            </div>
         </th>
         <td data-label="Формат">{{ row.format }}</td>
         <td data-label="Место проведения">{{ row.venue }}</td>
