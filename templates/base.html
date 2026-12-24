@@ -15,13 +15,14 @@
 </head>
 <body>
     {% with contact_email="fbko40@mail.ru" %}
-    <a class="skip" href="#main">К содержанию</a>
+    <button type="button" class="skip" hidden>К содержанию</button>
     {% include "includes/header.html" %}
-    <main id="main">
+    <main id="main" tabindex="-1">
         {% block content %}{% endblock %}
     </main>
     {% include "includes/footer.html" %}
     {% endwith %}
+    {% script 'js/skip.js' %}
     {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -1,4 +1,4 @@
-<div class="compact-scores">
+<div class="compact-scores"{% if not entries %} hidden{% endif %}>
     <div class="score-titles">
         {% if entries.0.players|length > 1 %}
             <span class="pair-position">№</span><span>Состав пары</span><span>Сумма пары</span>

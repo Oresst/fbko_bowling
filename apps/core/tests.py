@@ -399,13 +399,13 @@ class CalendarTests(TestCase):
         self.assertContains(response, 'Турниров пока нет')
         self.assertNotContains(response, 'name="year"')
 
-    def test_months_and_day_links(self):
+    def test_months_and_marked_days(self):
         response = self.client.get(self.url)
         self.assertTemplateUsed(response, 'core/calendar.html')
         self.assertEqual([month['date'].month for month in response.context['months']], [1, 2, 3])
         self.assertContains(response, 'Сегодня · Личные')
-        self.assertContains(response, 'href="#day-2027-03-7"')
-        self.assertContains(response, 'id="day-2027-03-7"')
+        self.assertContains(response, '<time datetime="2027-03-07" aria-label="Турниры 7 марта 2027">7</time>', html=True)
+        self.assertNotContains(response, 'href="#')
         self.assertNotContains(response, self.events[5].title)
 
     def test_calendar_links_to_regulations_only_instead_of_event_pages(self):

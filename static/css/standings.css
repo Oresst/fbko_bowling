@@ -1,10 +1,5 @@
 .standings {
-    scroll-margin-top: 24px;
     margin-top: 32px;
-}
-
-.page .standings:target {
-    color: var(--text);
 }
 
 .standings-scroll {

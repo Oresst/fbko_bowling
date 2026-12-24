@@ -39,7 +39,7 @@
                                 {% for day in week %}
                                     <td>
                                         {% if day in month.days %}
-                                            <a href="#day-{{ month.date|date:'Y-m' }}-{{ day }}" aria-label="Турниры {{ day }} {{ month.date|date:'E Y' }}">{{ day }}</a>
+                                            <time datetime="{{ month.date|date:'Y-m' }}-{{ day|stringformat:'02d' }}" aria-label="Турниры {{ day }} {{ month.date|date:'E Y' }}">{{ day }}</time>
                                         {% elif day %}
                                             {{ day }}
                                         {% endif %}
@@ -52,7 +52,7 @@
             </div>
             <ul class="schedule-events">
                 {% for event in month.events %}
-                    <li{% ifchanged event.starts_on %} id="day-{{ event.starts_on|date:'Y-m-j' }}"{% endifchanged %}>
+                    <li>
                         <time datetime="{{ event.starts_on|date:'Y-m-d' }}">
                             <strong>{{ event.starts_on|date:"d" }}</strong>
                             <span class="weekday-long">{{ event.starts_on|date:"l" }}</span>

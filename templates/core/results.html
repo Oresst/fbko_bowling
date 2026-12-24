@@ -24,14 +24,14 @@
             <h2 id="month-{{ month.grouper }}">{{ month.list.0.date|date:"F" }} <span>{{ month.list.0.date|date:"Y" }}</span></h2>
             <ul class="result-list">
                 {% for tournament in month.list %}
-                    <li class="result-row" id="{{ tournament.slug }}">
+                    <li class="result-row">
                         <div class="result-meta">
                             <time datetime="{{ tournament.date|date:'Y-m-d' }}">{{ tournament.date|date:"j E" }}</time>
                             {% if tournament.city %}<span>{{ tournament.city }}</span>{% endif %}
                         </div>
                         <div class="result-info">
                             {% if tournament.format %}<span class="label">{{ tournament.format }}</span>{% endif %}
-                            <a class="result-link diagonal" href="{{ tournament.url }}{% if tournament.has_news %}?from=results{% if filters.year %}&amp;year={{ filters.year }}{% endif %}#results{% endif %}">
+                            <a class="result-link diagonal" href="{{ tournament.url }}{% if tournament.has_news %}?from=results{% if filters.year %}&amp;year={{ filters.year }}{% endif %}{% endif %}">
                                 <strong>{{ tournament.title }}</strong>
                             </a>
                         </div>

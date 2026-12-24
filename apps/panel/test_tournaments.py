@@ -137,7 +137,7 @@ class TournamentCreateTests(TestCase):
         )
         article.publish(self.staff)
         path = reverse('core:article', args=[article.pk])
-        self.assertContains(visitor.get('/results/'), path + '?from=results#results')
+        self.assertContains(visitor.get('/results/'), path + '?from=results"')
         detail = visitor.get(path)
         self.assertContains(detail, item.pdf_url, count=2)
         self.assertContains(detail, 'Пары')

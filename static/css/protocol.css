@@ -40,7 +40,7 @@
     line-height: 1.55;
 }
 
-.report-hero > :only-child {
+.report-hero:not(:has(.scoreboard:not([hidden]))) > div {
     grid-column: 1 / -1;
 }
 
@@ -52,10 +52,6 @@
 
 .report .news-body p + p {
     margin-top: 16px;
-}
-
-.report .file-group {
-    margin-top: 32px;
 }
 
 .report .rolloff {
@@ -121,14 +117,6 @@
     color: var(--accent);
 }
 
-.protocol {
-    scroll-margin-top: 16px;
-}
-
-.protocol section[id] {
-    scroll-margin-top: 94px;
-}
-
 .stage-links {
     gap: clamp(16px, 3vw, 40px);
     flex-wrap: wrap;
@@ -145,7 +133,7 @@
     color: var(--muted);
 }
 
-.stage-links [aria-current="location"] {
+.stage-links [aria-current="page"] {
     border-color: var(--accent);
     color: var(--text);
 }
@@ -183,8 +171,8 @@
 
 .tournament-photos {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 12px;
     margin-top: 24px;
 }
 
@@ -560,6 +548,10 @@
 }
 
 @media (max-width: 980px) {
+    .tournament-photos {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
     .report-hero {
         grid-template-columns: 1.3fr 1fr;
     }
@@ -672,8 +664,8 @@
     }
 
     .tournament-photos {
-        grid-template-columns: 1fr;
-        gap: 14px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
         margin-top: 16px;
     }
 

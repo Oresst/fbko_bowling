@@ -33,5 +33,4 @@
     viewer.addEventListener('click', event => {
         if (event.target === viewer) viewer.close();
     });
-    window.addEventListener('hashchange', () => viewer.close());
 })();

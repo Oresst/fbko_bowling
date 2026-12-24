@@ -8,6 +8,7 @@
     {% endif %}
 {% endblock %}
 {% block scripts %}
+    {% if division_data %}{% script 'js/divisions.js' %}{% script 'js/standings.js' %}{% endif %}
     {% if photos %}{% script 'js/news-photos.js' %}{% endif %}
 {% endblock %}
 {% block page_title %}{{ item.title }}{% endblock %}

@@ -22,19 +22,14 @@ def result_articles(*, include_drafts=False):
             'id': event.pk, 'protocol_id': protocol.pk if protocol else None,
             'published': event.is_published, 'ends_on': event.ends_on,
             'protocol_title': str(protocol) if include_drafts and protocol else None,
-            'slug': f'tournament-{event.pk}', 'title': event.title, 'date': event.starts_on,
+            'title': event.title, 'date': event.starts_on,
             'city': event.venue, 'format': event.format_label,
             'pdf_url': event.pdf_url, 'has_news': bool(published),
             'url': reverse('core:article', args=[article.pk]) if published else event.pdf_url,
         }
 
 
-def _singles_report(protocol, division):
-    groups = {group.code: group for group in saved_divisions(protocol)}
-    group = groups.get(division)
-    if not group or not group.players:
-        return {}
-
+def _singles_report(group):
     entries = {}
     for seed, player in enumerate(group.players, 1):
         entries[player.number] = {
@@ -72,30 +67,68 @@ def _singles_report(protocol, division):
     return {
         'rows': list(entries.values()), 'rounds': rounds, 'cutoff': len(next_seeds),
         'final': rounds[-1][1][0] if rounds else None, 'bronze': fixture(bronze[0]) if bronze else None,
-        'no_playoffs': [key for key in DIVISIONS if key not in groups or not groups[key].stages],
+    }
+
+
+def _athlete_url(tournament, pk):
+    if tournament.is_published:
+        return reverse('core:athlete', args=[pk], query={'year': tournament.year})
+
+
+def _singles_data(tournament, report):
+    # В матчах достаточно номера посева. Данные спортсмена передаём один раз.
+    def match_data(match):
+        return [{
+            'seed': side['entry']['seed'], 'score': side['score'], 'throws': side['throws'],
+            'won': side['entry'] == match['winner'],
+        } for side in match['sides']]
+
+    rows = []
+    for entry in report['rows']:
+        player = entry['players'][0]
+        rows.append({
+            'seed': entry['seed'], 'total': entry['total'], 'average': entry['average'],
+            'name': player['name'], 'grade': player['grade'], 'games': player['games'],
+            'url': _athlete_url(tournament, player['pk']),
+        })
+    return {
+        'rows': rows, 'cutoff': report['cutoff'],
+        'rounds': [{'title': title, 'matches': [match_data(m) for m in matches]} for title, matches in report['rounds']],
+        'bronze': match_data(report['bronze']) if report['bronze'] else None,
     }
 
 
 def tournament_results(tournament, division):
-    """Таблицы связанного протокола по реальным составам и результатам."""
+    """Оба зачёта для переключения в браузере и выбранный зачёт для первого показа."""
     if not hasattr(tournament, 'protocol'):
         return {}
     if division not in DIVISIONS:
         division = DivisionCode.MEN
-    if tournament.protocol.tournament_type == TournamentType.SINGLES:
-        report = _singles_report(tournament.protocol, division)
-        if report:
+    context = {'division': division, 'division_name': DIVISIONS[division], 'divisions': DIVISIONS}
+    protocol = tournament.protocol
+    if protocol.tournament_type == TournamentType.SINGLES:
+        reports = {group.code: _singles_report(group) for group in saved_divisions(protocol)}
+        if all(key in reports for key in DIVISIONS) and any(r['rows'] for r in reports.values()):
+            no_playoffs = [key for key, report in reports.items() if not report['rounds']]
             return {
-                'division': division, 'division_name': DIVISIONS[division], 'divisions': DIVISIONS,
-                'report': report,
+                **context, 'report': reports[division], 'no_playoffs': no_playoffs,
+                'has_playoffs': len(no_playoffs) < len(reports),
+                'division_data': {key: _singles_data(tournament, report) for key, report in reports.items()},
             }
-    group = tournament.protocol.divisions.get(div=division)
+    groups = protocol.divisions.prefetch_related(
+        'members__sportsman', 'stages__results__games', 'stages__results__team_rounds',
+    )
+    tables = {group.div: _division_tables(tournament, group) for group in groups}
+    return {**context, 'tables': tables[division], 'division_data': tables}
+
+
+def _division_tables(tournament, group):
     names = {}
-    for member in group.members.select_related('sportsman').order_by('slot'):
-        names.setdefault(member.result_no, []).append(member.sportsman)
-    stages = {stage.code: stage for stage in group.stages.prefetch_related(
-        'results__games', 'results__team_rounds',
-    )}
+    for member in sorted(group.members.all(), key=lambda m: m.slot):
+        names.setdefault(member.result_no, []).append({
+            'name': str(member.sportsman), 'url': _athlete_url(tournament, member.sportsman_id),
+        })
+    stages = {stage.code: stage for stage in group.stages.all()}
     tables = []
     for code in (StageCode.QUALIFICATION, StageCode.QUARTERFINAL, StageCode.SEMIFINAL, StageCode.BRONZE, StageCode.FINAL):
         if code not in stages:
@@ -129,5 +162,10 @@ def tournament_results(tournament, division):
         else:
             rows.sort(key=lambda row: (row['result'].match_no, row['result'].side))
         if rows:
+            for row in rows:
+                result = row.pop('result')
+                row.update(match_no=result.match_no, total=result.official_total, outcome=result.get_outcome_display(),
+                           place=result.final_place, rolof=result.rolof)
+                row['rounds'] = [{'rolof_1': r.rolof_1, 'rolof_2': r.rolof_2} for r in row['rounds']]
             tables.append({'label': code.label, 'rows': rows, 'qualification': code == StageCode.QUALIFICATION})
-    return {'division': division, 'divisions': DIVISIONS, 'tables': tables}
+    return tables

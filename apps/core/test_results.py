@@ -1,5 +1,8 @@
+import json
+import re
 from datetime import date
 from decimal import Decimal
+from html import unescape
 
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
@@ -11,6 +14,11 @@ from .models import (
     Photo, Sportsman, Stage, StageCode, StageResult, Tournament, TournamentType, Year,
 )
 from .protocol_import import confirm_import, preview_import
+
+
+def division_data(response):
+    attribute = re.search(r'data-divisions="([^"]+)"', response.content.decode())
+    return json.loads(unescape(attribute[1]))
 
 
 class TournamentResultsTests(TestCase):
@@ -115,20 +123,20 @@ class TournamentResultsTests(TestCase):
         self.assertNotContains(self.client.get('/results/'), path)
         article.publish(self.staff)
         results = self.client.get('/results/?year=2025')
-        self.assertContains(results, f'{path}?from=results&amp;year=2025#results')
+        self.assertContains(results, f'{path}?from=results&amp;year=2025"')
         response = self.client.get(path, {'year': '2025', 'from': 'results', 'division': 'women'})
         self.assertTemplateUsed(response, 'core/results/singles.html')
         self.assertContains(response, 'Игра 6')
         self.assertContains(response, 'Средний')
-        self.assertNotContains(response, 'href="#playoffs"')
-        self.assertNotContains(response, 'href="#photos"')
+        self.assertNotContains(response, 'aria-controls="playoffs"')
+        self.assertNotContains(response, 'aria-controls="photos"')
         self.assertNotContains(response, 'class="scoreboard"')
-        self.assertContains(response, f'/results/?year=2025#tournament-{item.pk}')
+        self.assertContains(response, 'href="/results/?year=2025"')
         self.assertContains(response, self.profile + '?year=2025')
         self.assertNotContains(response, item.pdf_url)
         self.assertContains(results, item.pdf_url, count=2)
         self.assertContains(response, '1200')
-        self.assertContains(self.client.get(self.profile), path + '?division=women#results')
+        self.assertContains(self.client.get(self.profile), path + '?division=women"')
         article.unpublish(self.staff)
         self.assertContains(self.client.get(self.profile), item.pdf_url)
 
@@ -165,26 +173,64 @@ class TournamentResultsTests(TestCase):
         draft = self.client.get(path)
         self.assertContains(draft, 'Не опубликована')
         self.assertNotContains(draft, 'class="athlete-link"')
+        for group in division_data(draft).values():
+            self.assertTrue(all(row['url'] is None for row in group['rows']))
         article.publish(self.staff)
         self.client.logout()
         page = self.client.get(path)
         self.assertContains(page, 'Обзор матчей')
-        self.assertContains(page, 'href="#photos"')
-        self.assertContains(page, 'href="#playoffs"')
+        self.assertContains(page, 'aria-controls="photos"')
+        self.assertContains(page, 'aria-controls="playoffs"')
         self.assertContains(page, 'class="bracket"')
+        self.assertNotRegex(page.content.decode(), r'href="[^"]*#')
+        self.assertContains(page, 'href="?stage=playoffs"')
+        self.assertContains(page, 'href="?stage=photos"')
+        for stage in ('playoffs', 'photos'):
+            selected = self.client.get(path, {'stage': stage})
+            self.assertEqual(selected.context['active_stage'], stage)
+            self.assertContains(selected, f'aria-controls="{stage}" aria-current="page"')
+            self.assertContains(selected, '<aside class="scoreboard" aria-label="Результат финала">')
+        self.assertEqual(self.client.get(path, {'division': 'women', 'stage': 'playoffs'}).context['active_stage'],
+                         'qualification')
         self.assertContains(page, 'class="fixture"', count=7)
         self.assertNotContains(page, 'class="protocol-download"')
         self.assertContains(page, 'Матч за 3-е место')
         self.assertContains(page, 'Ролл-офф · X 9')
-        self.assertContains(page, 'division=women#qualification', count=2)
+        self.assertContains(page, 'division=women"', count=2)
         self.assertNotContains(page, 'Протокол для панели')
         report = page.context['report']
         self.assertEqual(report['final']['winner']['seed'], 3)
         self.assertEqual([match['winner']['seed'] for match in report['rounds'][0][1]], [2, 3, 1, 4])
         women = self.client.get(path, {'division': 'women'})
         self.assertContains(women, 'Котова Ирина')
-        self.assertNotContains(women, 'Громов Иван')
-        self.assertNotContains(women, 'href="#playoffs"')
+        self.assertNotContains(women, 'data-names="Громов Иван')
+        self.assertContains(women, 'aria-controls="playoffs" hidden')
+        data = division_data(women)
+        self.assertEqual(data, division_data(page))
+        self.assertEqual(data['women']['rows'][0]['games'], [180]*6)
+        self.assertFalse(data['women']['rounds'])
+        self.assertEqual(data['men']['cutoff'], 8)
+        self.assertEqual(data['men']['rounds'][-1]['matches'][0][0]['seed'], 3)
+        self.assertEqual(data['men']['rounds'][1]['matches'][1][0]['throws'], 'X 9')
+        self.assertTrue(data['men']['bronze'][1]['won'])
+
+    def test_team_news_embeds_both_divisions_and_escapes_names(self):
+        protocol = self.protocol(TournamentType.DOUBLES)
+        person = Sportsman.objects.create(first_name='Иван', last_name='А "<тест>" & Б', gender=Gender.MALE)
+        self.play(protocol, [201]*6, person=person)
+        self.play(protocol, [199]*6)
+        article = News.objects.create(
+            title='Парный турнир', tournament=self.tournament(date(2026, 9, 1), protocol=protocol),
+            category=Category.objects.create(name='Спорт', **self.audit),
+            cover_template=CoverTemplate.objects.create(name='Обложка', object_key='pairs.jpg', **self.audit),
+            **self.audit,
+        )
+        article.publish(self.staff)
+        response = self.client.get(reverse('core:article', args=[article.pk]), {'division': 'women'})
+        self.assertNotContains(response, '<тест>')
+        data = division_data(response)
+        self.assertEqual(data['men'][0]['rows'][0]['names'][0]['name'], str(person))
+        self.assertEqual(data['women'][0]['rows'][0]['games'], [199]*6)
 
     def test_statistics_count_personal_games_without_rolloffs_or_fives(self):
         singles, doubles = self.protocol(), self.protocol(TournamentType.DOUBLES)
@@ -203,7 +249,12 @@ class TournamentResultsTests(TestCase):
         row = page.context['page_obj'][0]
         self.assertEqual((row['game_count'], row['total'], row['tournament_count']), (13, 2150, 2))
         self.assertEqual((row['best'], row['worst'], row['average']), (220, 100, Decimal('165.4')))
-        self.assertNotContains(self.client.get('/statistics/'), 'Ирина Котова')
+        default = self.client.get('/statistics/')
+        self.assertFalse(default.context['page_obj'])
+        data = division_data(default)
+        self.assertEqual(data, division_data(page))
+        self.assertEqual(data['men'], [])
+        self.assertEqual(data['women'][0]['total'], 2150)
         profile = self.client.get(self.profile)
         self.assertEqual(profile.context['total'], 2150)
         self.assertEqual(profile.context['tournaments'][1]['place'], 1)
@@ -221,6 +272,8 @@ class TournamentResultsTests(TestCase):
         self.assertEqual(len(page.context['page_obj']), 15)
         self.assertEqual(page.context['page_obj'][0]['total'], 696)
         second = self.client.get('/statistics/?year=2029&division=women&page=2')
+        self.assertEqual(len(division_data(page)['women']), 16)
+        self.assertEqual(division_data(second), division_data(page))
         self.assertContains(second, self.profile + '?year=2029&amp;from=statistics')
         profile = self.client.get(self.profile, {'from': 'statistics'})
-        self.assertContains(profile, f'/statistics/?year=2029&amp;division=women&amp;page=2#athlete-{self.player.pk}')
+        self.assertContains(profile, 'href="/statistics/?year=2029&amp;division=women&amp;page=2"')

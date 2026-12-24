@@ -22,5 +22,15 @@
         <a class="icon-button write" href="mailto:{{ contact_email }}" aria-label="Написать в федерацию">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 4h22v16H1zM1 4l11 9 11-9"/></svg>
         </a>
+        {% if user.is_active and user.is_staff %}
+            <a class="icon-button panel-link" href="{% url 'panel:index' %}" aria-label="Панель управления" title="Панель управления">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="10" rx="1.5"/>
+                    <rect x="14" y="3" width="7" height="6" rx="1.5"/>
+                    <rect x="3" y="17" width="7" height="4" rx="1.5"/>
+                    <rect x="14" y="13" width="7" height="8" rx="1.5"/>
+                </svg>
+            </a>
+        {% endif %}
     </div>
 </header>

@@ -9,7 +9,7 @@
     <tr data-status="{% if row.published %}published{% else %}draft{% endif %}">
         <th scope="row">
             {% if row.published %}
-                <a href="{{ row.url }}{% if row.has_news %}#results{% endif %}">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
+                <a href="{{ row.url }}">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
             {% else %}
                 {{ row.title }}
             {% endif %}

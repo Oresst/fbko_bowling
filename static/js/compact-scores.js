@@ -11,12 +11,14 @@ document.querySelectorAll('[data-score-table]').forEach(scroller => {
         if (table.offsetWidth > scroller.clientWidth) scroller.dataset.layout = 'compact';
     }
 
-    fitScores();
-    window.addEventListener('resize', fitScores);
-    window.addEventListener('hashchange', fitScores);
-    if ('ResizeObserver' in window) new ResizeObserver(fitScores).observe(container);
-    document.fonts.ready.then(() => {
+    function remeasure() {
         width = undefined;
         fitScores();
-    });
+    }
+
+    fitScores();
+    scroller.addEventListener('scoreschange', remeasure);
+    window.addEventListener('resize', fitScores);
+    if ('ResizeObserver' in window) new ResizeObserver(fitScores).observe(container);
+    document.fonts.ready.then(remeasure);
 });

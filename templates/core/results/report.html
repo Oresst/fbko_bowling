@@ -20,11 +20,12 @@
             </div>
             <h1>{{ item.title }}</h1>
             {% if item.summary %}<p>{{ item.summary }}</p>{% endif %}
-            {% if not report.final %}<p>{{ item.tournament.venue }} · {{ item.tournament.starts_on|date:"j E Y" }}</p>{% endif %}
+            <p class="report-venue"{% if report.final %} hidden{% endif %}>{{ item.tournament.venue }} · {{ item.tournament.starts_on|date:"j E Y" }}</p>
         </div>
         {% block scoreboard %}
-            {% if report.final %}
-                <aside class="scoreboard" aria-label="Результат финала">
+            {% if has_playoffs %}
+                <template id="trophy">{% include "core/results/trophy.html" %}</template>
+                <aside class="scoreboard" aria-label="Результат финала"{% if not report.final %} hidden{% endif %}>
                     <div class="score-heading">
                         <h2>Финал · {{ division_name }}</h2>
                         <span>{{ item.tournament.venue }} · {{ item.tournament.starts_on|date:"j E" }}</span>
@@ -32,9 +33,7 @@
                     {% for side in report.final.sides %}
                         <div class="score-side{% if side.entry == report.final.winner %} champion{% endif %}">
                             {% if side.entry == report.final.winner %}
-                                <svg width="28" height="28" viewBox="0 0 28 28" aria-label="Победитель" role="img">
-                                    <path d="M6 3h16v6c0 6-4 10-8 10s-8-4-8-10zM6 6H2c0 6 2 8 6 8m14-8h4c0 6-2 8-6 8M14 19v5m-6 1h12"/>
-                                </svg>
+                                {% include "core/results/trophy.html" %}
                             {% endif %}
                             <strong>
                                 {% for player in side.entry.players %}{% include "includes/athlete_link.html" %}{% if not forloop.last %}<br>{% endif %}{% endfor %}
@@ -49,15 +48,16 @@
     </header>
     {% if blocks %}{% include "includes/news_body.html" %}{% endif %}
 
-    <div id="results" class="protocol">
+    <div id="results" class="protocol" data-divisions="{{ division_data|json_attr }}">
         <nav class="stage-links" aria-label="Этапы турнира">
-            <a href="#qualification">Квалификация</a>
-            {% if report.rounds %}<a href="#playoffs">Стыковые матчи</a>{% endif %}
-            {% if photos %}<a href="#photos">Фотографии</a>{% endif %}
+            <a href="{% querystring stage='qualification' %}" aria-controls="qualification"{% if active_stage == 'qualification' %} aria-current="page"{% endif %}>Квалификация</a>
+            {% if has_playoffs %}<a href="{% querystring stage='playoffs' %}" aria-controls="playoffs"{% if not report.rounds %} hidden{% endif %}{% if active_stage == 'playoffs' %} aria-current="page"{% endif %}>Стыковые матчи</a>{% endif %}
+            {% if photos %}<a href="{% querystring stage='photos' %}" aria-controls="photos"{% if active_stage == 'photos' %} aria-current="page"{% endif %}>Фотографии</a>{% endif %}
         </nav>
-        <section id="qualification" aria-label="Квалификация">
+        <section id="qualification" aria-label="Квалификация"{% if active_stage != 'qualification' %} hidden{% endif %}>
             {% include "core/results/divisions.html" with stage="qualification" %}
-            <div class="qualification-tools">
+            <p class="no-results"{% if report.rows %} hidden{% endif %}>Результаты доступны в протоколе турнира.</p>
+            <div class="qualification-tools"{% if not report.rows %} hidden{% endif %}>
                 <p>{% block rules %}{% endblock %}</p>
                 <label class="player-search" hidden>
                     <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
@@ -67,14 +67,14 @@
                 </label>
             </div>
             {% block qualification_table %}
-                <div class="scores" data-score-table tabindex="0" role="region" aria-label="Результаты квалификации">
+                <div class="scores"{% if not report.rows %} hidden{% endif %} data-score-table tabindex="0" role="region" aria-label="Результаты квалификации">
                     <table aria-label="Результаты квалификации">
                         <thead>
                             <tr>
                                 <th scope="col" aria-label="Место">№</th>
                                 <th scope="col" class="athlete">{% block participant %}{% endblock %}</th>
                                 <th scope="col" class="grade">Разряд</th>
-                                {% for game in report.rows.0.players.0.games %}
+                                {% for game in "123456" %}
                                     <th scope="col" aria-label="Игра {{ forloop.counter }}">Игра {{ forloop.counter }}</th>
                                 {% endfor %}
                                 {% block total_head %}{% endblock %}
@@ -91,15 +91,15 @@
                 {% include "includes/compact_scores.html" with entries=report.rows %}
             {% endblock %}
             <p class="no-player" hidden role="status">Игроков с таким именем или фамилией нет.</p>
-            {% if report.rounds %}
-                <div class="table-note">
+            {% if has_playoffs %}
+                <div class="table-note"{% if not report.rounds %} hidden{% endif %}>
                     <span>{% block advance %}{% endblock %}</span>
-                    <a class="arrow" href="#playoffs">К стыковым матчам</a>
+                    <a class="arrow" href="{% querystring stage='playoffs' %}" aria-controls="playoffs">К стыковым матчам</a>
                 </div>
             {% endif %}
         </section>
-        {% if report.rounds %}
-            <section id="playoffs" aria-label="Стыковые матчи">
+        {% if has_playoffs %}
+            <section id="playoffs" aria-label="Стыковые матчи"{% if active_stage != 'playoffs' %} hidden{% endif %}>
                 {% include "core/results/divisions.html" with stage="playoffs" %}
                 <p class="playoff-note">{% block playoff_note %}{% endblock %} Номер слева — место в квалификации.</p>
                 {% block playoff_bracket %}
@@ -127,7 +127,7 @@
             </section>
         {% endif %}
         {% if photos %}
-            <section id="photos" aria-label="Фотографии турнира">
+            <section id="photos" aria-label="Фотографии турнира"{% if active_stage != 'photos' %} hidden{% endif %}>
                 {% include "core/results/photos.html" %}
             </section>
         {% endif %}
@@ -138,6 +138,7 @@
 </article>
 {% endblock %}
 {% block scripts %}
+    {% script 'js/divisions.js' %}
     {% script 'js/protocol.js' %}
     {% script 'js/compact-scores.js' %}
     {% if photos %}{% script 'js/news-photos.js' %}{% endif %}

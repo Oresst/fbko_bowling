@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="container archive statistics">
+<section class="container archive statistics"{% if years %} data-divisions="{{ division_data|json_attr }}" data-page-size="{{ page_obj.paginator.per_page }}"{% endif %}>
     {% include "includes/breadcrumbs.html" with current="Статистика" %}
     <div class="archive-title">
         <h1>Общая статистика</h1>
@@ -20,16 +20,12 @@
         <div class="archive-tools">
             <nav class="categories" aria-label="Зачёт">
                 {% for key, label in divisions.items %}
-                    <a href="{% querystring filters division=key %}"{% if filters.division == key %} aria-current="page"{% endif %}>{{ label }}</a>
+                    <a href="{% querystring filters division=key %}" data-division="{{ key }}"{% if filters.division == key %} aria-current="page"{% endif %}>{{ label }}</a>
                 {% endfor %}
             </nav>
-            {% if page_obj %}
-                <span class="result-count">{{ page_obj.start_index }}–{{ page_obj.end_index }} из {{ page_obj.paginator.count }}</span>
-            {% endif %}
+            <span class="result-count"{% if not page_obj %} hidden{% endif %}>{{ page_obj.start_index }}–{{ page_obj.end_index }} из {{ page_obj.paginator.count }}</span>
         </div>
-    {% endif %}
-    {% if page_obj %}
-        <table aria-label="{{ division_name }} · Статистика за {{ filters.year }} год">
+        <table aria-label="{{ division_name }} · Статистика за {{ filters.year }} год"{% if not page_obj %} hidden{% endif %}>
             <thead>
                 <tr>
                     <th scope="col">№</th>
@@ -44,10 +40,10 @@
             </thead>
             <tbody>
                 {% for row in page_obj %}
-                    <tr id="athlete-{{ row.athlete_id }}">
+                    <tr>
                         <td class="position">{{ page_obj.start_index|add:forloop.counter0 }}</td>
                         <th scope="row">
-                            <a class="athlete-link" href="{% url 'core:athlete' row.athlete_id %}?year={{ filters.year }}&amp;from=statistics">{{ row.first_name }} {{ row.last_name }}</a>
+                            <a class="athlete-link" href="{{ row.url }}">{{ row.first_name }} {{ row.last_name }}</a>
                             {% if row.grade %}<span>{{ row.grade }}</span>{% endif %}
                         </th>
                         <td data-label="Турниры">{{ row.tournament_count }}</td>
@@ -60,11 +56,11 @@
                 {% endfor %}
             </tbody>
         </table>
-        {% include "includes/pagination.html" with label="Страницы статистики" %}
-    {% elif years %}
-        <p class="empty">В зачёте «{{ division_name }}» за {{ filters.year }} год пока нет результатов.</p>
+        <div class="statistics-pages">{% include "includes/pagination.html" with label="Страницы статистики" %}</div>
+        <p class="empty"{% if page_obj %} hidden{% endif %}>В зачёте «{{ division_name }}» за {{ filters.year }} год пока нет результатов.</p>
     {% else %}
         <p class="empty">Статистика спортсменов пока не опубликована.</p>
     {% endif %}
 </section>
 {% endblock %}
+{% block scripts %}{% if years %}{% script 'js/divisions.js' %}{% script 'js/statistics.js' %}{% endif %}{% endblock %}

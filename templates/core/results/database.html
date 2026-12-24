@@ -1,7 +1,9 @@
-<section id="results" class="standings">
+{% load assets %}
+<section id="results" class="standings"{% if division_data %} data-divisions="{{ division_data|json_attr }}"{% endif %}>
     <h2>{{ item.tournament.title }}</h2>
     <p>{{ item.tournament.starts_on|date:"j E Y" }} · {{ item.tournament.venue }}{% if item.tournament.format_label %} · {{ item.tournament.format_label }}{% endif %}</p>
     {% if divisions %}{% include "core/results/divisions.html" with stage="results" %}{% endif %}
+    {% if divisions %}<div class="division-tables">{% endif %}
     {% for table in tables %}
         <h3>{{ table.label }}</h3>
         <div class="standings-scroll" tabindex="0">
@@ -16,13 +18,13 @@
                 <tbody>
                     {% for row in table.rows %}
                         <tr>
-                            <td>{% if table.qualification %}{{ forloop.counter }}{% else %}{{ row.result.match_no }}{% endif %}</td>
+                            <td>{% if table.qualification %}{{ forloop.counter }}{% else %}{{ row.match_no }}{% endif %}</td>
                             <th scope="row">
                                 {% for player in row.names %}
-                                    {% if item.tournament.is_published and not row.rounds and row.games %}
-                                        <a class="athlete-link" href="{% url 'core:athlete' player.pk %}?year={{ item.tournament.year }}">{{ player }}</a>{% if not forloop.last %}, {% endif %}
+                                    {% if player.url and not row.rounds and row.games %}
+                                        <a class="athlete-link" href="{{ player.url }}">{{ player.name }}</a>{% if not forloop.last %}, {% endif %}
                                     {% else %}
-                                        {{ player }}{% if not forloop.last %}, {% endif %}
+                                        {{ player.name }}{% if not forloop.last %}, {% endif %}
                                     {% endif %}
                                 {% endfor %}
                             </th>
@@ -31,12 +33,12 @@
                                     {% if r.rolof_1 %}<br>Ролл-офф за игру 1 · {{ r.rolof_1|join:" " }}{% endif %}
                                     {% if r.rolof_2 %}<br>Ролл-офф за игру 2 · {{ r.rolof_2|join:" " }}{% endif %}
                                 {% endfor %}
-                                {% if row.result.rolof %}<br>Ролл-офф за матч · {{ row.result.rolof|join:" " }}{% endif %}
+                                {% if row.rolof %}<br>Ролл-офф за матч · {{ row.rolof|join:" " }}{% endif %}
                             </td>
-                            <td>{{ row.result.official_total }}</td>
+                            <td>{{ row.total }}</td>
                             {% if table.qualification and table.rows.0.rounds %}<td>{{ row.points }}</td>{% endif %}
-                            {% if not table.qualification %}<td>{{ row.result.get_outcome_display }}</td>{% endif %}
-                            <td>{{ row.result.final_place|default:"—" }}</td>
+                            {% if not table.qualification %}<td>{{ row.outcome }}</td>{% endif %}
+                            <td>{{ row.place|default:"—" }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -45,4 +47,5 @@
     {% empty %}
         {% if divisions %}<p>Результаты доступны в протоколе турнира.</p>{% endif %}
     {% endfor %}
+    {% if divisions %}</div>{% endif %}
 </section>

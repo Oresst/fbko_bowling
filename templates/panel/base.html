@@ -14,7 +14,7 @@
     {% block extra_head %}{% endblock %}
 </head>
 <body>
-<a href="#main" class="skip">К содержанию</a>
+<button type="button" class="skip" hidden>К содержанию</button>
 <header class="panel-header">
     <div class="container">
         <div class="panel-top">
@@ -47,7 +47,7 @@
         {% endif %}
     </div>
 </header>
-<main id="main" class="container{% block main_class %}{% endblock %}">
+<main id="main" tabindex="-1" class="container{% block main_class %}{% endblock %}">
     {% for message in messages %}<p class="panel-message" role="status">{{ message }}</p>{% endfor %}
     {% block main %}
     <div class="panel-tools">
@@ -105,6 +105,7 @@
     {% endblock %}
 </main>
 {% if navigation %}{% script 'js/panel.js' %}{% endif %}
+{% script 'js/skip.js' %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

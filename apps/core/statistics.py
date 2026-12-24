@@ -27,13 +27,14 @@ def seasons(games):
     return [str(year) for year in years]
 
 
-def standings(year, division):
+def standings(year, division=None):
     if not year:
         return []
-    games = published_games().filter(
-        member__division__div=division, member__division__protocol__tournament__year__year=year,
-    )
+    games = published_games().filter(member__division__protocol__tournament__year__year=year)
+    if division:
+        games = games.filter(member__division__div=division)
     rows = games.values(
+        division=F('member__division__div'),
         athlete_id=F('member__sportsman_id'), first_name=F('member__sportsman__first_name'),
         last_name=F('member__sportsman__last_name'), grade=F('member__sportsman__grade'),
     ).annotate(
@@ -59,7 +60,7 @@ def athlete_season(games, year):
         news = getattr(event, 'news', None)
         url = event.pdf_url
         if news and news.is_published:
-            url = reverse('core:article', args=[news.pk], query={'division': division.div}, fragment='results')
+            url = reverse('core:article', args=[news.pk], query={'division': division.div})
         details = []
         for game in series:
             stage = StageCode(game.stage_result.stage.code)

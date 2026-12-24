@@ -178,8 +178,10 @@ class PanelTests(NewsFixture):
         self.assertContains(response, '12,75 %')
         self.assertEqual(Technical.objects.get().updated_at, old)
 
-    def test_staff_footer_and_login_redirect(self):
-        self.assertContains(self.client.get('/'), 'href="/panel/">Панель управления</a>')
+    def test_staff_header_footer_and_login_redirect(self):
+        page = self.client.get('/')
+        self.assertContains(page, 'href="/panel/">Панель управления</a>')
+        self.assertContains(page, 'class="icon-button panel-link" href="/panel/" aria-label="Панель управления"')
         self.assertRedirects(self.client.get('/panel/login/'), '/panel/news/')
 
 
@@ -291,7 +293,7 @@ class PanelAccessTests(NewsFixture):
                 self.assertNotContains(response, 'id="sections"')
         self.assertNotContains(self.client.get('/'), 'href="/panel/"')
 
-    def test_no_access_or_footer_link_for_regular_users(self):
+    def test_no_access_or_panel_links_for_regular_users(self):
         with patch('django.contrib.auth.middleware.get_user', return_value=User(username='reader')):
             self.assertNotContains(self.client.get('/'), 'href="/panel/"')
             self.assertRedirects(self.client.get('/panel/news/'), '/panel/login/?next=/panel/news/')

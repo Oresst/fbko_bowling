@@ -150,6 +150,7 @@ def article(request, pk):
     item = get_object_or_404(items, pk=pk)
     filters = request.GET.copy()
     filters.pop('division', None)
+    filters.pop('stage', None)
     context = {
         'item': item, 'is_draft': not item.is_published,
         'blocks': news_blocks(item.content or ''), 'attachments': item.documents.order_by('title'),
@@ -158,15 +159,19 @@ def article(request, pk):
     }
     if item.tournament_id:
         context.update(tournament_results(item.tournament, request.GET.get('division')))
+    if context.get('report'):
+        stage = request.GET.get('stage')
+        if (stage == 'playoffs' and context['report']['rounds']) or (stage == 'photos' and context['photos']):
+            context['active_stage'] = stage
+        else:
+            context['active_stage'] = 'qualification'
     if not item.is_published:
         context['parent'] = 'Новости в панели'
         context['parent_url'] = reverse('panel:news', query={'status': 'draft'})
     elif item.tournament_id and request.GET.get('from') == 'results':
         year = request.GET.get('year')
         context['parent'] = 'Результаты'
-        context['parent_url'] = reverse(
-            'core:results', query={'year': year} if year else None, fragment=f'tournament-{item.tournament_id}',
-        )
+        context['parent_url'] = reverse('core:results', query={'year': year} if year else None)
     template = 'core/results/singles.html' if context.get('report') else 'core/detail.html'
     return _render_news(request, template, context)
 
@@ -222,14 +227,18 @@ def statistics(request):
     if year:
         filters['year'] = year
     filters['division'] = division
-    rows = standings(year, division)
-    paginator = Paginator(rows, STATISTICS_PAGE_SIZE)
+    rows = {key: [] for key in DIVISIONS}
+    for row in standings(year):
+        row['url'] = reverse('core:athlete', args=[row['athlete_id']], query={'year': year, 'from': 'statistics'})
+        rows[row.pop('division')].append(row)
+    paginator = Paginator(rows[division], STATISTICS_PAGE_SIZE)
     page = paginator.get_page(request.GET.get('page'))
     return render(request, 'core/statistics.html', {
         'years': years,
         'filters': filters,
         'divisions': DIVISIONS,
         'division_name': DIVISIONS[division],
+        'division_data': rows,
         'page_obj': page,
         'page_numbers': paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1),
     })
@@ -258,6 +267,6 @@ def athlete(request, pk):
         'athlete': player, 'years': years, 'filters': filters,
         **athlete_season(games, year),
         'parent': 'Статистика' if from_statistics else 'Результаты',
-        'parent_url': reverse(parent, query=parent_query, fragment=f'athlete-{pk}' if from_statistics else None),
+        'parent_url': reverse(parent, query=parent_query),
         'current': str(player),
     })
