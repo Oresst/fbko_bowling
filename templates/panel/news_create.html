@@ -5,7 +5,10 @@
 <form class="editor" method="post" enctype="multipart/form-data" data-preview="{% url 'panel:news_preview' %}"
       {% if item.is_published %}data-published data-tournament="{{ item.tournament_id|default:'' }}"{% endif %}>
     {% csrf_token %}
-    <a class="editor-back" href="{% url 'panel:news' %}">← Все новости</a>
+    <div class="news-actions">
+        <a class="editor-back" href="{% url 'panel:news' %}">← Все новости</a>
+        {% if item %}<a class="delete-link" href="{% url 'panel:news_delete' item.pk %}">Удалить новость</a>{% endif %}
+    </div>
     <div class="panel-tools">
         <h1>{{ title }}</h1>
         <div class="editor-actions">
@@ -74,19 +77,21 @@
                 </div>
                 <div class="field">
                     <label for="id_pdfs">Документы PDF</label>
-                    <label class="file-picker">
-                        {{ form.pdfs }}<span>Выбрать PDF</span>
-                    </label>
+                    <div class="pdf-actions">
+                        <label class="file-picker">
+                            {{ form.pdfs }}<span>Выбрать PDF</span>
+                        </label>
+                        <button type="button" class="secondary" id="open-library" aria-haspopup="dialog" aria-controls="document-library" hidden>Выбрать из загруженных</button>
+                    </div>
                     <ul id="pdf-selection" hidden></ul>{{ form.pdfs.errors }}
-                    <p class="hint">Имя файла станет названием документа. Можно выбрать несколько файлов.</p>
+                    <p class="hint">Можно выбрать несколько файлов. При загрузке нового PDF его имя станет названием документа.</p>
+                    <div id="attached-documents">
+                        {% for doc in selected_documents %}
+                            {% include 'panel/document_choice.html' with attached=True %}
+                        {% endfor %}
+                    </div>
+                    {{ form.documents.errors }}
                 </div>
-                {% if form.documents.field.queryset %}
-                    <details class="existing-files"{% if form.documents.value %} open{% endif %}>
-                        <summary>Прикрепить документы из библиотеки</summary>
-                        {{ form.documents }}
-                    </details>
-                {% endif %}
-                {{ form.documents.errors }}
             </section>
         </div>
         <div class="editor-column">
@@ -147,6 +152,42 @@
         </div>
     </div>
 </form>
+<dialog id="document-library" aria-labelledby="library-title">
+    <div class="editor">
+        <div class="editor-label">
+            <h2 id="library-title">Выбор документов</h2>
+            <button type="button" class="library-close" aria-label="Закрыть">×</button>
+        </div>
+        <form id="library-filters" action="{% url 'panel:document_library' %}">
+            <input type="search" name="q" maxlength="255" placeholder="Название или имя файла" aria-label="Поиск по названию или имени файла" autofocus>
+            <button type="button" class="library-reset" hidden>Сбросить</button>
+            <div class="panel-select">
+                <select name="year" aria-label="Год документа">
+                    <option value="">Все годы</option>
+                    {% for year in document_years %}<option value="{{ year }}">{{ year }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="panel-select">
+                <select name="month" aria-label="Месяц загрузки">
+                    <option value="">Все месяцы</option>
+                    {% for number, month in months.items %}<option value="{{ number }}">{{ month|capfirst }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="panel-select">
+                <select name="type" aria-label="Тип документа">
+                    <option value="">Все типы</option>
+                    {% for value, label in document_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+        </form>
+        <div id="library-results" aria-busy="false"></div>
+        <div class="editor-actions">
+            <span class="library-count" aria-live="polite"></span>
+            <button class="secondary library-cancel" type="button">Отмена</button>
+            <button class="panel-action library-apply" type="button">Применить</button>
+        </div>
+    </div>
+</dialog>
 <dialog id="category-dialog" aria-labelledby="category-title">
     <form class="editor editor-card" method="post" action="{% url 'panel:category_create' %}">
         {% csrf_token %}
@@ -171,4 +212,7 @@
     </div>
 </template>
 {% endblock %}
-{% block scripts %}{% script 'js/news-editor.js' %}{% endblock %}
+{% block scripts %}
+    {% script 'js/news-editor.js' %}
+    {% script 'js/document-library.js' %}
+{% endblock %}

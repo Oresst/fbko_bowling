@@ -60,7 +60,7 @@ class DocumentCreateTests(TestCase):
                 self.assertEqual(doc.size, 8)
                 self.assertRegex(doc.object_key, rf'^{kind}/2031/[a-f0-9]{{32}}\.pdf$')
                 self.assertContains(self.client.get(self.index, {'year': 2031}), doc.url)
-                self.assertContains(self.client.get('/panel/news/create/'), title)
+                self.assertContains(self.client.get(reverse('panel:document_library')), title)
                 if tab:
                     self.assertContains(self.client.get('/documents/', {'tab': tab}), doc.url)
                 else:

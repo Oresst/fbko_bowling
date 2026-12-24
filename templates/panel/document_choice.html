@@ -1,0 +1,8 @@
+<div class="document-choice">
+    <label>
+        <input type="checkbox" name="documents" value="{{ doc.pk }}"{% if attached %} checked{% endif %}>
+        <span>{{ doc.title }}<small>{{ doc.get_document_type_display }} · {{ doc.year }} · {{ doc.size|filesizeformat }}</small></span>
+    </label>
+    <a href="{{ doc.url }}" target="_blank" rel="noopener" aria-label="Открыть PDF «{{ doc.title }}»">PDF ↗</a>
+    <button type="button" aria-label="Открепить «{{ doc.title }}»">Убрать</button>
+</div>

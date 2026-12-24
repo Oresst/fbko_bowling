@@ -1,0 +1,59 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<div class="editor delete-editor">
+    <a class="editor-back" href="{% url 'panel:news' %}">← Все новости</a>
+    <div class="panel-tools"><h1>{{ title }}</h1></div>
+    {% if error %}<p class="editor-alert" role="alert">{{ error }}</p>{% endif %}
+    <form class="editor-card" method="post">
+        {% csrf_token %}
+        <div class="field">
+            <h2>{{ item.title }}</h2>
+            <p><strong>Новость будет удалена навсегда.</strong> Отменить это действие нельзя.</p>
+            {% if photos %}
+                <p>Будут удалены оригиналы и миниатюры. Всего фотографий — {{ photos|length }}{% if not item.cover_template_id %}, включая обложку{% endif %}.</p>
+                <ul class="delete-photos" aria-label="Фотографии к удалению">
+                    {% for photo in photos %}
+                        <li>
+                            <a href="{{ photo.url }}" target="_blank" rel="noopener">
+                                <img src="{{ photo.cropped_url }}" alt="" width="86" height="44" loading="lazy">
+                                <span>{{ photo.original_name }}{% if photo.is_cover %}<small>Обложка</small>{% endif %}</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            {% if item.cover_template_id %}<p class="hint">Готовая обложка останется в библиотеке.</p>{% endif %}
+            {% if item.tournament_id %}<p>Турнир «{{ item.tournament.title }}», его протокол и результаты сохранятся. Статус турнира не изменится.</p>{% endif %}
+        </div>
+        {% if exclusive %}
+            <fieldset>
+                <legend>Что сделать с документами, прикреплёнными только к этой новости?</legend>
+                <ul>
+                    {% for doc in exclusive %}
+                        <li><a href="{{ doc.url }}" target="_blank" rel="noopener">{{ doc.title }}</a> <small>PDF · {{ doc.size|filesizeformat }}</small></li>
+                    {% endfor %}
+                </ul>
+                <label><input type="radio" name="documents" value="keep" required> Оставить в разделе «Документы»</label>
+                <label><input type="radio" name="documents" value="delete" required> Удалить эти документы и их PDF-файлы</label>
+            </fieldset>
+        {% endif %}
+        {% if shared %}
+            <div>
+                <strong>Эти документы сохранятся</strong>
+                <p class="hint">Они используются в других новостях или в календаре.</p>
+                <ul>
+                    {% for doc in shared %}
+                        <li><a href="{{ doc.url }}" target="_blank" rel="noopener">{{ doc.title }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+        <div class="editor-actions">
+            <a class="secondary" href="{% url 'panel:news' %}">Отмена</a>
+            <button type="submit" class="panel-action" name="confirm" value="{{ confirmation }}">Удалить навсегда</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

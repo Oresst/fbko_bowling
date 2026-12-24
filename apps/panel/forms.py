@@ -228,7 +228,8 @@ class NewsForm(forms.Form):
             self.initial.update(
                 title=instance.title, category=instance.category_id, summary=instance.summary,
                 content=instance.content, tournament=instance.tournament_id,
-                cover_template=instance.cover_template_id, documents=list(instance.documents.values_list('pk', flat=True)),
+                cover_template=instance.cover_template_id,
+                documents=list(instance.documents.select_related('year').order_by('-year__year', 'title')),
             )
             if instance.tournament_id:
                 self.fields['tournament'].queryset = Tournament.objects.filter(

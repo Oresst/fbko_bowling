@@ -1,0 +1,22 @@
+{% if page %}
+    <div class="library-page">
+        <small role="status">{{ page.start_index }}–{{ page.end_index }} из {{ page.paginator.count }}</small>
+        {% if page.has_other_pages %}
+            <nav aria-label="Страницы библиотеки">
+                <button type="button"{% if page.has_previous %} data-page="{{ page.previous_page_number }}"{% else %} disabled{% endif %}>← Назад</button>
+                <button type="button"{% if page.has_next %} data-page="{{ page.next_page_number }}"{% else %} disabled{% endif %}>Далее →</button>
+            </nav>
+        {% endif %}
+    </div>
+    <div class="library-list">
+        {% for doc in page %}
+            {% ifchanged doc.year_id %}<h3>Сезон {{ doc.year }}</h3>{% endifchanged %}
+            {% ifchanged doc.year_id doc.created_at|date:"Y-m" %}
+                <h4>{{ doc.created_at|date:"F Y"|capfirst }}</h4>
+            {% endifchanged %}
+            {% include 'panel/document_choice.html' %}
+        {% endfor %}
+    </div>
+{% else %}
+    <p class="hint" role="status">Документы не найдены.</p>
+{% endif %}

@@ -396,7 +396,10 @@ main {
     font-size: 14px;
 }
 
-.panel-list .edit-link:hover { text-decoration: underline; }
+.news-actions { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; }
+.editor .news-actions { justify-content: space-between; }
+.news-actions .delete-link { color: var(--muted); font: bold 14px/1.5 Arial, sans-serif; }
+.panel-list .edit-link:hover, .news-actions .delete-link:hover { text-decoration: underline; color: var(--label); }
 
 .panel-list a svg {
     display: inline-block;

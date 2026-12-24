@@ -17,7 +17,10 @@
             <a href="{% url 'core:article' row.id %}">
                 {{ row.title }} {% include 'panel/icon.html' with icon='external' %}
             </a>
-            <a class="edit-link" href="{% url 'panel:news_edit' row.id %}" aria-label="Редактировать «{{ row.title }}»">Редактировать</a>
+            <div class="news-actions">
+                <a class="edit-link" href="{% url 'panel:news_edit' row.id %}" aria-label="Редактировать «{{ row.title }}»">Редактировать</a>
+                <a class="delete-link" href="{% url 'panel:news_delete' row.id %}" aria-label="Удалить «{{ row.title }}»">Удалить</a>
+            </div>
         </th>
         <td data-label="Рубрика">{{ row.tag }}</td>
         <td data-label="Создатель">{{ row.creator }}</td>

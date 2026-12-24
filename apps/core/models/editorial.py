@@ -134,7 +134,11 @@ class News(Publishable):
         return self.title
 
 
-pre_delete.connect(prevent_deletion, sender=News)
+@receiver(pre_delete, sender=News)
+def protect_bulk_news_deletion(sender, instance, origin, **kwargs):
+    # Удаляем только отдельную новость, для которой проверили вложения.
+    if origin is not instance:
+        prevent_deletion(sender, instance)
 
 
 class Photo(Audited):

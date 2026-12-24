@@ -6,14 +6,16 @@ from django.contrib import messages
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.views import LoginView
+from django.core.signing import Signer
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, F
-from django.db.models.functions import Coalesce, ExtractYear
+from django.db.models import Count, F, Value
+from django.db.models.functions import Coalesce, Concat, ExtractYear, Lower, Replace
 from django.http import HttpResponseBadRequest, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.dates import MONTHS
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from minio.error import MinioException
@@ -22,7 +24,7 @@ from urllib3.exceptions import HTTPError
 from apps.core import content
 from apps.core.documents import catalog
 from apps.core.results import demo_results, result_articles
-from apps.core.models import Calendar, Document, DocumentType, News, Protocol, Technical, Tournament, Year
+from apps.core.models import Calendar, Document, DocumentType, News, NewsDocument, Protocol, Technical, Tournament, Year
 from apps.core.news import news_blocks
 
 from . import data
@@ -257,6 +259,30 @@ def year_create(request):
 
 @never_cache
 @staff_member_required(login_url='panel:login')
+@require_safe
+def document_library(request):
+    documents = Document.objects.select_related('year').order_by('-year__year', '-created_at', '-pk')
+    year = request.GET.get('year', '')
+    month = request.GET.get('month', '')
+    kind = request.GET.get('type')
+    if year.isdecimal() and len(year) <= 4:
+        documents = documents.filter(year__year=int(year))
+    if month.isdecimal() and len(month) <= 2 and int(month) in MONTHS:
+        documents = documents.filter(created_at__month=int(month))
+    if kind in DocumentType.values:
+        documents = documents.filter(document_type=kind)
+    words = _normalize(request.GET.get('q', '')[:255]).split()
+    if words:
+        text = Concat('title', Value(' '), 'original_name')
+        documents = documents.alias(search=Replace(Lower(text), Value('ё'), Value('е')))
+        for word in words:
+            documents = documents.filter(search__contains=word)
+    page = Paginator(documents, PAGE_SIZE).get_page(request.GET.get('page'))
+    return render(request, 'panel/document_library.html', {'page': page})
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
 @require_http_methods(['GET', 'POST'])
 def document_editor(request, pk=None):
     instance = get_object_or_404(Document, pk=pk) if pk is not None else None
@@ -334,6 +360,61 @@ def news_editor(request, pk=None):
         **_panel_context(request.user, 'news'), 'form': form, 'item': instance,
         'title': 'Редактирование новости' if instance else 'Создание новости',
         'category_form': CategoryCreateForm(), 'covers': form.fields['cover_template'].queryset,
+        'selected_documents': (form.cleaned_data if form.is_bound else form.initial).get('documents', []),
+        'document_years': Document.objects.order_by('-year__year').values_list('year__year', flat=True).distinct(),
+        'document_types': DocumentType.choices, 'months': MONTHS,
+    })
+
+
+def _news_documents(item, *, lock):
+    documents = item.documents.order_by('pk')
+    if lock:
+        # Сначала блокируем PDF, затем проверяем их использование в других записях.
+        documents = documents.select_for_update(of=('self',))
+    documents = list(documents)
+    ids = [doc.pk for doc in documents]
+    shared = set(NewsDocument.objects.filter(document_id__in=ids).exclude(news=item)
+                 .values_list('document_id', flat=True))
+    shared.update(Calendar.objects.filter(regulation_id__in=ids).values_list('regulation_id', flat=True))
+    return [doc for doc in documents if doc.pk not in shared], [doc for doc in documents if doc.pk in shared]
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+@transaction.atomic
+def news_delete(request, pk):
+    submitted = request.method == 'POST'
+    item = get_object_or_404(News.objects.select_for_update() if submitted else News, pk=pk)
+    exclusive, shared = _news_documents(item, lock=submitted)
+    photos = list(item.photos.order_by('-is_cover', 'sort_order', 'pk'))
+    # Не распространяем старое подтверждение на изменившиеся вложения.
+    state = (item.pk, item.updated_at, [(photo.pk, photo.updated_at) for photo in photos],
+             [(doc.pk, doc.updated_at) for doc in exclusive], [doc.pk for doc in shared])
+    confirmation = Signer(salt='panel.news_delete').signature(str(state))
+    error = None
+    if submitted:
+        choice = request.POST.get('documents')
+        if request.POST.get('confirm') != confirmation:
+            error = 'Новость или её вложения изменились. Проверьте список и подтвердите удаление заново.'
+        elif exclusive and choice not in ('keep', 'delete'):
+            error = 'Выберите, что сделать с документами этой новости.'
+        else:
+            item.delete()
+            deleted = 0
+            if exclusive and choice == 'delete':
+                deleted, _ = Document.objects.filter(
+                    pk__in=[doc.pk for doc in exclusive], news__isnull=True, events__isnull=True,
+                ).delete()
+            message = 'Новость удалена.'
+            if deleted:
+                message += f' Удалено документов — {deleted}.'
+            messages.success(request, message)
+            return redirect('panel:news')
+    return render(request, 'panel/news_delete.html', {
+        **_panel_context(request.user, 'news'), 'title': 'Удаление новости', 'item': item,
+        'exclusive': exclusive, 'shared': shared, 'photos': photos,
+        'confirmation': confirmation, 'error': error,
     })
 
 
