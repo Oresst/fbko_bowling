@@ -1,0 +1,23 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<div class="editor delete-editor">
+    <a class="editor-back" href="{{ back }}">← К списку новостей</a>
+    <div class="panel-tools"><h1>{{ title }}</h1></div>
+    {% if changed %}<p class="editor-alert" role="alert">Данные изменились. Проверьте обе новости ещё раз.</p>{% endif %}
+    <form class="editor-card" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="confirm" value="{{ confirmation }}">
+        <div class="field">
+            <p>Сейчас на главной закреплена новость <strong>«{{ current.title }}»</strong>.</p>
+            <p>Её место в большом блоке займёт <strong>«{{ item.title }}»</strong>.</p>
+            <p class="hint">Обе новости останутся опубликованными. Даты публикации сохранятся.</p>
+        </div>
+        <div class="editor-actions">
+            <a class="secondary" href="{{ back }}">Отмена</a>
+            <button type="submit" class="panel-action" name="action" value="pin">Заменить главную новость</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

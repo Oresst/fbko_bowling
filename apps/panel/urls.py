@@ -32,5 +32,6 @@ urlpatterns = [
     path('categories/create/', views.category_create, name='category_create'),
     path('news/preview/', views.news_preview, name='news_preview'),
     path('news/<int:pk>/publication/', views.news_publication, name='news_publication'),
+    path('news/<int:pk>/pin/', views.news_pin, name='news_pin'),
     *[path(f'{key}/', views.section, {'key': key}, name=key) for key in views.SECTIONS],
 ]

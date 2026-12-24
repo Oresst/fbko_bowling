@@ -11,16 +11,16 @@
     {% if featured %}
         <div class="news-layout{% if not feed %} single{% endif %}">
             <article class="featured">
-                <a class="cover" href="{% url 'core:article' featured.pk %}" aria-label="{{ featured.title }}">
+                <div class="cover">
                     <img src="{{ featured.cover_url }}" width="754" height="386" alt="">
-                </a>
+                </div>
                 <div class="lead">
                     <div class="meta">
                         {% if not featured.is_published %}<span class="draft-label">Не опубликована</span>{% endif %}
                         <span class="label">{{ featured.category }}</span>
                         <time datetime="{{ featured.date|date:'Y-m-d' }}">{{ featured.date|date:"d E Y" }}</time>
                     </div>
-                    <h2><a href="{% url 'core:article' featured.pk %}">{{ featured.title }}</a></h2>
+                    <h2>{{ featured.title }}</h2>
                     {% if featured.summary %}<p>{{ featured.summary }}</p>{% endif %}
                     <a class="button" href="{% url 'core:article' featured.pk %}">Читать новость</a>
                 </div>

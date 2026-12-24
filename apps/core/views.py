@@ -74,7 +74,7 @@ def _events(period, today):
 
 def home(request):
     cards, filters = _news_cards(_visible_news(request.user), request.GET)
-    news = list(cards[:5])
+    news = list(cards.order_by('-is_pinned', '-display_date', '-pk')[:5])
 
     return _render_news(request, 'core/home.html', {
         'filters': filters,

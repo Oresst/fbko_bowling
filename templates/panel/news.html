@@ -9,6 +9,7 @@
     <th scope="col">Создатель</th>
     <th scope="col">Редактор</th>
     <th scope="col" class="news-date">Дата</th>
+    <th scope="col" class="news-pin">Главная</th>
     <th scope="col">Статус</th>
     <th scope="col" class="actions-column">Действия</th>
 {% endblock %}
@@ -23,6 +24,20 @@
         <td data-label="Создатель">{{ row.creator }}</td>
         <td data-label="Редактор">{{ row.editor }}</td>
         <td data-label="{% if row.published %}Дата публикации{% else %}Дата создания{% endif %}">{{ row.date|date:"d.m.Y" }}</td>
+        <td data-label="Главная" class="news-pin">
+            {% if row.published %}
+                <form method="post" action="{% url 'panel:news_pin' row.id %}{% querystring %}">
+                    {% csrf_token %}
+                    <button type="submit" name="action" value="{{ row.pinned|yesno:'unpin,pin' }}"
+                            aria-pressed="{{ row.pinned|yesno:'true,false' }}" aria-label="Закрепить на главной «{{ row.title }}»"
+                            title="{% if row.pinned %}Закреплена на главной. Открепить{% else %}Закрепить на главной{% endif %}">
+                        {% include "panel/icon.html" with icon="pin" %}
+                    </button>
+                </form>
+            {% else %}
+                <span title="Сначала опубликуйте новость">—</span>
+            {% endif %}
+        </td>
         <td data-label="Статус"><span class="status">{% if row.published %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span>
             <form method="post" class="publication-form" action="{% url 'panel:news_publication' row.id %}"{% if row.tournament %} data-tournament{% endif %}>
                 {% csrf_token %}

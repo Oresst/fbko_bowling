@@ -48,13 +48,13 @@ class Publishable(Audited):
             ),
         ]
 
-    def _set_published(self, published, user):
+    def _set_published(self, published, user, *, extra_fields=()):
         if self.is_published == published:
             return
         self.is_published = published
         self.published_at = timezone.now() if published else None
         self.updated_by = user
-        self.save(update_fields=['is_published', 'published_at', 'updated_by', 'updated_at'])
+        self.save(update_fields=['is_published', 'published_at', 'updated_by', 'updated_at', *extra_fields])
 
 
 def prevent_deletion(sender, instance, **kwargs):

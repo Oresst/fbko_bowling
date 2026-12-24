@@ -14,6 +14,7 @@ from django.db.models import Count, F, Value
 from django.db.models.functions import Coalesce, Concat, ExtractYear, Lower, Replace
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dates import MONTHS
 from django.views.decorators.cache import never_cache
@@ -57,12 +58,12 @@ def _display_name(user):
 
 def _news():
     items = News.objects.select_related('category', 'created_by', 'updated_by').only(
-        'title', 'is_published', 'published_at', 'created_at', 'tournament_id', 'category__name',
+        'title', 'is_published', 'is_pinned', 'published_at', 'created_at', 'tournament_id', 'category__name',
         'created_by__first_name', 'created_by__last_name', 'created_by__username',
         'updated_by__first_name', 'updated_by__last_name', 'updated_by__username',
     ).order_by(Coalesce('published_at', 'created_at').desc(), '-pk')
     return [
-        {'id': item.pk, 'title': item.title, 'published': item.is_published,
+        {'id': item.pk, 'title': item.title, 'published': item.is_published, 'pinned': item.is_pinned,
          'creator': _display_name(item.created_by), 'editor': _display_name(item.updated_by),
          'date': item.date, 'tag': item.category.name, 'tournament': item.tournament_id}
         for item in items
@@ -668,6 +669,56 @@ def category_create(request):
 @require_POST
 def news_preview(request):
     return render(request, 'includes/news_body.html', {'blocks': news_blocks(request.POST.get('content', ''))})
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_POST
+@transaction.atomic
+def news_pin(request, pk):
+    action = request.POST.get('action')
+    if action not in ('pin', 'unpin'):
+        return HttpResponseBadRequest()
+    back = reverse('panel:news', query=request.GET)
+    item = get_object_or_404(News.objects.select_for_update(), pk=pk)
+    if not item.is_published:
+        messages.error(request, 'Закрепить можно только опубликованную новость.')
+        return redirect(back)
+    if action == 'unpin':
+        if item.is_pinned:
+            item.set_pinned(False, request.user)
+            messages.success(request, 'Закрепление снято. Главная новость снова выбирается по дате.')
+        return redirect(back)
+    if item.is_pinned:
+        return redirect(back)
+
+    current = News.objects.select_for_update().filter(is_pinned=True).first()
+    if current:
+        state = (current.pk, current.updated_at, item.pk, item.updated_at)
+        confirmation = Signer(salt='panel.news_pin').signature(str(state))
+        if request.POST.get('confirm') != confirmation:
+            return render(request, 'panel/news_pin.html', {
+                **_panel_context(request.user, 'news'), 'title': 'Заменить главную новость?',
+                'current': current, 'item': item, 'confirmation': confirmation, 'back': back,
+                'changed': 'confirm' in request.POST,
+            })
+    elif 'confirm' in request.POST:
+        messages.warning(request, 'Закрепление уже снято. Выберите главную новость заново.')
+        return redirect(back)
+
+    try:
+        with transaction.atomic():
+            if current:
+                current.set_pinned(False, request.user)
+            item.set_pinned(True, request.user)
+    except IntegrityError as exc:
+        # Два сотрудника могли одновременно выбрать первую главную новость.
+        if exc.__cause__.diag.constraint_name != 'news_single_pin':
+            raise
+        messages.warning(request, 'Главная новость уже изменилась. Повторите выбор для подтверждения замены.')
+    else:
+        messages.success(request, f'«{item.title}» закреплена на главной странице.')
+    return redirect(back)
 
 
 @never_cache

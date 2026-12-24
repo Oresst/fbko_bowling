@@ -88,6 +88,7 @@ class News(Publishable):
     title = models.CharField('Заголовок', max_length=255)
     summary = models.CharField('Краткое описание', max_length=500, blank=True, null=True)
     content = models.TextField('Текст в Markdown', blank=True, null=True)
+    is_pinned = models.BooleanField('Закреплена на главной', default=False)
     documents = models.ManyToManyField(
         Document, through='NewsDocument', related_name='news', blank=True, verbose_name='Документы',
     )
@@ -98,6 +99,8 @@ class News(Publishable):
         verbose_name_plural = 'новости'
         constraints = [
             *Publishable.Meta.constraints,
+            models.CheckConstraint(condition=Q(is_pinned=False) | Q(is_published=True), name='news_pin_published'),
+            models.UniqueConstraint(fields=['is_pinned'], condition=Q(is_pinned=True), name='news_single_pin'),
             models.CheckConstraint(
                 condition=Q(tournament__isnull=False) | Q(content__isnull=False, content__regex=r'\S'),
                 name='news_content_or_tournament',
@@ -128,7 +131,13 @@ class News(Publishable):
         self._set_published(True, user)
 
     def unpublish(self, user):
-        self._set_published(False, user)
+        self.is_pinned = False
+        self._set_published(False, user, extra_fields=['is_pinned'])
+
+    def set_pinned(self, pinned, user):
+        self.is_pinned = pinned
+        self.updated_by = user
+        self.save(update_fields=['is_pinned', 'updated_by', 'updated_at'])
 
     def __str__(self):
         return self.title

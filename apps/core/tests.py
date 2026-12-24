@@ -25,6 +25,9 @@ class HomePageTests(NewsFixture):
         self.assertContains(response, 'mailto:fbko40@mail.ru', count=2)
         self.assertContains(response, '24 ноября 2026')
         self.assertEqual(response.context['featured'], self.items[0])
+        article_url = reverse('core:article', args=[self.items[0].pk])
+        self.assertContains(response, f'href="{article_url}"', count=1)
+        self.assertContains(response, f'<a class="button" href="{article_url}">Читать новость</a>', html=True)
         self.assertEqual(response.context['feed'], self.items[1:5])
         for item in self.items[:5]:
             self.assertContains(response, item.title)
