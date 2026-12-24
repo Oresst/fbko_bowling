@@ -1,7 +1,11 @@
 {% extends "core/results/report.html" %}
 {% block discipline %}singles{% endblock %}
 {% block format %}Личные соревнования{% endblock %}
-{% block rules %}{{ report.rows|length }} {% if division == 'women' %}участниц{% else %}участников{% endif %} · 6 игр. <strong>Восемь лучших</strong> выходят в четвертьфинал.{% endblock %}
+{% block rules %}
+    {% if division == 'women' %}Участниц{% else %}Участников{% endif %} — {{ report.rows|length }} · 6 игр.
+    {% if report.cutoff == 8 %}<strong>Восемь лучших</strong> выходят в четвертьфинал.
+    {% elif report.cutoff == 4 %}<strong>Четыре лучших</strong> выходят в полуфинал.{% endif %}
+{% endblock %}
 {% block participant %}{% if division == 'women' %}Спортсменка{% else %}Спортсмен{% endif %}{% endblock %}
 {% block total_head %}
     <th scope="col" class="total">Сумма</th>
@@ -15,5 +19,5 @@
         <td>{{ entry.average|floatformat:1 }}</td>
     </tr>
 {% endblock %}
-{% block advance %}{% if division == 'women' %}Участницы{% else %}Участники{% endif %} четвертьфинала{% endblock %}
+{% block advance %}{% if division == 'women' %}Участницы{% else %}Участники{% endif %} {% if report.cutoff == 8 %}четвертьфинала{% else %}полуфинала{% endif %}{% endblock %}
 {% block playoff_note %}В каждом матче победителя определяет одна игра.{% endblock %}

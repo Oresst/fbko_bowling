@@ -1,0 +1,10 @@
+<td class="row-actions">
+    {% if edit %}
+        <a class="edit-link" href="{% url edit row.id %}" title="Редактировать" aria-label="Редактировать «{{ row.title }}»">
+            {% include "panel/icon.html" with icon="edit" %}
+        </a>
+    {% endif %}
+    <a class="delete-link" href="{% url delete row.id %}" title="Удалить" aria-label="Удалить «{{ row.title }}»">
+        {% include "panel/icon.html" with icon="delete" %}
+    </a>
+</td>

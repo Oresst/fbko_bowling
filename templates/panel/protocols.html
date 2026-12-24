@@ -4,6 +4,7 @@
 {% endblock %}
 {% block columns %}
     <th scope="col">Протокол</th><th scope="col">Дата импорта</th><th scope="col">Автор</th><th scope="col">Статус</th>
+    <th scope="col" class="actions-column">Действия</th>
 {% endblock %}
 {% block row %}
     <tr data-status="{{ row.status }}">
@@ -14,5 +15,10 @@
         <td data-label="Дата импорта">{{ row.date|date:"d.m.Y" }}</td>
         <td data-label="Автор">{{ row.creator }}</td>
         <td data-label="Статус"><span class="status">{% if row.status == 'free' %}{{ publication.free }}{% elif row.status == 'published' %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span></td>
+        {% if row.status == 'free' %}
+            {% include 'panel/row_actions.html' with delete='panel:protocol_delete' %}
+        {% else %}
+            <td class="row-actions"></td>
+        {% endif %}
     </tr>
 {% endblock %}

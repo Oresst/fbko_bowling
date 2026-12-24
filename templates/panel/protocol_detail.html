@@ -3,22 +3,35 @@
 {% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% stylesheet 'css/standings.css' %}{% endblock %}
 {% block main %}
     <div class="editor">
-        <a class="editor-back" href="{% url 'panel:protocols' %}">← Все протоколы</a>
+        <div class="record-actions">
+            <a class="editor-back" href="{% url 'panel:protocols' %}">← Все протоколы</a>
+            {% if not protocol.tournament_id %}
+                <a class="delete-link" href="{% url 'panel:protocol_delete' protocol.pk %}">Удалить протокол</a>
+            {% endif %}
+        </div>
         <div class="import-review">
+            {% if not protocol.tournament_id %}
+                {% url 'panel:tournament_create' as create_url %}
+            {% endif %}
             <div class="panel-tools">
                 <h1>{{ title }}</h1>
                 <div class="editor-actions">
                     {% if can_export %}
                         <a class="{% if protocol.tournament_id %}panel-action{% else %}secondary{% endif %}" href="{% url 'panel:protocol_pdf' protocol.pk %}" download>Сгенерировать PDF</a>
                     {% endif %}
-                    {% if not protocol.tournament_id %}
-                        <a class="panel-action" href="{% url 'panel:tournament_create' %}?protocol={{ protocol.pk }}">Создать турнир</a>
+                    {% if create_url %}
+                        <a class="panel-action" href="{{ create_url }}?protocol={{ protocol.pk }}">Создать турнир</a>
                     {% endif %}
                 </div>
             </div>
             <p>{{ protocol.get_tournament_type_display }} · {{ protocol.created_at|date:"j E Y, H:i" }} · {{ creator }}</p>
             <p>{% if protocol.tournament %}Турнир · {{ protocol.tournament.title }}{% else %}Протокол свободен для привязки к турниру.{% endif %}</p>
             {% include 'panel/protocol_tables.html' %}
+            {% if create_url and divisions %}
+                <div class="editor-actions">
+                    <a class="panel-action" href="{{ create_url }}?protocol={{ protocol.pk }}">Создать турнир</a>
+                </div>
+            {% endif %}
         </div>
     </div>
 {% endblock %}

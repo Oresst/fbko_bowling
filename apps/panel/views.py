@@ -465,6 +465,34 @@ def protocol_detail(request, pk):
 
 @never_cache
 @staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+@transaction.atomic
+def protocol_delete(request, pk):
+    submitted = request.method == 'POST'
+    protocol = get_object_or_404(Protocol.objects.select_for_update() if submitted else Protocol, pk=pk)
+    if protocol.tournament_id:
+        messages.error(request, 'Удаление невозможно. Протокол уже привязан к турниру.')
+        return redirect('panel:protocol_detail', pk=pk)
+
+    state = (protocol.pk, protocol.created_at, protocol.import_id, protocol.title, protocol.tournament_type)
+    confirmation = Signer(salt='panel.protocol_delete').signature(str(state))
+    error = None
+    if submitted:
+        if request.POST.get('confirm') == confirmation:
+            title = str(protocol)
+            protocol.delete()
+            messages.success(request, f'Протокол «{title}» удалён.')
+            return redirect('panel:protocols')
+        error = 'Проверьте данные протокола и подтвердите удаление заново.'
+    return render(request, 'panel/protocol_delete.html', {
+        **_panel_context(request.user, 'protocols'), 'title': 'Удаление протокола',
+        'protocol': protocol, 'creator': _display_name(protocol.created_by),
+        'confirmation': confirmation, 'error': error,
+    })
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
 @require_safe
 def protocol_pdf(request, pk):
     protocol, divisions, ready = _protocol_data(pk)

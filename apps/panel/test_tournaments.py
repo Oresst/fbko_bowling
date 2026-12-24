@@ -57,6 +57,21 @@ class TournamentCreateTests(TestCase):
             for response in (self.client.get(url), self.client.post(url, {})):
                 self.assertRedirects(response, '/panel/login/?next=' + url, fetch_redirect_response=False)
 
+    def test_linking_protocol_blocks_deletion_even_with_earlier_confirmation(self):
+        url = reverse('panel:protocol_delete', args=[self.protocol.pk])
+        detail = reverse('panel:protocol_detail', args=[self.protocol.pk])
+        data = {'confirm': self.client.get(url).context['confirmation']}
+        item = self.create_draft()
+        for action in (None, 'publish', 'unpublish'):
+            if action:
+                self.change_publication(action)
+            self.assertNotContains(self.client.get(reverse('panel:protocols')), url)
+            self.assertNotContains(self.client.get(detail), url)
+            self.assertRedirects(self.client.get(url), detail)
+            response = self.client.post(url, data, follow=True)
+            self.assertContains(response, 'Протокол уже привязан к турниру.')
+            self.assertEqual(Protocol.objects.get().tournament_id, item.pk)
+
     def test_create_from_free_protocol(self):
         detail = reverse('panel:protocol_detail', args=[self.protocol.pk])
         link = f'{self.create}?protocol={self.protocol.pk}'

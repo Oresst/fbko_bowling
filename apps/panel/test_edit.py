@@ -65,7 +65,12 @@ class EditTests(TestCase):
             ('news', self.news_url, self.news), ('documents', self.doc_url, self.doc),
             ('calendar', self.event_url, self.event),
         ]:
-            self.assertContains(self.client.get(reverse('panel:' + section)), url)
+            listing = self.client.get(reverse('panel:' + section))
+            self.assertContains(listing, url)
+            self.assertContains(listing, 'class="row-actions"', count=1)
+            for action in ('Редактировать', 'Удалить'):
+                self.assertContains(listing, f'title="{action}" aria-label="{action} «{item.title}»"')
+                self.assertNotContains(listing, f'>{action}</a>')
             page = self.client.get(url)
             self.assertContains(page, 'Сохранить изменения')
             self.assertFalse(page.context['form'].is_bound)

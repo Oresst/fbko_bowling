@@ -4,7 +4,8 @@ from collections import Counter
 
 from django.urls import reverse
 
-from .models import DivisionCode, StageCode, Tournament
+from .models import DivisionCode, StageCode, Tournament, TournamentType
+from .protocol_import import saved_divisions
 
 DIVISIONS = dict(DivisionCode.choices)
 
@@ -28,12 +29,66 @@ def result_articles(*, include_drafts=False):
         }
 
 
+def _singles_report(protocol, division):
+    groups = {group.code: group for group in saved_divisions(protocol)}
+    group = groups.get(division)
+    if not group or not group.players:
+        return {}
+
+    entries = {}
+    for seed, player in enumerate(group.players, 1):
+        entries[player.number] = {
+            'seed': seed, 'total': player.total, 'average': player.average,
+            'players': [{
+                'pk': player.sportsman_id, 'name': f'{player.name.last_name} {player.name.first_name}',
+                'grade': player.grade.label, 'games': player.games,
+            }],
+        }
+
+    def fixture(match):
+        sides = []
+        for side in match:
+            entry = entries[side.player.number]
+            sides.append({
+                'entry': entry, 'players': [(entry['players'][0], side.pins)],
+                'score': side.pins, 'throws': side.throws,
+            })
+        winner = next(side for side in match if side.won)
+        return {'sides': sides, 'winner': entries[winner.player.number]}
+
+    rounds = []
+    next_seeds = []
+    # В Excel порядок матчей произвольный. Соединяем победителей с их следующим матчем.
+    for code in (StageCode.FINAL, StageCode.SEMIFINAL, StageCode.QUARTERFINAL):
+        if not group.stages.get(code):
+            continue
+        matches = [fixture(match) for match in group.stages[code]]
+        if next_seeds:
+            by_seed = {match['winner']['seed']: match for match in matches}
+            matches = [by_seed[seed] for seed in next_seeds]
+        next_seeds = [side['entry']['seed'] for match in matches for side in match['sides']]
+        rounds.insert(0, (code.label, matches))
+    bronze = group.stages.get(StageCode.BRONZE)
+    return {
+        'rows': list(entries.values()), 'rounds': rounds, 'cutoff': len(next_seeds),
+        'final': rounds[-1][1][0] if rounds else None, 'bronze': fixture(bronze[0]) if bronze else None,
+        'no_playoffs': [key for key in DIVISIONS if key not in groups or not groups[key].stages],
+    }
+
+
 def tournament_results(tournament, division):
     """Таблицы связанного протокола по реальным составам и результатам."""
     if not hasattr(tournament, 'protocol'):
         return {}
     if division not in DIVISIONS:
         division = DivisionCode.MEN
+    if tournament.protocol.tournament_type == TournamentType.SINGLES:
+        report = _singles_report(tournament.protocol, division)
+        if report:
+            return {
+                'division': division, 'division_name': DIVISIONS[division], 'divisions': DIVISIONS,
+                'report': report,
+            }
     group = tournament.protocol.divisions.get(div=division)
     names = {}
     for member in group.members.select_related('sportsman').order_by('slot'):

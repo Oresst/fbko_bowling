@@ -10,6 +10,7 @@
     <th scope="col">Редактор</th>
     <th scope="col" class="news-date">Дата</th>
     <th scope="col">Статус</th>
+    <th scope="col" class="actions-column">Действия</th>
 {% endblock %}
 {% block row %}
     <tr data-status="{% if row.published %}published{% else %}draft{% endif %}">
@@ -17,10 +18,6 @@
             <a href="{% url 'core:article' row.id %}">
                 {{ row.title }} {% include 'panel/icon.html' with icon='external' %}
             </a>
-            <div class="record-actions">
-                <a class="edit-link" href="{% url 'panel:news_edit' row.id %}" aria-label="Редактировать «{{ row.title }}»">Редактировать</a>
-                <a class="delete-link" href="{% url 'panel:news_delete' row.id %}" aria-label="Удалить «{{ row.title }}»">Удалить</a>
-            </div>
         </th>
         <td data-label="Рубрика">{{ row.tag }}</td>
         <td data-label="Создатель">{{ row.creator }}</td>
@@ -36,5 +33,6 @@
                 {% endif %}
             </form>
         </td>
+        {% include 'panel/row_actions.html' with edit='panel:news_edit' delete='panel:news_delete' %}
     </tr>
 {% endblock %}

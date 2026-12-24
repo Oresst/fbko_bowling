@@ -1,1 +1,3 @@
-<a class="athlete-link" href="{% url 'core:athlete' player.slug %}?year={{ event.date|date:'Y' }}">{{ link_label|default:player.name }}</a>
+{% if item.tournament.is_published and player.pk %}
+    <a class="athlete-link" href="{% url 'core:athlete' player.pk %}?year={{ item.tournament.year }}">{{ link_label|default:player.name }}</a>
+{% elif not link_label %}{{ player.name }}{% endif %}

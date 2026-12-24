@@ -346,20 +346,41 @@ main {
         width: 36%;
     }
 
-    .panel-list table[aria-labelledby] th:last-child {
+    .panel-list table[aria-labelledby] thead th:last-child:not(.actions-column) {
         width: max(20%, 185px);
     }
+
+    .panel-list thead th:first-child:nth-last-child(5) { width: 28%; }
+    .panel-list thead th:nth-child(4):nth-last-child(2) { width: max(21%, 180px); }
 
     :is(.news-panel, .documents-panel) .panel-list :is(th, td) {
         padding-inline: clamp(8px, 2.4vw - 12px, 18px);
     }
 
-    .news-panel .panel-list thead th:first-child { width: min(25%, 32vw - 100px); }
+    .news-panel .panel-list thead th:first-child { width: clamp(136px, 40vw - 196px, 310px); }
     .news-panel .panel-list .news-date { width: clamp(98px, 10vw, 118px); }
-    .news-panel .panel-list table[aria-labelledby] th:last-child { width: clamp(170px, 15vw, 195px); }
-    .documents-panel .panel-list thead th:first-child { width: 28%; }
+    .news-panel .panel-list thead th:nth-last-child(2) { width: clamp(170px, 15vw, 195px); }
+    .documents-panel .panel-list thead th:first-child { width: clamp(150px, 40vw - 170px, 334px); }
     .documents-panel .panel-list .document-year { width: clamp(60px, 7vw, 90px); }
-    .documents-panel .panel-list table[aria-labelledby] th:last-child { width: clamp(145px, 16vw, 175px); }
+    .documents-panel .panel-list thead th:nth-last-child(2) { width: clamp(145px, 16vw, 175px); }
+
+    .panel-list table .actions-column, .panel-list table .row-actions {
+        padding-inline: 6px 16px;
+        text-align: right;
+        width: 108px;
+    }
+}
+
+@media (min-width: 801px) and (max-width: 920px) {
+    :is(.news-panel, .documents-panel) .panel-list :is(th, td) {
+        padding-inline: 5px;
+        font-size: 14px;
+    }
+
+    :is(.news-panel, .documents-panel) .panel-list thead th { font-size: 13px; }
+    :is(.news-panel, .documents-panel) .panel-list .actions-column { width: 94px; }
+    .news-panel .panel-list .news-date { width: 86px; }
+    .news-panel .panel-list thead th:nth-last-child(2) { width: 164px; }
 }
 
 .panel-list tbody :is(th, td) {
@@ -391,26 +412,43 @@ main {
     color: var(--label);
 }
 
-.panel-list .edit-link {
-    display: block;
-    width: fit-content;
-    margin-top: 6px;
-    color: var(--label);
-    font-size: 14px;
-}
-
 .record-actions { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; }
 .editor .record-actions { justify-content: space-between; }
 .record-actions .delete-link { color: var(--muted); font: bold 14px/1.5 Arial, sans-serif; }
-.panel-list .edit-link:hover, .record-actions .delete-link:hover { text-decoration: underline; color: var(--label); }
+.record-actions .delete-link:hover { text-decoration: underline; color: var(--label); }
 
-.panel-list a svg {
+.panel-list th a svg {
     display: inline-block;
     height: 15px;
     width: 15px;
     margin-left: 3px;
     vertical-align: -2px;
     color: var(--label);
+}
+
+.panel-list .row-actions {
+    white-space: nowrap;
+}
+
+.row-actions a {
+    display: inline-grid;
+    place-items: center;
+    vertical-align: middle;
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    border: 1px solid var(--panel-divider);
+    background: var(--panel-surface);
+    color: var(--text);
+}
+
+.row-actions .delete-link {
+    color: var(--label);
+}
+
+.row-actions a:is(:hover, :focus-visible) {
+    border-color: currentColor;
+    background: var(--panel-hover);
 }
 
 .panel-list small, .resources small {
@@ -662,7 +700,7 @@ main {
         padding: 8px 0;
     }
 
-    .panel-list td::before {
+    .panel-list td[data-label]::before {
         content: attr(data-label);
         text-align: left;
         color: var(--muted);
@@ -672,6 +710,10 @@ main {
     .panel-list td:last-child {
         padding-bottom: 0;
     }
+
+    .panel-list tbody .row-actions { justify-content: flex-end; }
+    .panel-list .row-actions:empty { display: none; }
+    .row-actions a { width: 44px; height: 44px; }
 
     .resources {
         grid-template-columns: 1fr;

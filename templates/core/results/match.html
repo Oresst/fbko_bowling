@@ -6,6 +6,7 @@
                 {% for player, score in side.players %}
                     <div class="match-player">{% include "includes/athlete_link.html" %}{% if side.players|length > 1 %}<small>{{ score }}</small>{% endif %}</div>
                 {% endfor %}
+                {% if side.throws %}<small class="rolloff">Ролл-офф · {{ side.throws }}</small>{% endif %}
             </div>
             <strong>{{ side.score }}</strong>
         </div>

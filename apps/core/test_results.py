@@ -8,8 +8,9 @@ from django.urls import reverse
 
 from .models import (
     Category, CoverTemplate, Division, DivisionCode, Game, Gender, Grade, Member, News, Outcome, Protocol,
-    Sportsman, Stage, StageCode, StageResult, Tournament, TournamentType, Year,
+    Photo, Sportsman, Stage, StageCode, StageResult, Tournament, TournamentType, Year,
 )
+from .protocol_import import confirm_import, preview_import
 
 
 class TournamentResultsTests(TestCase):
@@ -116,13 +117,74 @@ class TournamentResultsTests(TestCase):
         results = self.client.get('/results/?year=2025')
         self.assertContains(results, f'{path}?from=results&amp;year=2025#results')
         response = self.client.get(path, {'year': '2025', 'from': 'results', 'division': 'women'})
+        self.assertTemplateUsed(response, 'core/results/singles.html')
+        self.assertContains(response, 'Игра 6')
+        self.assertContains(response, 'Средний')
+        self.assertNotContains(response, 'href="#playoffs"')
+        self.assertNotContains(response, 'href="#photos"')
+        self.assertNotContains(response, 'class="scoreboard"')
         self.assertContains(response, f'/results/?year=2025#tournament-{item.pk}')
         self.assertContains(response, self.profile + '?year=2025')
-        self.assertContains(response, item.pdf_url, count=2)
+        self.assertNotContains(response, item.pdf_url)
+        self.assertContains(results, item.pdf_url, count=2)
         self.assertContains(response, '1200')
         self.assertContains(self.client.get(self.profile), path + '?division=women#results')
         article.unpublish(self.staff)
         self.assertContains(self.client.get(self.profile), item.pdf_url)
+
+    def test_singles_news_uses_saved_bracket_and_division_specific_tabs(self):
+        names = [
+            'Громов Иван', 'Котов Антон', 'Орлов Денис', 'Смирнов Михаил',
+            'Буров Николай', 'Васильев Степан', 'Лыткин Олег', 'Никитин Роман',
+        ]
+        men = [[n, *name.split(), Grade.KMS, [200]*5 + [210-n]] for n, name in enumerate(names, 1)]
+        stages = {
+            'quarterfinal': [[n, 215 if n <= 4 else 180, None] for n in [1, 8, 2, 7, 3, 6, 4, 5]],
+            'semifinal': [[1, 220, [10, 9]], [4, 220, [10, 8]], [2, 181, None], [3, 188, None]],
+            'bronze': [[4, 199, None], [2, 203, None]],
+            'final': [[3, 204, None], [1, 190, None]],
+        }
+        preview = preview_import({
+            'men': {'players': men, 'stages': stages},
+            'women': {'players': [[1, 'Котова', 'Ирина', Grade.KMS, [180]*6]], 'stages': {}},
+        }, 'Протокол для панели', self.staff)
+        protocol = confirm_import(preview['token'], self.staff, {})
+        event = self.tournament(date(2026, 6, 1), protocol=protocol, published=False)
+        article = News.objects.create(
+            title='Кубок области', tournament=event, content='## Обзор матчей',
+            category=Category.objects.create(name='Спорт', **self.audit),
+            cover_template=CoverTemplate.objects.create(name='Обложка', object_key='cup.jpg', **self.audit),
+            **self.audit,
+        )
+        Photo.objects.create(
+            news=article, object_key='photo.jpg', cropped_object_key='crop.jpg', original_name='photo.jpg',
+            size=300, width=300, height=200, crop_x=0, crop_y=0, crop_width=300, crop_height=200, **self.audit,
+        )
+        path = reverse('core:article', args=[article.pk])
+        self.client.force_login(self.staff)
+        draft = self.client.get(path)
+        self.assertContains(draft, 'Не опубликована')
+        self.assertNotContains(draft, 'class="athlete-link"')
+        article.publish(self.staff)
+        self.client.logout()
+        page = self.client.get(path)
+        self.assertContains(page, 'Обзор матчей')
+        self.assertContains(page, 'href="#photos"')
+        self.assertContains(page, 'href="#playoffs"')
+        self.assertContains(page, 'class="bracket"')
+        self.assertContains(page, 'class="fixture"', count=7)
+        self.assertNotContains(page, 'class="protocol-download"')
+        self.assertContains(page, 'Матч за 3-е место')
+        self.assertContains(page, 'Ролл-офф · X 9')
+        self.assertContains(page, 'division=women#qualification', count=2)
+        self.assertNotContains(page, 'Протокол для панели')
+        report = page.context['report']
+        self.assertEqual(report['final']['winner']['seed'], 3)
+        self.assertEqual([match['winner']['seed'] for match in report['rounds'][0][1]], [2, 3, 1, 4])
+        women = self.client.get(path, {'division': 'women'})
+        self.assertContains(women, 'Котова Ирина')
+        self.assertNotContains(women, 'Громов Иван')
+        self.assertNotContains(women, 'href="#playoffs"')
 
     def test_statistics_count_personal_games_without_rolloffs_or_fives(self):
         singles, doubles = self.protocol(), self.protocol(TournamentType.DOUBLES)

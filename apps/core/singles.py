@@ -24,6 +24,7 @@ class Player:
     grade: Grade
     games: list[int]
     place: int = 0
+    sportsman_id: int | None = None
 
     @property
     def total(self):

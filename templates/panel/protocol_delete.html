@@ -1,0 +1,26 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<div class="editor delete-editor">
+    {% url 'panel:protocol_detail' protocol.pk as detail_url %}
+    <a class="editor-back" href="{{ detail_url }}">← К протоколу</a>
+    <div class="panel-tools"><h1>{{ title }}</h1></div>
+    {% if error %}<p class="editor-alert" role="alert">{{ error }}</p>{% endif %}
+    <form class="editor-card" method="post">
+        {% csrf_token %}
+        <div class="field">
+            <h2>{{ protocol }}</h2>
+            <p>{{ protocol.get_tournament_type_display }} · {{ protocol.created_at|date:"j E Y, H:i" }} · {{ creator }}</p>
+        </div>
+        <div class="field">
+            <p><strong>Протокол и все результаты мужского и женского зачётов будут удалены навсегда.</strong></p>
+            <p class="hint">Карточки спортсменов и результаты в других протоколах сохранятся.</p>
+        </div>
+        <div class="editor-actions">
+            <a class="secondary" href="{{ detail_url }}">Отмена</a>
+            <button type="submit" class="panel-action" name="confirm" value="{{ confirmation }}">Удалить навсегда</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -10,21 +10,19 @@
     <th scope="col">Создатель</th>
     <th scope="col">Редактор</th>
     <th scope="col">Дата добавления</th>
+    <th scope="col" class="actions-column">Действия</th>
 {% endblock %}
 {% block row %}
     <tr>
         <th scope="row">
             <a href="{{ row.url }}" target="_blank" rel="noopener">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
             <small>PDF · {{ row.size|filesizeformat }}</small>
-            <div class="record-actions">
-                <a class="edit-link" href="{% url 'panel:document_edit' row.id %}" aria-label="Редактировать «{{ row.title }}»">Редактировать</a>
-                <a class="delete-link" href="{% url 'panel:document_delete' row.id %}" aria-label="Удалить «{{ row.title }}»">Удалить</a>
-            </div>
         </th>
         <td data-label="Раздел">{{ row.group_title }}</td>
         <td data-label="Год">{{ row.year }}</td>
         <td data-label="Создатель">{{ row.creator }}</td>
         <td data-label="Редактор">{{ row.editor }}</td>
         <td data-label="Дата добавления">{{ row.date|date:"d.m.Y" }}</td>
+        {% include 'panel/row_actions.html' with edit='panel:document_edit' delete='panel:document_delete' %}
     </tr>
 {% endblock %}

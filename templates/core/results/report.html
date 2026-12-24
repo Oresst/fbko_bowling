@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% load static assets %}
+{% load assets %}
 
 {% block title %}{{ item.title }} — ФБКО{% endblock %}
 {% block extra_head %}
     {% stylesheet 'css/protocol.css' %}
     {% stylesheet 'css/compact-scores.css' %}
+    {% if attachments %}{% stylesheet 'css/documents.css' %}{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -18,32 +19,41 @@
                 <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"j E Y" }}</time>
             </div>
             <h1>{{ item.title }}</h1>
+            {% if item.summary %}<p>{{ item.summary }}</p>{% endif %}
+            {% if not report.final %}<p>{{ item.tournament.venue }} · {{ item.tournament.starts_on|date:"j E Y" }}</p>{% endif %}
         </div>
         {% block scoreboard %}
-            <aside class="scoreboard" aria-label="Результат финала">
-                <div class="score-heading">
-                    <h2>Финал · {{ division_name }}</h2>
-                    <span>{{ event.city }} · {{ event.date|date:"j E" }}</span>
-                </div>
-                {% for side in report.final.sides %}
-                    <div class="score-side{% if side.entry == report.final.winner %} champion{% endif %}">
-                        {% if side.entry == report.final.winner %}
-                            <svg width="28" height="28" viewBox="0 0 28 28" aria-label="Победитель" role="img">
-                                <path d="M6 3h16v6c0 6-4 10-8 10s-8-4-8-10zM6 6H2c0 6 2 8 6 8m14-8h4c0 6-2 8-6 8M14 19v5m-6 1h12"/>
-                            </svg>
-                        {% endif %}
-                        <strong>{% for player in side.entry.players %}{% include "includes/athlete_link.html" %}{% if not forloop.last %}<br>{% endif %}{% endfor %}</strong>
-                        <b>{{ side.score }}</b>
+            {% if report.final %}
+                <aside class="scoreboard" aria-label="Результат финала">
+                    <div class="score-heading">
+                        <h2>Финал · {{ division_name }}</h2>
+                        <span>{{ item.tournament.venue }} · {{ item.tournament.starts_on|date:"j E" }}</span>
                     </div>
-                {% endfor %}
-            </aside>
+                    {% for side in report.final.sides %}
+                        <div class="score-side{% if side.entry == report.final.winner %} champion{% endif %}">
+                            {% if side.entry == report.final.winner %}
+                                <svg width="28" height="28" viewBox="0 0 28 28" aria-label="Победитель" role="img">
+                                    <path d="M6 3h16v6c0 6-4 10-8 10s-8-4-8-10zM6 6H2c0 6 2 8 6 8m14-8h4c0 6-2 8-6 8M14 19v5m-6 1h12"/>
+                                </svg>
+                            {% endif %}
+                            <strong>
+                                {% for player in side.entry.players %}{% include "includes/athlete_link.html" %}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+                                {% if side.throws %}<small class="rolloff">Ролл-офф · {{ side.throws }}</small>{% endif %}
+                            </strong>
+                            <b>{{ side.score }}</b>
+                        </div>
+                    {% endfor %}
+                </aside>
+            {% endif %}
         {% endblock %}
     </header>
+    {% if blocks %}{% include "includes/news_body.html" %}{% endif %}
 
     <div id="results" class="protocol">
         <nav class="stage-links" aria-label="Этапы турнира">
             <a href="#qualification">Квалификация</a>
             {% if report.rounds %}<a href="#playoffs">Стыковые матчи</a>{% endif %}
+            {% if photos %}<a href="#photos">Фотографии</a>{% endif %}
         </nav>
         <section id="qualification" aria-label="Квалификация">
             {% include "core/results/divisions.html" with stage="qualification" %}
@@ -96,10 +106,10 @@
                     <div class="bracket">
                         {% for title, matches in report.rounds %}
                             <section class="round{% if forloop.last %} final{% endif %}">
-                                <h2>{{ title }}</h2>
                                 <div class="matches">
                                     {% for match in matches %}
                                         <div class="fixture">
+                                            {% if forloop.first %}<h2>{{ title }}</h2>{% endif %}
                                             {% include "core/results/match.html" %}
                                         </div>
                                     {% endfor %}
@@ -116,13 +126,19 @@
                 {% endblock %}
             </section>
         {% endif %}
+        {% if photos %}
+            <section id="photos" aria-label="Фотографии турнира">
+                {% include "core/results/photos.html" %}
+            </section>
+        {% endif %}
     </div>
-    {% if item.protocol %}
-        {% include "includes/protocol_download.html" %}
+    {% if attachments %}
+        {% include "includes/file_group.html" with title="Документы" files=attachments only %}
     {% endif %}
 </article>
 {% endblock %}
 {% block scripts %}
     {% script 'js/protocol.js' %}
-    <script src="{% static 'js/compact-scores.js' %}"></script>
+    {% script 'js/compact-scores.js' %}
+    {% if photos %}{% script 'js/news-photos.js' %}{% endif %}
 {% endblock %}

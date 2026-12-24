@@ -167,7 +167,8 @@ def article(request, pk):
         context['parent_url'] = reverse(
             'core:results', query={'year': year} if year else None, fragment=f'tournament-{item.tournament_id}',
         )
-    return _render_news(request, 'core/detail.html', context)
+    template = 'core/results/singles.html' if context.get('report') else 'core/detail.html'
+    return _render_news(request, template, context)
 
 
 def documents(request):

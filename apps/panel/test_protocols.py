@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.core.models import (
-    Division, Game, Gender, Grade, Member, Outcome, Protocol, Sportsman, StageCode, StageResult, TournamentType,
+    Division, Game, Gender, Grade, Member, Outcome, Protocol, Sportsman, Stage, StageCode, StageResult, TournamentType,
 )
 
 
@@ -112,6 +112,56 @@ class ProtocolCreateTests(TestCase):
 
     def confirm(self, token, **decisions):
         return self.client.post(reverse('panel:protocol_confirm'), {'token': token, **decisions}, follow=True)
+
+    def test_create_tournament_after_reviewing_imported_results(self):
+        preview = self.preview()
+        self.assertNotContains(preview, 'Создать турнир')
+        detail = self.confirm(preview.context['token'])
+        protocol = Protocol.objects.available().get()
+        url = reverse('panel:tournament_create', query={'protocol': protocol.pk})
+        button = f'<a class="panel-action" href="{url}">Создать турнир</a>'
+        self.assertContains(detail, button, count=2, html=True)
+        html = detail.content.decode()
+        self.assertGreater(html.rindex(button), html.rindex('</table>'))
+        self.assertContains(self.client.get(url), f'value="{protocol.pk}" selected')
+
+    def test_delete_free_protocol_requires_confirmation_and_preserves_other_results(self):
+        detail = self.confirm(self.preview().context['token'])
+        protocol = Protocol.objects.get()
+        url = reverse('panel:protocol_delete', args=[protocol.pk])
+        listing = reverse('panel:protocols')
+        self.assertContains(detail, url)
+        self.assertContains(self.client.get(listing), url)
+        page = self.client.get(url)
+        self.assertContains(page, protocol.title)
+        self.assertContains(page, 'Удалить навсегда')
+        self.assertContains(self.client.post(url), 'подтвердите удаление заново')
+        self.assertEqual(Game.objects.count(), 38)
+
+        self.confirm(self.preview().context['token'])
+        other = Protocol.objects.exclude(pk=protocol.pk).get()
+        self.assertEqual(Game.objects.count(), 76)
+        data = {'confirm': page.context['confirmation']}
+        other_url = reverse('panel:protocol_delete', args=[other.pk])
+        self.assertContains(self.client.post(other_url, data), 'подтвердите удаление заново')
+        self.assertRedirects(self.client.post(url, data), listing)
+        self.assertEqual(Protocol.objects.get(), other)
+        self.assertEqual(Sportsman.objects.count(), 5)
+        self.assertEqual(Game.objects.count(), 38)
+        self.assertEqual(Member.objects.count(), 5)
+        self.assertFalse(Division.objects.exclude(protocol=other).exists())
+        self.assertFalse(Stage.objects.exclude(division__protocol=other).exists())
+        self.assertFalse(StageResult.objects.exclude(stage__division__protocol=other).exists())
+        self.assertEqual(self.client.post(url, data).status_code, 404)
+
+    def test_delete_protocol_is_staff_only(self):
+        self.confirm(self.preview().context['token'])
+        url = reverse('panel:protocol_delete', args=[Protocol.objects.get().pk])
+        data = {'confirm': self.client.get(url).context['confirmation']}
+        self.client.force_login(get_user_model().objects.create_user('reader'))
+        for response in (self.client.get(url), self.client.post(url, data)):
+            self.assertRedirects(response, f'/panel/login/?next={url}', fetch_redirect_response=False)
+        self.assertTrue(Protocol.objects.exists())
 
     @patch('apps.core.storage._client')
     def test_download_results_pdf_is_staff_only_and_does_not_store_a_copy(self, storage):

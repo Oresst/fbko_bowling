@@ -126,14 +126,18 @@ def saved_divisions(protocol):
         stages = {s.code: s for s in division.stages.all()}
         if StageCode.QUALIFICATION not in stages:
             continue
+        qualification = stages[StageCode.QUALIFICATION].results.all()
+        # В старых записях может быть только итоговая сумма без состава и отдельных игр.
+        if any(r.result_no not in members or len(r.games.all()) != 6 for r in qualification):
+            continue
         players = {}
-        for result in stages[StageCode.QUALIFICATION].results.all():
+        for result in qualification:
             member = members[result.result_no]
             person = member.sportsman
             players[result.result_no] = Player(
                 result.result_no, SportsmanName(person.first_name, person.last_name, person.gender),
                 Grade(member.grade), [g.pins for g in sorted(result.games.all(), key=lambda g: g.game_no)],
-                result.final_place,
+                result.final_place, sportsman_id=person.pk,
             )
         playoffs = {}
         for code in PLAYOFFS:
