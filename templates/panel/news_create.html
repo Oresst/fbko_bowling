@@ -2,14 +2,20 @@
 {% load assets %}
 {% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
 {% block main %}
-<form class="editor" method="post" enctype="multipart/form-data" data-preview="{% url 'panel:news_preview' %}">
+<form class="editor" method="post" enctype="multipart/form-data" data-preview="{% url 'panel:news_preview' %}"
+      {% if item.is_published %}data-published data-tournament="{{ item.tournament_id|default:'' }}"{% endif %}>
     {% csrf_token %}
     <a class="editor-back" href="{% url 'panel:news' %}">← Все новости</a>
     <div class="panel-tools">
-        <h1>Создание новости</h1>
+        <h1>{{ title }}</h1>
         <div class="editor-actions">
-            <button type="submit" class="secondary" name="action" value="draft">Сохранить черновик</button>
-            <button type="submit" class="panel-action" name="action" value="publish">Опубликовать</button>
+            {% if item %}
+                <button type="submit" class="panel-action" name="action" value="save">Сохранить изменения</button>
+                {% if not item.is_published %}<button type="submit" class="secondary" name="action" value="publish">Опубликовать</button>{% endif %}
+            {% else %}
+                <button type="submit" class="secondary" name="action" value="draft">Сохранить черновик</button>
+                <button type="submit" class="panel-action" name="action" value="publish">Опубликовать</button>
+            {% endif %}
         </div>
     </div>
     {% if form.errors %}
@@ -53,6 +59,14 @@
                 <h2>Вложения</h2>
                 <div class="field">
                     <label for="id_gallery">Фотографии</label>
+                    {% if form.remove_photos.field.queryset %}
+                        <div class="saved-gallery">
+                            {% for photo in form.remove_photos.field.queryset %}
+                                {% include 'panel/saved_photo.html' %}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    {{ form.remove_photos.errors }}
                     <label class="file-picker">
                         {{ form.gallery }}<span>Выбрать фотографии</span>
                     </label>{{ form.gallery.errors }}
@@ -78,6 +92,9 @@
         <div class="editor-column">
             <section class="editor-card">
                 <h2>Параметры</h2>
+                {% if item %}
+                    <p class="hint">{% if item.is_published %}Новость опубликована. Изменения сразу появятся на сайте.{% else %}Новость не опубликована. После сохранения она останется черновиком.{% endif %}</p>
+                {% endif %}
                 <div class="field">
                     <div class="editor-label">
                         <label for="id_category">Рубрика <i>*</i></label>
@@ -111,6 +128,9 @@
                     {% endfor %}
                 </fieldset>
                 <fieldset class="field" id="cover-upload" aria-label="Своё фото">
+                    {% if form.current_cover %}
+                        {% include 'panel/saved_photo.html' with photo=form.current_cover %}
+                    {% endif %}
                     <label class="cover-zone" for="id_cover">
                         <svg viewBox="0 0 32 32" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
                             <rect x="3" y="5" width="26" height="22" rx="4"/><circle cx="11" cy="12" r="2.5"/><path d="m4 24 7-6 4 3 6-7 8 8"/>

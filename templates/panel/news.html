@@ -17,6 +17,7 @@
             <a href="{% url 'core:article' row.id %}">
                 {{ row.title }} {% include 'panel/icon.html' with icon='external' %}
             </a>
+            <a class="edit-link" href="{% url 'panel:news_edit' row.id %}" aria-label="Редактировать «{{ row.title }}»">Редактировать</a>
         </th>
         <td data-label="Рубрика">{{ row.tag }}</td>
         <td data-label="Создатель">{{ row.creator }}</td>

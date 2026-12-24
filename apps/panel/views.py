@@ -25,7 +25,7 @@ from apps.core.models import Calendar, Document, DocumentType, News, Protocol, T
 from apps.core.news import news_blocks
 
 from . import data
-from .forms import CalendarCreateForm, CategoryCreateForm, DocumentCreateForm, NewsCreateForm, YearCreateForm
+from .forms import CalendarForm, CategoryCreateForm, DocumentForm, NewsForm, YearCreateForm
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,8 @@ def _documents():
 
 def _calendar():
     return [
-        {'date': event.starts_on, 'ends_on': event.ends_on, 'title': event.title, 'venue': event.venue,
+        {'id': event.pk, 'date': event.starts_on, 'ends_on': event.ends_on,
+         'title': event.title, 'venue': event.venue,
          'format': event.get_tournament_type_display(), 'regulation': event.regulation}
         for event in Calendar.objects.select_related('regulation').order_by('-starts_on', '-pk')
     ]
@@ -236,72 +237,81 @@ def year_create(request):
 @never_cache
 @staff_member_required(login_url='panel:login')
 @require_http_methods(['GET', 'POST'])
-def document_create(request):
+def document_editor(request, pk=None):
+    instance = get_object_or_404(Document, pk=pk) if pk is not None else None
     current = Year.current()
-    if request.method == 'POST':
-        form = DocumentCreateForm(request.POST, request.FILES)
-        if form.is_valid():
-            try:
-                document = form.save(request.user)
-            except IntegrityError:
-                logger.exception('Конфликт при создании документа')
-                form.add_error(None, 'Не удалось сохранить документ. Проверьте выбранный год.')
-            except (MinioException, HTTPError, OSError):
-                logger.exception('Не удалось загрузить документ')
-                form.add_error(None, 'Не удалось загрузить PDF. Попробуйте ещё раз.')
-            else:
-                messages.success(request, f'Документ «{document.title}» добавлен.')
-                return redirect('panel:documents')
-    else:
-        form = DocumentCreateForm(initial={'year': current})
+    form = DocumentForm(
+        request.POST if request.method == 'POST' else None, request.FILES or None, instance=instance,
+        initial=None if instance else {'year': current},
+    )
+    if request.method == 'POST' and form.is_valid():
+        try:
+            document = form.save(request.user)
+        except IntegrityError:
+            logger.exception('Конфликт при сохранении документа')
+            form.add_error(None, 'Не удалось сохранить документ. Проверьте выбранный год.')
+        except (MinioException, HTTPError, OSError):
+            logger.exception('Не удалось загрузить документ')
+            form.add_error(None, 'Не удалось загрузить PDF. Попробуйте ещё раз.')
+        else:
+            messages.success(request, 'Документ обновлён.' if instance else f'Документ «{document.title}» добавлен.')
+            return redirect('panel:documents')
     return render(request, 'panel/document_create.html', {
-        **_panel_context(request.user, 'documents'), 'title': 'Создание документа', 'form': form, 'current': current,
+        **_panel_context(request.user, 'documents'), 'form': form, 'item': instance,
+        'title': 'Редактирование документа' if instance else 'Создание документа', 'current': current,
     })
 
 
 @never_cache
 @staff_member_required(login_url='panel:login')
 @require_http_methods(['GET', 'POST'])
-def calendar_create(request):
-    form = CalendarCreateForm(request.POST, request.FILES) if request.method == 'POST' else CalendarCreateForm()
+def calendar_editor(request, pk=None):
+    instance = get_object_or_404(Calendar, pk=pk) if pk is not None else None
+    form = CalendarForm(request.POST if request.method == 'POST' else None, request.FILES or None, instance=instance)
     if request.method == 'POST' and form.is_valid():
         try:
             event = form.save(request.user)
         except IntegrityError:
-            logger.exception('Конфликт при создании события')
+            logger.exception('Конфликт при сохранении события')
             form.add_error(None, 'Не удалось сохранить событие. Проверьте доступность регламента.')
         except (MinioException, HTTPError, OSError):
             logger.exception('Не удалось загрузить регламент')
             form.add_error(None, 'Не удалось загрузить регламент. Выберите PDF и повторите попытку.')
         else:
-            messages.success(request, f'«{event.title}» добавлено в календарь.')
+            messages.success(request, 'Событие обновлено.' if instance else f'«{event.title}» добавлено в календарь.')
             return redirect('panel:calendar')
     return render(request, 'panel/calendar_create.html', {
-        **_panel_context(request.user, 'calendar'), 'title': 'Создание события', 'form': form,
+        **_panel_context(request.user, 'calendar'), 'form': form, 'item': instance,
+        'title': 'Редактирование события' if instance else 'Создание события',
     })
 
 
 @never_cache
 @staff_member_required(login_url='panel:login')
 @require_http_methods(['GET', 'POST'])
-def news_create(request):
-    form = NewsCreateForm(request.POST, request.FILES) if request.method == 'POST' else NewsCreateForm()
+def news_editor(request, pk=None):
+    instance = get_object_or_404(News, pk=pk) if pk is not None else None
+    form = NewsForm(request.POST if request.method == 'POST' else None, request.FILES or None, instance=instance)
     if request.method == 'POST' and form.is_valid():
         try:
             item = form.save(request.user)
         except ValidationError as error:
             form.add_error(None, error)
         except IntegrityError:
-            logger.exception('Конфликт при создании новости')
+            logger.exception('Конфликт при сохранении новости')
             form.add_error(None, 'Не удалось сохранить новость. Проверьте рубрику и доступность турнира.')
         except (MinioException, HTTPError, OSError):
             logger.exception('Не удалось загрузить вложения')
             form.add_error(None, 'Не удалось загрузить файлы. Проверьте вложения и повторите попытку.')
         else:
-            messages.success(request, 'Новость опубликована.' if item.is_published else 'Черновик сохранён.')
+            if instance and form.cleaned_data['action'] == 'save':
+                messages.success(request, 'Изменения сохранены.')
+            else:
+                messages.success(request, 'Новость опубликована.' if item.is_published else 'Черновик сохранён.')
             return redirect('panel:news')
     return render(request, 'panel/news_create.html', {
-        **_panel_context(request.user, 'news'), 'title': 'Создание новости', 'form': form,
+        **_panel_context(request.user, 'news'), 'form': form, 'item': instance,
+        'title': 'Редактирование новости' if instance else 'Создание новости',
         'category_form': CategoryCreateForm(), 'covers': form.fields['cover_template'].queryset,
     })
 

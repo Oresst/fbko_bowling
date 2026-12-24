@@ -195,6 +195,10 @@ class NewsCreateTests(TestCase):
         item = News.objects.get()
         event.refresh_from_db()
         self.assertTrue(event.is_published)
+        edit = reverse('panel:news_edit', args=[item.pk])
+        self.assertEqual(self.client.get(edit).context['form']['tournament'].value(), event.pk)
+        self.assertRedirects(self.client.post(edit, data | {'action': 'save'}), '/panel/news/')
+        self.assertEqual(News.objects.get().tournament, event)
         self.client.post(self.url, self.data | {'title': 'Обычная новость', 'action': 'publish'})
         for path in ['/', '/news/']:
             regular = self.client.get(path, {'category': 'news'})

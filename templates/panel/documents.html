@@ -10,6 +10,7 @@
         <th scope="row">
             <a href="{{ row.url }}" target="_blank" rel="noopener">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
             <small>PDF · {{ row.size|filesizeformat }}</small>
+            <a class="edit-link" href="{% url 'panel:document_edit' row.id %}" aria-label="Редактировать «{{ row.title }}»">Редактировать</a>
         </th>
         <td data-label="Раздел">{{ row.group_title }}</td>
         <td data-label="Год">{{ row.year }}</td>

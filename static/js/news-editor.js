@@ -90,12 +90,16 @@
     updateSummary();
     fields.summary.addEventListener('input', updateSummary);
 
+    const published = form.hasAttribute('data-published');
     function updateTournament() {
         const linked = Boolean(fields.tournament.value);
         document.querySelector('#content-required').hidden = linked;
-        document.querySelector('#tournament-note').textContent = linked
-            ? 'При публикации новости будет опубликован и турнир.'
-            : 'Для новости о турнире полное описание можно пропустить.';
+        let note = 'Для новости о турнире полное описание можно пропустить.';
+        if (linked && !published) note = 'При публикации новости будет опубликован и турнир.';
+        if (published && fields.tournament.value !== form.dataset.tournament) {
+            note = linked ? 'При сохранении выбранный турнир будет опубликован.' : 'Турнир останется опубликованным.';
+        }
+        document.querySelector('#tournament-note').textContent = note;
         text.required = !linked;
     }
     updateTournament();
@@ -116,6 +120,7 @@
     const cover = fields.cover;
     const gallery = fields.gallery;
     const library = form.querySelector('#cover-library');
+    const currentCover = form.querySelector('#current-cover');
     const switcher = form.querySelector('.cover-switch');
     function showCoverSource(id) {
         for (const button of switcher.children) {
@@ -130,22 +135,23 @@
             button.onclick = () => showCoverSource(button.getAttribute('aria-controls'));
         }
         library.elements[0].required = true;
-        showCoverSource(library.id);
+        showCoverSource(currentCover && !library.querySelector(':checked') ? 'cover-upload' : library.id);
     }
-    cover.required = true;
+    cover.required = !currentCover;
     const clip = n => Math.min(1, Math.max(0, n));
     const crops = new Map();
 
-    function editor(file, input, parent) {
+    function editor(source, input, parent) {
         const node = document.querySelector('#crop-editor').content.firstElementChild.cloneNode(true);
         const box = node.querySelector('.crop-window');
         const image = box.querySelector('img');
         const zoom = node.querySelector('input');
-        const url = URL.createObjectURL(file);
+        const url = input ? URL.createObjectURL(source) : source.href;
         box.tabIndex = 0;
-        box.setAttribute('aria-label', 'Выбор области фотографии ' + file.name);
+        box.setAttribute('aria-label', 'Выбор области фотографии ' + (input ? source.name : source.querySelector('img').alt));
         let x = .5, y = .5, width, height, drag;
-        function draw() {
+        function draw(changed = true) {
+            if (!image.naturalWidth) return;
             const ratio = image.naturalWidth / image.naturalHeight / (754 / 386);
             width = Math.max(1, ratio) * zoom.value;
             height = Math.max(1, 1 / ratio) * zoom.value;
@@ -153,12 +159,25 @@
                 width: width * 100 + '%', height: height * 100 + '%',
                 left: (1 - width) * x * 100 + '%', top: (1 - height) * y * 100 + '%',
             });
-            crops.set(file, [x, y, Number(zoom.value)]);
+            if (changed) crops.set(source, [x, y, Number(zoom.value)]);
         }
-        image.onload = () => { URL.revokeObjectURL(url); draw(); };
-        image.onerror = () => { URL.revokeObjectURL(url); box.textContent = 'Не удалось открыть изображение.'; };
+        image.onload = () => {
+            if (input) {
+                URL.revokeObjectURL(url);
+            } else {
+                const [left, top, w, h] = source.dataset.crop.split(' ').map(Number);
+                x = w < image.naturalWidth ? clip(left / (image.naturalWidth - w)) : .5;
+                y = h < image.naturalHeight ? clip(top / (image.naturalHeight - h)) : .5;
+                zoom.value = Math.min(image.naturalWidth / w, image.naturalHeight / h);
+            }
+            draw(false);
+        };
+        image.onerror = () => {
+            if (input) URL.revokeObjectURL(url);
+            box.textContent = 'Не удалось открыть изображение.';
+        };
         image.src = url;
-        zoom.addEventListener('input', draw);
+        zoom.addEventListener('input', () => draw());
         box.onpointerdown = e => {
             box.setPointerCapture(e.pointerId);
             drag = [e.clientX, e.clientY, x, y];
@@ -177,14 +196,32 @@
             y = clip(y + (e.key === 'ArrowUp' ? .05 : e.key === 'ArrowDown' ? -.05 : 0));
             draw();
         };
-        node.querySelector('button').onclick = () => {
-            const selection = new DataTransfer();
-            for (const other of input.files) if (other !== file) selection.items.add(other);
-            input.files = selection.files;
-            crops.delete(file);
+        const remove = node.querySelector('button');
+        if (!input) remove.textContent = 'Отменить кадрирование';
+        remove.onclick = () => {
+            if (input) {
+                const selection = new DataTransfer();
+                for (const other of input.files) if (other !== source) selection.items.add(other);
+                input.files = selection.files;
+            } else {
+                source.hidden = parent.querySelector('.edit-crop').hidden = false;
+            }
+            crops.delete(source);
             node.remove();
         };
-        parent.append(node);
+        if (input) parent.append(node);
+        else parent.prepend(node);
+    }
+
+    const savedPhotos = form.querySelectorAll('.saved-photo [data-photo]');
+    for (const link of savedPhotos) {
+        const parent = link.closest('.saved-photo');
+        const button = parent.querySelector('.edit-crop');
+        button.hidden = false;
+        button.onclick = () => {
+            button.hidden = link.hidden = true;
+            editor(link, null, parent);
+        };
     }
 
     cover.onchange = () => {
@@ -198,12 +235,22 @@
         for (const file of gallery.files) editor(file, gallery, target);
     };
     form.addEventListener('submit', event => {
-        if (event.submitter?.value === 'publish' && fields.tournament.value &&
-            !window.confirm('Опубликовать новость и связанный турнир?')) {
+        const publishTournament = event.submitter?.value === 'publish' ||
+            (published && fields.tournament.value !== form.dataset.tournament);
+        let question = '';
+        if (publishTournament && fields.tournament.value) {
+            question = 'Опубликовать турнир «' + fields.tournament.selectedOptions[0].text + '» вместе с новостью?';
+        } else if (event.submitter?.value === 'publish' && form.querySelector('button[name=action][value=save]')) {
+            question = 'Опубликовать новость?';
+        }
+        if (question && !window.confirm(question)) {
             event.preventDefault();
             return;
         }
         const rects = {};
+        for (const link of savedPhotos) {
+            if (crops.has(link)) rects[link.dataset.photo] = crops.get(link);
+        }
         [cover.matches(':disabled') ? null : cover.files[0], ...gallery.files].forEach((file, i) => {
             if (crops.has(file)) rects[i] = crops.get(file);
         });

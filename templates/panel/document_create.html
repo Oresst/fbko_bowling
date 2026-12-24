@@ -6,10 +6,10 @@
     {% csrf_token %}
     <a class="editor-back" href="{% url 'panel:documents' %}">← Все документы</a>
     <div class="panel-tools">
-        <h1>Создание документа</h1>
+        <h1>{{ title }}</h1>
         <div class="editor-actions">
             <a class="secondary" href="{% url 'panel:documents' %}">Отмена</a>
-            {% if current %}<button type="submit" class="panel-action">Сохранить документ</button>{% endif %}
+            {% if current %}<button type="submit" class="panel-action">{% if item %}Сохранить изменения{% else %}Сохранить документ{% endif %}</button>{% endif %}
         </div>
     </div>
     {% if not current %}
@@ -23,7 +23,7 @@
             <div class="editor-alert" role="alert">
                 <strong>Документ не сохранён</strong>
                 {{ form.non_field_errors }}
-                Проверьте поля и выберите PDF заново.
+                Проверьте поля.{% if form.file.value %} Выберите PDF заново.{% endif %}
             </div>
         {% endif %}
         <div class="editor-layout">
@@ -46,7 +46,18 @@
                 </div>
             </section>
             <section class="editor-card">
-                <h2>Файл PDF <i>*</i></h2>
+                <h2>Файл PDF {% if not item %}<i>*</i>{% endif %}</h2>
+                {% if item %}
+                    <div class="field">
+                        <a class="current-file" href="{{ item.url }}" target="_blank" rel="noopener">{{ item.original_name }} · {{ item.size|filesizeformat }}</a>
+                        <p class="hint">Чтобы заменить PDF, выберите новый файл. Иначе сохранится текущий.</p>
+                    </div>
+                    {% with news_count=item.news.count event_count=item.events.count %}
+                        {% if news_count or event_count %}
+                            <p class="hint" id="document-links">Связанных новостей — {{ news_count }}, событий календаря — {{ event_count }}. Изменения будут видны во всех этих записях.</p>
+                        {% endif %}
+                    {% endwith %}
+                {% endif %}
                 <div class="field">
                     <label class="cover-zone" for="id_file">
                         {% include 'panel/icon.html' with icon='documents' %}
@@ -56,7 +67,7 @@
                     </label>
                     <button class="remove-image" type="button" hidden>Убрать файл</button>
                     {{ form.file.errors }}
-                    <p class="hint">Файл загрузится на сервер после нажатия «Сохранить документ».</p>
+                    {% if not item %}<p class="hint">Файл загрузится на сервер после нажатия «Сохранить документ».</p>{% endif %}
                 </div>
             </section>
         </div>

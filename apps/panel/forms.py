@@ -8,6 +8,7 @@ from django import forms
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models import Max, Q
 from django.utils import timezone
 from PIL import Image, ImageOps
 
@@ -81,25 +82,57 @@ class YearCreateForm(forms.Form):
         )
 
 
-class DocumentCreateForm(forms.Form):
+class DocumentForm(forms.ModelForm):
     title = forms.CharField(max_length=255, widget=forms.TextInput(attrs={'placeholder': 'Название документа'}))
     document_type = forms.ChoiceField(choices=[('', 'Выберите тип документа'), *DocumentType.choices])
     year = forms.ModelChoiceField(queryset=Year.objects.all(), empty_label='Выберите год')
     file = PDFField()
+
+    class Meta:
+        model = Document
+        fields = ['title', 'document_type', 'year']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['file'].required = not self.instance.pk
 
     def save(self, user):
         data = self.cleaned_data
         audit = {'created_by': user, 'updated_by': user}
         with ExitStack() as cleanup:
             with transaction.atomic():
-                document = save_document(
-                    data['file'], data['document_type'], data['year'], audit, cleanup, title=data['title'],
-                )
+                if self.instance.pk:
+                    document = self._update(user, cleanup)
+                else:
+                    document = save_document(
+                        data['file'], data['document_type'], data['year'], audit, cleanup, title=data['title'],
+                    )
             cleanup.pop_all()
         return document
 
+    def _update(self, user, cleanup):
+        document = Document.objects.select_for_update().get(pk=self.instance.pk)
+        file = self.cleaned_data['file']
+        moved = document.year_id != self.instance.year_id or document.document_type != self.instance.document_type
+        document.title = self.instance.title
+        document.document_type = self.instance.document_type
+        document.year = self.instance.year
+        if file or moved:
+            old_key = document.object_key
+            location = {'document_type': document.document_type, 'year': document.year.year}
+            if file:
+                document.object_key = storage.upload_document(file, **location)
+                document.original_name, document.size = file.name, file.size
+            else:
+                document.object_key = storage.copy_document(old_key, **location)
+            cleanup.callback(storage.remove, settings.MINIO_DOCUMENT_BUCKET, document.object_key)
+            storage.delete_after_commit(settings.MINIO_DOCUMENT_BUCKET, old_key)
+        document.updated_by = user
+        document.save()
+        return document
 
-class CalendarCreateForm(forms.ModelForm):
+
+class CalendarForm(forms.ModelForm):
     regulation_file = PDFField(required=False)
 
     class Meta:
@@ -136,7 +169,9 @@ class CalendarCreateForm(forms.ModelForm):
     def save(self, user):
         event = super().save(commit=False)
         audit = {'created_by': user, 'updated_by': user}
-        event.created_by = event.updated_by = user
+        if not event.pk:
+            event.created_by = user
+        event.updated_by = user
         with ExitStack() as cleanup:
             with transaction.atomic():
                 event.year, _ = Year.objects.get_or_create(year=event.starts_on.year, defaults=audit)
@@ -160,7 +195,7 @@ class CategoryCreateForm(forms.Form):
         )
 
 
-class NewsCreateForm(forms.Form):
+class NewsForm(forms.Form):
     title = forms.CharField(max_length=255, widget=forms.TextInput(attrs={'placeholder': 'Заголовок новости'}))
     category = forms.ModelChoiceField(queryset=Category.objects.order_by('name'), empty_label='Выберите рубрику')
     tournament = forms.ModelChoiceField(
@@ -176,6 +211,7 @@ class NewsCreateForm(forms.Form):
     cover_template = forms.ModelChoiceField(queryset=CoverTemplate.objects.order_by('name'), required=False)
     cover = NewsImage(required=False)
     gallery = MultipleFiles(NewsImage())
+    remove_photos = forms.ModelMultipleChoiceField(queryset=Photo.objects.none(), required=False)
     crops = forms.JSONField(required=False, widget=forms.HiddenInput)
     documents = forms.ModelMultipleChoiceField(
         queryset=Document.objects.select_related('year').order_by('-year__year', 'title'),
@@ -183,6 +219,25 @@ class NewsCreateForm(forms.Form):
     )
     pdfs = MultipleFiles(PDFField())
     action = forms.ChoiceField(choices=[('draft', 'Сохранить черновик'), ('publish', 'Опубликовать')])
+
+    def __init__(self, *args, instance=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance = instance
+        self.current_cover = None
+        if instance:
+            self.initial.update(
+                title=instance.title, category=instance.category_id, summary=instance.summary,
+                content=instance.content, tournament=instance.tournament_id,
+                cover_template=instance.cover_template_id, documents=list(instance.documents.values_list('pk', flat=True)),
+            )
+            if instance.tournament_id:
+                self.fields['tournament'].queryset = Tournament.objects.filter(
+                    Q(news__isnull=True) | Q(pk=instance.tournament_id),
+                ).order_by('-starts_on')
+            if not instance.cover_template_id:
+                self.current_cover = instance.photos.get(is_cover=True)
+            self.fields['remove_photos'].queryset = instance.photos.filter(is_cover=False)
+            self.fields['action'].choices = [('save', 'Сохранить изменения'), ('publish', 'Опубликовать')]
 
     def clean_crops(self):
         crops = self.cleaned_data.get('crops')
@@ -201,8 +256,11 @@ class NewsCreateForm(forms.Form):
         data = super().clean()
         if 'tournament' in data and not data['tournament'] and not data.get('content'):
             self.add_error('content', 'Для обычной новости заполните полное описание.')
-        if 'cover' in data and 'cover_template' in data and bool(data['cover']) == bool(data['cover_template']):
-            self.add_error('cover', 'Загрузите свою обложку или выберите одну из библиотеки.')
+        if 'cover' in data and 'cover_template' in data:
+            if not data['cover'] and not data['cover_template'] and self.instance:
+                data['cover_template'] = self.instance.cover_template
+            elif bool(data['cover']) == bool(data['cover_template']):
+                self.add_error('cover', 'Загрузите свою обложку или выберите одну из библиотеки.')
         return data
 
     def save(self, user):
@@ -212,35 +270,75 @@ class NewsCreateForm(forms.Form):
         # При ошибке загрузки или фиксации БД удаляем только новые объекты этого запроса.
         with ExitStack() as cleanup:
             with transaction.atomic():
-                item = News.objects.create(
-                    **audit, category=data['category'], tournament=data['tournament'], title=data['title'],
-                    summary=data['summary'] or None, content=data['content'] or None,
-                    cover_template=data['cover_template'],
-                )
-                for index, file in enumerate([data['cover'], *data['gallery']]):
-                    if not file:
-                        continue
-                    crop = data['crops'].get(str(index), (.5, .5, 1))
-                    cropped, dimensions = crop_image(file, *crop)
-                    original_key, cropped_key = storage.upload_photo(file, cropped, year=year)
-                    for key in (original_key, cropped_key):
-                        cleanup.callback(storage.remove, settings.MINIO_PHOTO_BUCKET, key)
-                    Photo.objects.create(
-                        **audit, news=item, original_name=file.name, size=file.size, **dimensions,
-                        object_key=original_key, cropped_object_key=cropped_key, sort_order=index, is_cover=index == 0,
-                    )
+                if self.instance:
+                    item = News.objects.select_for_update().get(pk=self.instance.pk)
+                else:
+                    item = News(created_by=user)
+                previous_tournament_id = item.tournament_id
+                item.updated_by = user
+                item.category = data['category']
+                item.tournament = data['tournament']
+                item.title = data['title']
+                item.summary = data['summary'] or None
+                item.content = data['content'] or None
+                item.cover_template = data['cover_template']
+                item.save()
+                self._save_photos(item, year, audit, cleanup)
                 item.documents.set(data['documents'])
                 if data['pdfs']:
                     season, _ = Year.objects.get_or_create(year=year, defaults=audit)
                     for file in data['pdfs']:
                         doc = save_document(file, DocumentType.NEWS, season, audit, cleanup)
                         item.documents.add(doc)
-                if data['action'] == 'publish':
+                if data['action'] == 'publish' or (item.is_published and item.tournament_id != previous_tournament_id):
                     item.publish(user)
                 else:
                     item.validate_cover()
             cleanup.pop_all()
         return item
+
+    def _save_photos(self, item, year, audit, cleanup):
+        data = self.cleaned_data
+        last_order = 0
+        if self.instance:
+            if self.current_cover and (data['cover'] or data['cover_template']):
+                item.photos.filter(is_cover=True).delete()
+            if data['remove_photos']:
+                data['remove_photos'].delete()
+            if any(key.startswith('photo-') for key in data['crops']):
+                self._recrop(item, audit['updated_by'], cleanup)
+            if data['gallery']:
+                last_order = item.photos.aggregate(last=Max('sort_order', default=0))['last']
+        for index, file in enumerate([data['cover'], *data['gallery']]):
+            if not file:
+                continue
+            crop = data['crops'].get(str(index), (.5, .5, 1))
+            cropped, dimensions = crop_image(file, *crop)
+            original_key, cropped_key = storage.upload_photo(file, cropped, year=year)
+            for key in (original_key, cropped_key):
+                cleanup.callback(storage.remove, settings.MINIO_PHOTO_BUCKET, key)
+            Photo.objects.create(
+                **audit, news=item, original_name=file.name, size=file.size, **dimensions,
+                object_key=original_key, cropped_object_key=cropped_key,
+                sort_order=last_order + index if index else 0, is_cover=index == 0,
+            )
+
+    def _recrop(self, item, user, cleanup):
+        # Ключи MinIO берём только у оставшихся фотографий этой новости.
+        for photo in item.photos.all():
+            rect = self.cleaned_data['crops'].get(f'photo-{photo.pk}')
+            if rect is None:
+                continue
+            original = BytesIO(storage.read_photo(photo.object_key))
+            cropped, dimensions = crop_image(original, *rect)
+            old_key = photo.cropped_object_key
+            photo.cropped_object_key = storage.upload_crop(cropped, year=timezone.localdate(photo.created_at).year)
+            cleanup.callback(storage.remove, settings.MINIO_PHOTO_BUCKET, photo.cropped_object_key)
+            for name, value in dimensions.items():
+                setattr(photo, name, value)
+            photo.updated_by = user
+            photo.save()
+            storage.delete_after_commit(settings.MINIO_PHOTO_BUCKET, old_key)
 
 
 def crop_image(file, x, y, zoom):

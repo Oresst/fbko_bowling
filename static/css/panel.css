@@ -388,6 +388,16 @@ main {
     color: var(--label);
 }
 
+.panel-list .edit-link {
+    display: block;
+    width: fit-content;
+    margin-top: 6px;
+    color: var(--label);
+    font-size: 14px;
+}
+
+.panel-list .edit-link:hover { text-decoration: underline; }
+
 .panel-list a svg {
     display: inline-block;
     height: 15px;

@@ -1,0 +1,12 @@
+<div class="saved-photo"{% if photo.is_cover %} id="current-cover"{% endif %}>
+    <a href="{{ photo.url }}" target="_blank" rel="noopener" data-photo="photo-{{ photo.pk }}"
+       data-crop="{{ photo.crop_x }} {{ photo.crop_y }} {{ photo.crop_width }} {{ photo.crop_height }}">
+        <img src="{{ photo.cropped_url }}" alt="{% if photo.is_cover %}Текущая обложка{% else %}{{ photo.original_name }}{% endif %}">
+    </a>
+    <button class="edit-crop" type="button" hidden>Изменить кадр</button>
+    {% if photo.is_cover %}
+        <p class="hint">Текущая обложка сохранится, если не выбрать другую.</p>
+    {% else %}
+        <label><input type="checkbox" name="remove_photos" value="{{ photo.pk }}"{% if photo.pk|stringformat:"s" in form.remove_photos.value %} checked{% endif %}> Удалить фото</label>
+    {% endif %}
+</div>

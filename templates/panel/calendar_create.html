@@ -6,10 +6,10 @@
     {% csrf_token %}
     <a class="editor-back" href="{% url 'panel:calendar' %}">← Календарь</a>
     <div class="panel-tools">
-        <h1>Создание события</h1>
+        <h1>{{ title }}</h1>
         <div class="editor-actions">
             <a class="secondary" href="{% url 'panel:calendar' %}">Отмена</a>
-            <button type="submit" class="panel-action">Добавить в календарь</button>
+            <button type="submit" class="panel-action">{% if item %}Сохранить изменения{% else %}Добавить в календарь{% endif %}</button>
         </div>
     </div>
     {% if form.errors %}
@@ -55,6 +55,10 @@
                         <label for="id_regulation">Из документов <small>Необязательно</small></label>
                         <div class="panel-select">{{ form.regulation }}</div>
                         {{ form.regulation.errors }}
+                        {% if item.regulation_id %}
+                            <a class="current-file" href="{{ item.regulation.url }}" target="_blank" rel="noopener">Открыть сохранённый регламент PDF</a>
+                            <p class="hint">При смене или отвязке регламента прежний файл останется в документах.</p>
+                        {% endif %}
                     </div>
                 {% else %}
                     {{ form.regulation.errors }}
@@ -72,7 +76,7 @@
                     <p class="hint">Файл сохранится в разделе «Документы» на вкладке «Регламенты». Его можно будет прикрепить к другим событиям.</p>
                 </div>
             </section>
-            <p class="hint">После сохранения событие сразу появится в календаре на сайте.</p>
+            <p class="hint">{% if item %}Изменения сразу появятся в календаре на сайте.{% else %}После сохранения событие сразу появится в календаре на сайте.{% endif %}</p>
         </div>
     </div>
 </form>

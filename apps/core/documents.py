@@ -11,7 +11,7 @@ def catalog(*, include_news=False):
         groups[DocumentType.NEWS] = 'news'
     files = Document.objects.filter(document_type__in=groups).select_related('year').order_by('-created_at')
     return [
-        {'title': doc.title, 'group': groups[doc.document_type], 'url': doc.url,
+        {'id': doc.pk, 'title': doc.title, 'group': groups[doc.document_type], 'url': doc.url,
          'size': doc.size, 'year': doc.year.year, 'date': timezone.localdate(doc.created_at)}
         for doc in files
     ]

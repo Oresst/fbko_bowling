@@ -6,6 +6,12 @@
     const remove = form.querySelector('.remove-image');
     const hint = form.querySelector('#type-hint');
     const defaultHint = hint.textContent;
+    const links = form.querySelector('#document-links');
+    if (links) {
+        form.addEventListener('submit', event => {
+            if (!window.confirm(links.textContent + ' Сохранить изменения?')) event.preventDefault();
+        });
+    }
     const hints = {
         federation: 'Документ сразу появится на сайте во вкладке «Документы федерации».',
         regulation: 'Регламент появится на сайте во вкладке «Регламенты». Его можно прикрепить к событиям календаря.',

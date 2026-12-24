@@ -46,19 +46,36 @@ def _put(bucket, key, file, content_type):
     return key
 
 
+def _pdf_key(folder, year):
+    return f'{folder}/{_year(year)}/{uuid4().hex}.pdf'
+
+
 def _pdf(file, folder, year):
     if Path(file.name).suffix.lower() != '.pdf' or not _header(file).startswith(b'%PDF-'):
         raise ValidationError('Ожидается файл PDF.')
-    key = f'{folder}/{_year(year)}/{uuid4().hex}.pdf'
+    key = _pdf_key(folder, year)
     return _put(settings.MINIO_DOCUMENT_BUCKET, key, file, 'application/pdf')
 
 
-def upload_document(file, *, document_type, year):
+def _document_folder(document_type):
     from .models import DocumentType
 
     if document_type not in DocumentType.values:
         raise ValidationError('Неизвестный тип документа.')
-    return _pdf(file, document_type, year)
+    return document_type
+
+
+def upload_document(file, *, document_type, year):
+    return _pdf(file, _document_folder(document_type), year)
+
+
+def copy_document(old_key, *, document_type, year):
+    from minio.commonconfig import CopySource
+
+    bucket = settings.MINIO_DOCUMENT_BUCKET
+    key = _pdf_key(_document_folder(document_type), year)
+    _client().copy_object(bucket, key, CopySource(bucket, old_key))
+    return key
 
 
 def upload_protocol(file, *, year):
@@ -103,10 +120,26 @@ def upload_photo(original, cropped, *, year):
     return key, crop_key
 
 
+def read_photo(key):
+    response = _client().get_object(settings.MINIO_PHOTO_BUCKET, key)
+    try:
+        return response.read()
+    finally:
+        response.close()
+        response.release_conn()
+
+
+def upload_crop(cropped, *, year):
+    extension, mime = _image_format(cropped)
+    key = f'{_year(year)}/{uuid4().hex}-crop.{extension}'
+    return _put(settings.MINIO_PHOTO_BUCKET, key, cropped, mime)
+
+
 def delete_after_commit(bucket, *keys):
     """При отмене транзакции файлы старой записи должны остаться в хранилище."""
     for key in keys:
-        transaction.on_commit(lambda key=key: remove(bucket, key))
+        # Ошибка очистки не должна запускать откат загрузок уже сохранённой записи.
+        transaction.on_commit(lambda key=key: remove(bucket, key), robust=True)
 
 
 def remove(bucket, key):
