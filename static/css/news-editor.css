@@ -287,9 +287,8 @@ html:has(#document-library[open]) { overflow: hidden; }
 
 .tournament-editor .cover-zone { overflow-wrap: anywhere; }
 .tournament-editor select { text-overflow: ellipsis; }
-.tournament-editor fieldset:disabled :is(input, .cover-zone) { opacity: .6; cursor: not-allowed; }
-.tournament-editor fieldset:disabled .cover-zone input { opacity: 0; }
 @media (max-width: 830px) {
-    .tournament-editor:has(fieldset:disabled) .editor-actions { order: 0; margin: 0 0 18px; }
+    .import-review .panel-tools .editor-actions { order: 0; margin-top: 0; }
+    .import-review .panel-tools .editor-actions a { flex: 1 1 auto; }
 }
 .tournament-publication .editor-actions { flex-wrap: wrap; }

@@ -159,10 +159,16 @@ class ModelTests(TestCase):
             tournament.delete()
 
     @skipUnless(connection.vendor == 'postgresql', 'Отложенные ограничения PostgreSQL')
-    def test_missing_protocol_or_division(self):
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            Tournament.objects.create(**self.tournament_fields)
-            connection.check_constraints()
+    def test_pdf_only_tournament(self):
+        tournament = Tournament.create_with_protocol(**self.tournament_fields)
+        connection.check_constraints()
+        self.assertFalse(hasattr(tournament, 'protocol'))
+        self.assertEqual(tournament.format_label, '')
+        tournament.publish(self.editor, publish_news=False)
+        self.assertTrue(tournament.is_published)
+
+    @skipUnless(connection.vendor == 'postgresql', 'Отложенные ограничения PostgreSQL')
+    def test_missing_division_or_detaching_existing_protocol(self):
         protocol = self.protocol()
         with self.assertRaises(IntegrityError), transaction.atomic():
             protocol.divisions.filter(div=DivisionCode.WOMEN).delete()

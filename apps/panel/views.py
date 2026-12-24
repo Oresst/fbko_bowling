@@ -12,7 +12,7 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Value
 from django.db.models.functions import Coalesce, Concat, ExtractYear, Lower, Replace
-from django.http import HttpResponseBadRequest, JsonResponse, QueryDict
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dates import MONTHS
@@ -25,6 +25,7 @@ from apps.core import content
 from apps.core.documents import catalog_entry
 from apps.core.results import result_articles
 from apps.core.protocol_import import confirm_import, preview_import, saved_divisions
+from apps.core.protocol_pdf import results_pdf
 from apps.core.models import Calendar, Document, DocumentType, News, NewsDocument, Protocol, Technical, Tournament, Year
 from apps.core.news import news_blocks
 
@@ -154,7 +155,9 @@ def _status(row):
 
 
 def _matches_search(row, publication, words):
-    fields = [row.get(key, '') for key in ('title', 'tag', 'creator', 'editor', 'group_title', 'format', 'city', 'venue')]
+    fields = [row.get(key, '') for key in (
+        'title', 'protocol_title', 'tag', 'creator', 'editor', 'group_title', 'format', 'city', 'venue',
+    )]
     fields.append(row['date'].strftime('%d.%m.%Y'))
     if publication:
         fields.append(publication[_status(row)])
@@ -442,15 +445,34 @@ def protocol_confirm(request):
     return redirect('panel:protocol_detail', pk=protocol.pk)
 
 
+def _protocol_data(pk):
+    protocol = get_object_or_404(Protocol.objects.select_related('created_by', 'tournament'), pk=pk)
+    divisions = saved_divisions(protocol)
+    ready = len(divisions) == 2 and all(group.players for group in divisions)
+    return protocol, divisions, ready
+
+
 @never_cache
 @staff_member_required(login_url='panel:login')
 @require_safe
 def protocol_detail(request, pk):
-    protocol = get_object_or_404(Protocol.objects.select_related('created_by', 'tournament'), pk=pk)
+    protocol, divisions, ready = _protocol_data(pk)
     return render(request, 'panel/protocol_detail.html', {
         **_panel_context(request.user, 'protocols'), 'title': str(protocol), 'protocol': protocol,
-        'creator': _display_name(protocol.created_by), 'divisions': saved_divisions(protocol),
+        'creator': _display_name(protocol.created_by), 'divisions': divisions, 'can_export': ready,
     })
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_safe
+def protocol_pdf(request, pk):
+    protocol, divisions, ready = _protocol_data(pk)
+    if not ready:
+        raise Http404('Нет результатов для формирования PDF.')
+    response = HttpResponse(results_pdf(protocol, divisions), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="FBKO-Protocol-{pk}.pdf"'
+    return response
 
 
 @never_cache
@@ -477,7 +499,6 @@ def tournament_create(request):
             return redirect('panel:results')
     return render(request, 'panel/tournament_create.html', {
         **_panel_context(request.user, 'results'), 'title': 'Создание турнира', 'form': form,
-        'has_protocols': form.fields['protocol'].queryset.exists(),
     })
 
 

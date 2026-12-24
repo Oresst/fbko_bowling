@@ -1,7 +1,7 @@
 <section id="results" class="standings">
     <h2>{{ item.tournament.title }}</h2>
-    <p>{{ item.tournament.starts_on|date:"j E Y" }} · {{ item.tournament.venue }} · {{ item.tournament.protocol.get_tournament_type_display }}</p>
-    {% include "core/results/divisions.html" with stage="results" %}
+    <p>{{ item.tournament.starts_on|date:"j E Y" }} · {{ item.tournament.venue }}{% if item.tournament.format_label %} · {{ item.tournament.format_label }}{% endif %}</p>
+    {% if divisions %}{% include "core/results/divisions.html" with stage="results" %}{% endif %}
     {% for table in tables %}
         <h3>{{ table.label }}</h3>
         <div class="standings-scroll" tabindex="0">
@@ -43,6 +43,6 @@
             </table>
         </div>
     {% empty %}
-        <p>Результаты доступны в протоколе турнира.</p>
+        {% if divisions %}<p>Результаты доступны в протоколе турнира.</p>{% endif %}
     {% endfor %}
 </section>

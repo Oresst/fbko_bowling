@@ -7,9 +7,14 @@
         <div class="import-review">
             <div class="panel-tools">
                 <h1>{{ title }}</h1>
-                {% if not protocol.tournament_id %}
-                    <a class="panel-action" href="{% url 'panel:tournament_create' %}?protocol={{ protocol.pk }}">Создать турнир</a>
-                {% endif %}
+                <div class="editor-actions">
+                    {% if can_export %}
+                        <a class="{% if protocol.tournament_id %}panel-action{% else %}secondary{% endif %}" href="{% url 'panel:protocol_pdf' protocol.pk %}" download>Сгенерировать PDF</a>
+                    {% endif %}
+                    {% if not protocol.tournament_id %}
+                        <a class="panel-action" href="{% url 'panel:tournament_create' %}?protocol={{ protocol.pk }}">Создать турнир</a>
+                    {% endif %}
+                </div>
             </div>
             <p>{{ protocol.get_tournament_type_display }} · {{ protocol.created_at|date:"j E Y, H:i" }} · {{ creator }}</p>
             <p>{% if protocol.tournament %}Турнир · {{ protocol.tournament.title }}{% else %}Протокол свободен для привязки к турниру.{% endif %}</p>

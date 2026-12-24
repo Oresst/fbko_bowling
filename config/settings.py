@@ -110,8 +110,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = '/static/'
-CSS_VERSION = '49'
-JS_VERSION = '13'
+CSS_VERSION = '50'
+JS_VERSION = '14'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 

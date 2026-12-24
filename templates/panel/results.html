@@ -9,16 +9,19 @@
     <tr data-status="{% if row.published %}published{% else %}draft{% endif %}">
         <th scope="row">
             {% if row.published %}
-                <a href="{{ row.url }}{% if row.has_table %}#results{% endif %}">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
+                <a href="{{ row.url }}{% if row.has_news %}#results{% endif %}">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
             {% else %}
                 {{ row.title }}
             {% endif %}
-            <small>{{ row.format }} · {{ row.city }}</small>
+            <small>{% if row.format %}{{ row.format }} · {% endif %}{{ row.city }}</small>
         </th>
         <td data-label="Дата">{{ row.date|date:"d.m.Y" }}{% if row.ends_on and row.ends_on != row.date %} – {{ row.ends_on|date:"d.m.Y" }}{% endif %}</td>
         <td data-label="Протокол">
-            <a href="{% url 'panel:protocol_detail' row.protocol_id %}">Таблицы</a> ·
-            <a href="{{ row.pdf_url }}" target="_blank" rel="noopener" aria-label="Открыть PDF «{{ row.title }}»">PDF {% include 'panel/icon.html' with icon='external' %}</a>
+            {% if row.protocol_id %}
+                <a href="{% url 'panel:protocol_detail' row.protocol_id %}">{{ row.protocol_title }}</a>
+            {% else %}
+                —
+            {% endif %}
         </td>
         <td data-label="Статус">
             <span class="status">{% if row.published %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span>

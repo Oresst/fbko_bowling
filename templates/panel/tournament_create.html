@@ -9,11 +9,7 @@
         <h1>{{ title }}</h1>
         <div class="editor-actions">
             <a class="secondary" href="{% url 'panel:results' %}">Отмена</a>
-            {% if has_protocols %}
-                <button type="submit" class="panel-action">Создать турнир</button>
-            {% else %}
-                <a class="panel-action" href="{% url 'panel:protocol_create' %}">Загрузить протокол</a>
-            {% endif %}
+            <button type="submit" class="panel-action">Создать турнир</button>
         </div>
     </div>
     {% if form.errors %}
@@ -23,20 +19,20 @@
             {% if form.pdf.value %}Выберите PDF заново.{% endif %}
         </div>
     {% endif %}
-    <fieldset class="editor-layout"{% if not has_protocols %} disabled{% endif %}>
+    <fieldset class="editor-layout">
         <section class="editor-card">
             <h2>Сведения о турнире</h2>
             <div class="field">
-                {% if has_protocols %}
-                    <label for="id_protocol">Протокол из Excel <i>*</i></label>
-                    <div class="panel-select">{{ form.protocol }}</div>
-                    <p class="hint">В списке только свободные протоколы. Выбранный протокол определяет формат турнира.</p>
-                    <a class="current-file" id="protocol-link" href="{% url 'panel:protocols' %}" data-detail="{% url 'panel:protocol_detail' 0 %}" target="_blank" rel="noopener">Посмотреть протоколы ↗</a>
-                {% else %}
-                    <strong>Нет свободных протоколов</strong>
-                    <p class="hint">Сначала загрузите Excel и подтвердите импорт. Затем нажмите «Создать турнир» в карточке протокола.</p>
-                {% endif %}
+                <label for="id_protocol">Протокол из Excel <small>Необязательно</small></label>
+                <div class="panel-select">{{ form.protocol }}</div>
                 {{ form.protocol.errors }}
+                <p class="hint">Выберите свободный протокол для таблиц и статистики спортсменов. Без него на сайте будет доступен только PDF.</p>
+                <a class="current-file" id="protocol-link" href="{% url 'panel:protocols' %}" data-detail="{% url 'panel:protocol_detail' 0 %}" target="_blank" rel="noopener">Посмотреть протоколы ↗</a>
+            </div>
+            <div class="field" id="manual-format">
+                <label for="id_manual_type">Формат <small>Без протокола из Excel</small></label>
+                <div class="panel-select">{{ form.manual_type }}</div>
+                {{ form.manual_type.errors }}
             </div>
             <div class="field">
                 <label for="id_title">Название <i>*</i></label>
@@ -48,7 +44,7 @@
         <section class="editor-card">
             <h2>Итоговый протокол</h2>
             <div class="field">
-                <label for="id_pdf">Протокол для сайта <i>*</i></label>
+                <label for="id_pdf">Протокол для сайта (PDF) <i>*</i></label>
                 <label class="cover-zone">
                     {% include 'panel/icon.html' with icon='documents' %}
                     <strong id="file-name">Выбрать файл</strong>

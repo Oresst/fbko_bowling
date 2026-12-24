@@ -210,18 +210,19 @@ class CompetitionForm(forms.ModelForm):
 class TournamentCreateForm(CompetitionForm):
     protocol = forms.ModelChoiceField(
         queryset=Protocol.objects.available().order_by('-created_at', '-pk'),
-        empty_label='Выберите свободный протокол',
+        required=False, empty_label='Без протокола из Excel',
         error_messages={'invalid_choice': 'Протокол отсутствует или уже привязан к другому турниру.'},
     )
     pdf = PDFField(max_length=255)
 
     class Meta(CompetitionForm.Meta):
         model = Tournament
-        fields = ['title', 'venue', 'starts_on', 'ends_on', 'protocol', 'pdf']
+        fields = ['title', 'venue', 'starts_on', 'ends_on', 'protocol', 'manual_type', 'pdf']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['protocol'].label_from_instance = self.protocol_label
+        self.fields['manual_type'].choices = [('', 'Не указан'), *TournamentType.choices]
 
     @staticmethod
     def protocol_label(protocol):
@@ -239,7 +240,8 @@ class TournamentCreateForm(CompetitionForm):
             with transaction.atomic():
                 season, _ = Year.objects.get_or_create(year=year, defaults=audit)
                 tournament = Tournament.create_with_protocol(
-                    protocol_id=data['protocol'].pk, year=season, title=data['title'], venue=data['venue'],
+                    protocol_id=data['protocol'].pk if data['protocol'] else None, manual_type=data['manual_type'],
+                    year=season, title=data['title'], venue=data['venue'],
                     starts_on=data['starts_on'], ends_on=data['ends_on'], pdf_object_key=key,
                     pdf_original_name=pdf.name, pdf_size=pdf.size, **audit,
                 )

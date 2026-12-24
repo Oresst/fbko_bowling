@@ -113,6 +113,35 @@ class ProtocolCreateTests(TestCase):
     def confirm(self, token, **decisions):
         return self.client.post(reverse('panel:protocol_confirm'), {'token': token, **decisions}, follow=True)
 
+    @patch('apps.core.storage._client')
+    def test_download_results_pdf_is_staff_only_and_does_not_store_a_copy(self, storage):
+        detail = self.confirm(self.preview().context['token'])
+        protocol = Protocol.objects.get()
+        url = reverse('panel:protocol_pdf', args=[protocol.pk])
+        self.assertContains(detail, f'href="{url}"')
+        self.assertContains(detail, 'Сгенерировать PDF')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertIn(f'attachment; filename="FBKO-Protocol-{protocol.pk}.pdf"', response['Content-Disposition'])
+        self.assertIn('no-store', response['Cache-Control'])
+        self.assertTrue(response.content.startswith(b'%PDF-'))
+        self.assertTrue(response.content.rstrip().endswith(b'%%EOF'))
+        self.assertEqual(response.content.count(b'/Type /Page\n'), 2)
+        self.assertNotIn(protocol.title.encode('utf-16-be'), response.content)
+        self.assertTrue(Protocol.objects.available().filter(pk=protocol.pk).exists())
+        storage.assert_not_called()
+        self.assertEqual(self.client.post(url).status_code, 405)
+        self.client.force_login(get_user_model().objects.create_user('reader'))
+        self.assertRedirects(self.client.get(url), f'/panel/login/?next={url}', fetch_redirect_response=False)
+
+    def test_no_pdf_for_empty_protocol(self):
+        protocol = Protocol.objects.create(created_by=self.staff, tournament_type=TournamentType.SINGLES)
+        for code in ('men', 'women'):
+            Division.objects.create(protocol=protocol, div=code)
+        self.assertNotContains(self.client.get(reverse('panel:protocol_detail', args=[protocol.pk])), 'Сгенерировать PDF')
+        self.assertEqual(self.client.get(reverse('panel:protocol_pdf', args=[protocol.pk])).status_code, 404)
+
     def test_preview_confirm_and_repeated_post(self):
         page = self.preview()
         self.assertContains(page, 'Новые спортсмены (5)')

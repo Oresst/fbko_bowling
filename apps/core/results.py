@@ -14,19 +14,24 @@ def result_articles(*, include_drafts=False):
     if not include_drafts:
         events = events.filter(is_published=True)
     for event in events:
+        protocol = getattr(event, 'protocol', None)
         article = getattr(event, 'news', None)
         published = article and article.is_published
         yield {
-            'id': event.pk, 'protocol_id': event.protocol.pk, 'published': event.is_published, 'ends_on': event.ends_on,
+            'id': event.pk, 'protocol_id': protocol.pk if protocol else None,
+            'published': event.is_published, 'ends_on': event.ends_on,
+            'protocol_title': str(protocol) if include_drafts and protocol else None,
             'slug': f'tournament-{event.pk}', 'title': event.title, 'date': event.starts_on,
-            'city': event.venue, 'format': event.protocol.get_tournament_type_display(),
-            'pdf_url': event.pdf_url, 'has_table': bool(published),
+            'city': event.venue, 'format': event.format_label,
+            'pdf_url': event.pdf_url, 'has_news': bool(published),
             'url': reverse('core:article', args=[article.pk]) if published else event.pdf_url,
         }
 
 
 def tournament_results(tournament, division):
     """Таблицы связанного протокола по реальным составам и результатам."""
+    if not hasattr(tournament, 'protocol'):
+        return {}
     if division not in DIVISIONS:
         division = DivisionCode.MEN
     group = tournament.protocol.divisions.get(div=division)

@@ -22,6 +22,7 @@ urlpatterns = [
     path('protocols/create/', views.protocol_create, name='protocol_create'),
     path('protocols/confirm/', views.protocol_confirm, name='protocol_confirm'),
     path('protocols/<int:pk>/', views.protocol_detail, name='protocol_detail'),
+    path('protocols/<int:pk>/pdf/', views.protocol_pdf, name='protocol_pdf'),
     path('results/create/', views.tournament_create, name='tournament_create'),
     path('results/<int:pk>/publication/', views.tournament_publication, name='tournament_publication'),
     path('news/create/', views.news_editor, name='news_create'),

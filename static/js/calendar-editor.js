@@ -11,6 +11,8 @@
         const listUrl = protocolLink.href;
         const protocol = form.elements.protocol;
         function updateProtocol() {
+            form.querySelector('#manual-format').hidden = Boolean(protocol.value);
+            form.elements.manual_type.disabled = Boolean(protocol.value);
             protocolLink.href = protocol.value
                 ? protocolLink.dataset.detail.replace('/0/', '/' + protocol.value + '/') : listUrl;
             protocolLink.textContent = protocol.value ? 'Открыть выбранный протокол ↗' : 'Посмотреть протоколы ↗';

@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.core.models import (
@@ -80,25 +80,69 @@ class TournamentCreateTests(TestCase):
         self.assertFalse(Calendar.objects.exists())
         self.assertFalse(Protocol.objects.available().exists())
         self.assertNotContains(self.client.get(detail), link)
-        self.assertContains(self.client.get(self.create), 'Нет свободных протоколов')
+        self.assertContains(self.client.get(self.create), 'Без протокола из Excel')
         self.assertNotContains(self.client.get(self.create), self.protocol.title)
         self.assertContains(self.client.get(reverse('panel:news_create')), item.title)
         self.assertNotContains(self.client.get('/results/'), item.title)
         draft = self.client.get(self.results, {'status': 'draft', 'year': 2029})
         self.assertContains(draft, item.title)
-        self.assertContains(draft, detail)
-        self.assertContains(draft, item.pdf_url)
+        self.assertContains(
+            draft, f'<td data-label="Протокол"><a href="{detail}">{self.protocol.title}</a></td>', html=True,
+        )
+        self.assertNotContains(draft, item.pdf_url)
+        self.assertContains(self.client.get(self.results, {'q': self.protocol.title}), item.title)
+        self.assertContains(self.client.get(self.publication), item.pdf_url)
         self.assertContains(draft, self.publication)
         duplicate = self.client.post(self.create, self.data | {'pdf': pdf()})
         self.assertIn('protocol', duplicate.context['form'].errors)
         self.assertEqual(Tournament.objects.count(), 1)
         self.storage.put_object.assert_called_once()
 
+    def test_pdf_only_publication_and_news_without_tables(self):
+        self.protocol.delete()
+        page = self.client.get(self.create)
+        self.assertNotContains(page, 'fieldset class="editor-layout" disabled')
+        self.assertContains(page, 'Без протокола из Excel')
+        item = self.create_draft(protocol='', manual_type=TournamentType.DOUBLES)
+        self.assertFalse(Protocol.objects.exists())
+        self.assertEqual(item.format_label, 'Пары')
+        self.assertContains(self.client.get(self.results), '<td data-label="Протокол">—</td>', html=True)
+        self.assertNotContains(self.client.get('/results/'), item.title)
+        self.change_publication('publish')
+        visitor = Client()
+        with self.assertNumQueries(1):
+            page = visitor.get('/results/')
+        self.assertContains(page, 'Пары')
+        self.assertContains(page, item.pdf_url, count=3)
+        self.change_publication('unpublish')
+        audit = {'created_by': self.staff, 'updated_by': self.staff}
+        article = News.objects.create(
+            title='Итоги турнира', tournament=item, category=Category.objects.create(name='Итоги', **audit),
+            cover_template=CoverTemplate.objects.create(name='Кубок', object_key='cup.svg', **audit), **audit,
+        )
+        article.publish(self.staff)
+        path = reverse('core:article', args=[article.pk])
+        self.assertContains(visitor.get('/results/'), path + '?from=results#results')
+        detail = visitor.get(path)
+        self.assertContains(detail, item.pdf_url, count=2)
+        self.assertContains(detail, 'Пары')
+        self.assertNotContains(detail, 'division-links')
+        self.assertNotContains(detail, '<table')
+        self.assertContains(self.client.get('/statistics/'), 'Статистика спортсменов пока не опубликована')
+
+    def test_pdf_remains_required_without_excel(self):
+        data = {key: value for key, value in self.data.items() if key != 'protocol'}
+        self.assertEqual(list(self.client.post(self.create, data).context['form'].errors), ['pdf'])
+        self.storage.put_object.assert_not_called()
+        self.assertRedirects(self.client.post(self.create, data | {'pdf': pdf()}), self.results)
+        self.assertEqual(Tournament.objects.get().format_label, '')
+        self.assertTrue(Protocol.objects.available().exists())
+
     def test_validation_precedes_upload(self):
         for changes in [
             {'title': ''}, {'venue': ' '}, {'starts_on': ''}, {'ends_on': '2029-02-28'},
             {'pdf': None}, {'pdf': SimpleUploadedFile('bad.pdf', b'pdf')},
-            {'pdf': SimpleUploadedFile('bad.txt', b'%PDF-1.7')}, {'protocol': ''}, {'protocol': 99999},
+            {'pdf': SimpleUploadedFile('bad.txt', b'%PDF-1.7')}, {'protocol': 99999},
         ]:
             with self.subTest(changes=changes):
                 data = self.data | {'pdf': pdf()} | changes
