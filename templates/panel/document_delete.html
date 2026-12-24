@@ -1,0 +1,54 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<div class="editor delete-editor">
+    <a class="editor-back" href="{% url 'panel:documents' %}">← Все документы</a>
+    <div class="panel-tools"><h1>{{ title }}</h1></div>
+    {% if error %}<p class="editor-alert" role="alert">{{ error }}</p>{% endif %}
+    <form class="editor-card" method="post">
+        {% csrf_token %}
+        <div class="field">
+            <h2>{{ item.title }}</h2>
+            <p class="hint">{{ item.get_document_type_display }} · {{ item.year }}</p>
+            <a class="current-file" href="{{ item.url }}" target="_blank" rel="noopener">{{ item.original_name }} · {{ item.size|filesizeformat }} ↗</a>
+            <p><strong>Документ и PDF-файл будут удалены навсегда.</strong> Прямая ссылка на файл перестанет работать.</p>
+        </div>
+        {% if news %}
+            <div>
+                <strong>Документ исчезнет из этих новостей</strong>
+                <ul>
+                    {% for article in news %}
+                        <li>
+                            <a href="{% url 'core:article' article.pk %}" target="_blank" rel="noopener">{{ article.title }}</a>
+                            <small>{{ article.date|date:"d.m.Y" }}{% if not article.is_published %} · Не опубликована{% endif %}</small>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+        {% if events %}
+            <div>
+                <strong>У этих турниров в календаре исчезнет ссылка на регламент</strong>
+                <ul>
+                    {% for event in events %}
+                        <li>
+                            <a href="{% url 'panel:calendar_edit' event.pk %}" target="_blank" rel="noopener">{{ event.title }}</a>
+                            <small>{{ event.starts_on|date:"d.m.Y" }}{% if event.ends_on != event.starts_on %} – {{ event.ends_on|date:"d.m.Y" }}{% endif %}</small>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+        {% if news or events %}
+            <p class="hint">Сами новости и турниры сохранятся. Протоколы и результаты останутся без изменений.</p>
+        {% else %}
+            <p class="hint">Документ не прикреплён к новостям или турнирам в календаре.</p>
+        {% endif %}
+        <div class="editor-actions">
+            <a class="secondary" href="{% url 'panel:documents' %}">Отмена</a>
+            <button type="submit" class="panel-action" name="confirm" value="{{ confirmation }}">Удалить навсегда</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

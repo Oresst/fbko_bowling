@@ -5,13 +5,18 @@ from django.utils import timezone
 from .models import Document, DocumentType
 
 
+GROUPS = {DocumentType.REGULATION: 'rules', DocumentType.FEDERATION: 'general', DocumentType.NEWS: 'news'}
+
+
+def catalog_entry(doc):
+    return {
+        'id': doc.pk, 'title': doc.title, 'group': GROUPS[doc.document_type], 'url': doc.url,
+        'size': doc.size, 'year': doc.year.year, 'date': timezone.localdate(doc.created_at),
+    }
+
+
 def catalog(*, include_news=False):
-    groups = {DocumentType.REGULATION: 'rules', DocumentType.FEDERATION: 'general'}
-    if include_news:
-        groups[DocumentType.NEWS] = 'news'
-    files = Document.objects.filter(document_type__in=groups).select_related('year').order_by('-created_at')
-    return [
-        {'id': doc.pk, 'title': doc.title, 'group': groups[doc.document_type], 'url': doc.url,
-         'size': doc.size, 'year': doc.year.year, 'date': timezone.localdate(doc.created_at)}
-        for doc in files
-    ]
+    files = Document.objects.select_related('year').order_by('-created_at')
+    if not include_news:
+        files = files.exclude(document_type=DocumentType.NEWS)
+    return [catalog_entry(doc) for doc in files]

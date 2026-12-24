@@ -350,13 +350,16 @@ main {
         width: max(20%, 185px);
     }
 
-    .news-panel .panel-list :is(th, td) {
+    :is(.news-panel, .documents-panel) .panel-list :is(th, td) {
         padding-inline: clamp(8px, 2.4vw - 12px, 18px);
     }
 
     .news-panel .panel-list thead th:first-child { width: min(25%, 32vw - 100px); }
     .news-panel .panel-list .news-date { width: clamp(98px, 10vw, 118px); }
     .news-panel .panel-list table[aria-labelledby] th:last-child { width: clamp(170px, 15vw, 195px); }
+    .documents-panel .panel-list thead th:first-child { width: 28%; }
+    .documents-panel .panel-list .document-year { width: clamp(60px, 7vw, 90px); }
+    .documents-panel .panel-list table[aria-labelledby] th:last-child { width: clamp(145px, 16vw, 175px); }
 }
 
 .panel-list tbody :is(th, td) {
@@ -396,10 +399,10 @@ main {
     font-size: 14px;
 }
 
-.news-actions { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; }
-.editor .news-actions { justify-content: space-between; }
-.news-actions .delete-link { color: var(--muted); font: bold 14px/1.5 Arial, sans-serif; }
-.panel-list .edit-link:hover, .news-actions .delete-link:hover { text-decoration: underline; color: var(--label); }
+.record-actions { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; }
+.editor .record-actions { justify-content: space-between; }
+.record-actions .delete-link { color: var(--muted); font: bold 14px/1.5 Arial, sans-serif; }
+.panel-list .edit-link:hover, .record-actions .delete-link:hover { text-decoration: underline; color: var(--label); }
 
 .panel-list a svg {
     display: inline-block;

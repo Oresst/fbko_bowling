@@ -4,7 +4,10 @@
 {% block main %}
 <form class="editor document-editor" method="post" enctype="multipart/form-data">
     {% csrf_token %}
-    <a class="editor-back" href="{% url 'panel:documents' %}">← Все документы</a>
+    <div class="record-actions">
+        <a class="editor-back" href="{% url 'panel:documents' %}">← Все документы</a>
+        {% if item %}<a class="delete-link" href="{% url 'panel:document_delete' item.pk %}">Удалить документ</a>{% endif %}
+    </div>
     <div class="panel-tools">
         <h1>{{ title }}</h1>
         <div class="editor-actions">

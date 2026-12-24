@@ -22,7 +22,7 @@ from minio.error import MinioException
 from urllib3.exceptions import HTTPError
 
 from apps.core import content
-from apps.core.documents import catalog
+from apps.core.documents import catalog_entry
 from apps.core.results import demo_results, result_articles
 from apps.core.models import Calendar, Document, DocumentType, News, NewsDocument, Protocol, Technical, Tournament, Year
 from apps.core.news import news_blocks
@@ -67,7 +67,18 @@ def _news():
 
 def _documents():
     labels = {**content.DOCUMENT_TABS, 'news': DocumentType.NEWS.label}
-    return [{**doc, 'group_title': labels[doc['group']]} for doc in catalog(include_news=True)]
+    documents = Document.objects.select_related('year', 'created_by', 'updated_by').only(
+        'title', 'document_type', 'object_key', 'size', 'created_at', 'year__year',
+        'created_by__first_name', 'created_by__last_name', 'created_by__username',
+        'updated_by__first_name', 'updated_by__last_name', 'updated_by__username',
+    ).order_by('-created_at', '-pk')
+    rows = []
+    for doc in documents:
+        row = catalog_entry(doc)
+        row.update(group_title=labels[row['group']], creator=_display_name(doc.created_by),
+                   editor=_display_name(doc.updated_by))
+        rows.append(row)
+    return rows
 
 
 def _calendar():
@@ -306,6 +317,32 @@ def document_editor(request, pk=None):
     return render(request, 'panel/document_create.html', {
         **_panel_context(request.user, 'documents'), 'form': form, 'item': instance,
         'title': 'Редактирование документа' if instance else 'Создание документа', 'current': current,
+    })
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+@transaction.atomic
+def document_delete(request, pk):
+    submitted = request.method == 'POST'
+    item = get_object_or_404(Document.objects.select_for_update() if submitted else Document, pk=pk)
+    news = list(item.news.only('title', 'created_at', 'is_published', 'published_at', 'updated_at')
+                .order_by(Coalesce('published_at', 'created_at').desc(), '-pk'))
+    events = list(item.events.only('title', 'starts_on', 'ends_on', 'updated_at').order_by('-starts_on', '-pk'))
+    state = (item.pk, item.updated_at, item.object_key, [(row.pk, row.updated_at) for row in news],
+             [(row.pk, row.updated_at) for row in events])
+    confirmation = Signer(salt='panel.document_delete').signature(str(state))
+    error = None
+    if submitted:
+        if request.POST.get('confirm') == confirmation:
+            item.delete()
+            messages.success(request, f'Документ «{item.title}» удалён.')
+            return redirect('panel:documents')
+        error = 'Документ или его связи изменились. Проверьте список и подтвердите удаление заново.'
+    return render(request, 'panel/document_delete.html', {
+        **_panel_context(request.user, 'documents'), 'title': 'Удаление документа', 'item': item,
+        'news': news, 'events': events, 'confirmation': confirmation, 'error': error,
     })
 
 

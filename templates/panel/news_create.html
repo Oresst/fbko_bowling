@@ -5,7 +5,7 @@
 <form class="editor" method="post" enctype="multipart/form-data" data-preview="{% url 'panel:news_preview' %}"
       {% if item.is_published %}data-published data-tournament="{{ item.tournament_id|default:'' }}"{% endif %}>
     {% csrf_token %}
-    <div class="news-actions">
+    <div class="record-actions">
         <a class="editor-back" href="{% url 'panel:news' %}">← Все новости</a>
         {% if item %}<a class="delete-link" href="{% url 'panel:news_delete' item.pk %}">Удалить новость</a>{% endif %}
     </div>
