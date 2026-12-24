@@ -1,4 +1,4 @@
-"""Создание новостей, событий и подготовка вложений для MinIO."""
+"""Формы панели управления и подготовка вложений для MinIO."""
 
 from contextlib import ExitStack
 from io import BytesIO
@@ -60,6 +60,25 @@ def save_document(file, kind, season, audit, cleanup):
         **audit, year=season, title=Path(file.name).stem, document_type=kind,
         object_key=key, original_name=file.name, size=file.size,
     )
+
+
+class YearCreateForm(forms.Form):
+    year = forms.RegexField(
+        regex=r'^[1-9][0-9]{3}$', label='Год сезона',
+        widget=forms.TextInput(attrs={
+            'inputmode': 'numeric', 'maxlength': 4, 'autofocus': True, 'autocomplete': 'off',
+            'aria-describedby': 'year-hint',
+        }),
+        error_messages={'required': 'Укажите год.', 'invalid': 'Введите год из четырёх цифр.'},
+    )
+
+    def clean_year(self):
+        return int(self.cleaned_data['year'])
+
+    def save(self, user):
+        return Year.objects.get_or_create(
+            year=self.cleaned_data['year'], defaults={'created_by': user, 'updated_by': user},
+        )
 
 
 class CalendarCreateForm(forms.ModelForm):

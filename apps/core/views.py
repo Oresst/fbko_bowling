@@ -27,8 +27,10 @@ def _can_view_drafts(user):
 
 def _visible_news(user):
     items = News.objects.all()
+
     if not _can_view_drafts(user):
         items = items.filter(is_published=True)
+
     return items.annotate(display_date=Coalesce('published_at', 'created_at'))
 
 
@@ -57,12 +59,15 @@ def _events(period, today):
 def home(request):
     categories = {'all': 'Все', 'tournaments': 'Турниры'}
     category = request.GET.get('category')
+
     news = _visible_news(request.user)
     if category == 'tournaments':
         news = news.filter(tournament__isnull=False)
     else:
         category = 'all'
+
     news = list(_news_cards(news)[:5])
+
     return _render_news(request, 'core/home.html', {
         'categories': categories,
         'category': category,

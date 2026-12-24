@@ -166,4 +166,6 @@
 .calendar-editor .event-dates + .hint { margin-top: -10px; }
 .calendar-editor .cover-zone svg { width: 36px; height: 36px; stroke: currentColor; fill: none; stroke-width: 1.5; }
 .calendar-editor .cover-zone { grid-template-columns: minmax(0, 1fr); text-align: center; }
-.calendar-editor .editor-actions a { display: inline-flex; align-items: center; justify-content: center; }
+.editor-actions a { display: inline-flex; align-items: center; justify-content: center; }
+.year-editor { max-width: 520px; }
+.year-editor .editor-actions { justify-content: flex-end; margin-top: 0; }

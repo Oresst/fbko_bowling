@@ -1,5 +1,4 @@
 import logging
-from collections import Counter
 from itertools import groupby
 
 from django.contrib import messages
@@ -9,9 +8,11 @@ from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models.functions import Coalesce
+from django.db.models import Count, F
+from django.db.models.functions import Coalesce, ExtractYear
 from django.http import HttpResponseBadRequest, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from minio.error import MinioException
@@ -20,11 +21,11 @@ from urllib3.exceptions import HTTPError
 from apps.core import content
 from apps.core.documents import catalog
 from apps.core.results import demo_results, result_articles
-from apps.core.models import Calendar, News
+from apps.core.models import Calendar, Document, News, Protocol, Tournament, Year
 from apps.core.news import news_blocks
 
 from . import data
-from .forms import CalendarCreateForm, CategoryCreateForm, NewsCreateForm
+from .forms import CalendarCreateForm, CategoryCreateForm, NewsCreateForm, YearCreateForm
 
 logger = logging.getLogger(__name__)
 
@@ -81,17 +82,25 @@ def _protocols():
     ]
 
 
+def _year_counts(records, season):
+    return dict(records.order_by().values(season_number=season).annotate(total=Count('pk'))
+                .values_list('season_number', 'total'))
+
+
 def _years():
+    years = list(Year.objects.values_list('year', flat=True))
+    if not years:
+        return []
     counts = {
-        key: Counter(row['date'].year for row in records)
-        for key, records in (
-            ('news', _news()), ('documents', _documents()), ('calendar', _calendar()),
-            ('protocols', _protocols()), ('results', result_articles()),
-        )
+        'news': _year_counts(News.objects.all(), ExtractYear(Coalesce('published_at', 'created_at'))),
+        'documents': _year_counts(Document.objects.all(), F('year__year')),
+        'calendar': _year_counts(Calendar.objects.all(), F('year__year')),
+        'protocols': _year_counts(Protocol.objects.all(), ExtractYear('created_at')),
+        'results': _year_counts(Tournament.objects.filter(is_published=True), F('year__year')),
     }
     return [
-        {'year': year, **{key: count[year] for key, count in counts.items()}}
-        for year in sorted(set(data.YEARS).union(*counts.values()), reverse=True)
+        {'year': year, 'current': year == years[0], **{key: count.get(year, 0) for key, count in counts.items()}}
+        for year in years
     ]
 
 
@@ -201,6 +210,26 @@ def backups(request):
     context = _panel_context(request.user, 'backups')
     context.update(_list_context('backups', data.BACKUPS, request.GET))
     return render(request, 'panel/backups.html', context)
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+def year_create(request):
+    current = Year.current()
+    initial = timezone.localdate().year
+    if current and current.year >= initial:
+        initial = current.year + 1 if current.year < 9999 else None
+    form = YearCreateForm(request.POST if request.method == 'POST' else None, initial={'year': initial})
+    if request.method == 'POST' and form.is_valid():
+        season, created = form.save(request.user)
+        if created:
+            messages.success(request, f'Добавлен {season.year} год.')
+            return redirect('panel:years')
+        form.add_error('year', f'{season.year} год уже есть в списке.')
+    return render(request, 'panel/year_create.html', {
+        **_panel_context(request.user, 'years'), 'title': 'Создание года', 'form': form, 'current': current,
+    })
 
 
 @never_cache

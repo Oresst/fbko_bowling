@@ -1,11 +1,14 @@
 {% extends "panel/base.html" %}
+{% block actions %}
+    <a class="panel-action" href="{% url 'panel:year_create' %}"><span aria-hidden="true">＋</span> Создать год</a>
+{% endblock %}
 {% block columns %}
     <th scope="col">Год</th>
     {% for label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
 {% endblock %}
 {% block row %}
     <tr>
-        <th scope="row">{{ row.year }}</th>
+        <th scope="row">{{ row.year }}{% if row.current %}<small>Текущий сезон</small>{% endif %}</th>
         <td data-label="Новости">{{ row.news }}</td>
         <td data-label="Документы">{{ row.documents }}</td>
         <td data-label="Календарь">{{ row.calendar }}</td>

@@ -3,8 +3,10 @@ from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core import content
+from apps.core.models import Year
 from apps.core.testing import NewsFixture
 
 from . import data, views
@@ -34,7 +36,8 @@ class PanelTests(NewsFixture):
                 self.assertContains(response, 'method="post" action="/panel/logout/"', count=1)
                 with self.assertLogs('django.request', level='WARNING'):
                     self.assertEqual(self.client.post(url).status_code, 405)
-                self.assertEqual(self.client.get(url + 'create/').status_code, 200 if key in ('news', 'calendar') else 404)
+                expected = 200 if key in ('news', 'calendar', 'years') else 404
+                self.assertEqual(self.client.get(url + 'create/').status_code, expected)
 
     def test_panel_lists_use_site_records(self):
         news = views._news()
@@ -87,6 +90,8 @@ class PanelTests(NewsFixture):
             self.assertContains(page, 'Не опубликована', count=1)
             self.assertContains(page, draft.summary)
             self.assertIn('no-store', page['Cache-Control'])
+        for year in (2025, 2026):
+            Year.objects.create(year=year, **self.audit)
         years = self.client.get('/panel/years/').context['rows']
         self.assertEqual(sum(row['news'] for row in years), response.context['page_obj'].paginator.count)
 
@@ -138,11 +143,7 @@ class PanelTests(NewsFixture):
         self.assertNotContains(filtered, 'id="month-2025-12"')
         self.assertNotContains(self.client.get('/panel/years/'), 'id="month-')
 
-    def test_year_counts_and_resource_examples(self):
-        rows = self.client.get('/panel/years/').context['rows']
-        self.assertEqual([row['year'] for row in rows], list(data.YEARS))
-        self.assertEqual(sum(row['protocols'] for row in rows), len(data.PROTOCOLS))
-        self.assertEqual(sum(row['calendar'] for row in rows), 0)
+    def test_resource_examples(self):
         response = self.client.get('/panel/technical/')
         self.assertContains(response, 'Демонстрационные показатели')
         self.assertContains(response, '<meter ', count=3)
@@ -150,6 +151,50 @@ class PanelTests(NewsFixture):
     def test_staff_footer_and_login_redirect(self):
         self.assertContains(self.client.get('/'), 'href="/panel/">Панель управления</a>')
         self.assertRedirects(self.client.get('/panel/login/'), '/panel/news/')
+
+
+class YearCreateTests(NewsFixture):
+    def setUp(self):
+        self.client.force_login(self.editor)
+        self.url = reverse('panel:year_create')
+        self.index = reverse('panel:years')
+
+    def test_only_saved_seasons_and_actual_counts(self):
+        empty = self.client.get(self.index)
+        self.assertContains(empty, self.url)
+        self.assertEqual(empty.context['rows'], [])
+        self.assertEqual(self.client.get(self.url).context['form']['year'].value(), timezone.localdate().year)
+        self.assertRedirects(self.client.post(self.url, {'year': '2026'}), self.index)
+        season = Year.objects.get()
+        self.assertEqual(season.created_by, self.editor)
+        self.assertEqual(season.updated_by, self.editor)
+        page = self.client.get(self.index)
+        self.assertContains(page, 'Текущий сезон', count=1)
+        self.assertEqual(page.context['rows'], [
+            {'year': 2026, 'current': True, 'news': 17, 'documents': 0, 'calendar': 0, 'protocols': 0, 'results': 0},
+        ])
+
+    def test_duplicate_invalid_year_and_staff_required(self):
+        Year.objects.create(year=2027, **self.audit)
+        for value in ['', '0000', '26', '20x7', '20270', '2027']:
+            with self.subTest(value=value):
+                page = self.client.post(self.url, {'year': value})
+                self.assertIn('year', page.context['form'].errors)
+        self.client.force_login(User.objects.create_user('reader'))
+        for page in [self.client.get(self.url), self.client.post(self.url, {'year': '2030'})]:
+            self.assertRedirects(page, f'/panel/login/?next={self.url}', fetch_redirect_response=False)
+        self.assertEqual(Year.objects.count(), 1)
+
+    def test_latest_year_is_current_and_pagination(self):
+        Year.objects.bulk_create([Year(year=y, **self.audit) for y in range(2011, 2027)])
+        self.assertRedirects(self.client.post(self.url, {'year': 2001}), self.index)
+        first = self.client.get(self.index)
+        self.assertEqual(len(first.context['rows']), 15)
+        self.assertEqual(first.context['rows'][0]['year'], 2026)
+        self.assertContains(first, 'Текущий сезон', count=1)
+        second = self.client.get(self.index, {'page': 2})
+        self.assertEqual([row['year'] for row in second.context['rows']], [2011, 2001])
+        self.assertNotContains(second, 'Текущий сезон')
 
 
 class BackupTests(TestCase):

@@ -2,8 +2,6 @@
 
 from datetime import date, timedelta
 
-YEARS = (2027, 2026, 2025, 2024)
-
 # Вымышленные записи за 30 дней. Файлов на диске нет.
 BACKUPS = []
 for offset in range(30):

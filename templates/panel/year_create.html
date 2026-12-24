@@ -1,0 +1,25 @@
+{% extends "panel/base.html" %}
+{% load assets %}
+{% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% endblock %}
+{% block main %}
+<div class="editor year-editor">
+    <a class="editor-back" href="{% url 'panel:years' %}">← Все годы</a>
+    <div class="panel-tools"><h1>Создание года</h1></div>
+    <form class="editor-card" method="post">
+        {% csrf_token %}
+        <div class="field">
+            <label for="id_year">Год сезона <i>*</i></label>
+            {{ form.year }}
+            {{ form.year.errors }}
+            <p class="hint" id="year-hint">
+                {% if current %}Текущий сезон — {{ current.year }}. Если добавить более поздний год, он станет текущим.
+                {% else %}Первый добавленный год станет текущим сезоном.{% endif %}
+            </p>
+        </div>
+        <div class="editor-actions">
+            <a class="secondary" href="{% url 'panel:years' %}">Отмена</a>
+            <button type="submit" class="panel-action">Создать год</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
