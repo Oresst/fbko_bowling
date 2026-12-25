@@ -30,6 +30,12 @@
                 {{ form.title }}{{ form.title.errors }}
             </div>
             <div class="field">
+                <label for="id_kind">Тип турнира <i>*</i></label>
+                <div class="panel-select">{{ form.kind }}</div>
+                {{ form.kind.errors }}
+                <p class="hint">Тип определяет цвет всех дней турнира в календаре. Даты могут пересекаться.</p>
+            </div>
+            <div class="field">
                 <label for="id_tournament_type">Формат <i>*</i></label>
                 <div class="panel-select">{{ form.tournament_type }}</div>
                 {{ form.tournament_type.errors }}

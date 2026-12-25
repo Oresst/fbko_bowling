@@ -92,7 +92,7 @@ def _documents():
 def _calendar():
     return [
         {'id': event.pk, 'date': event.starts_on, 'ends_on': event.ends_on,
-         'title': event.title, 'venue': event.venue,
+         'title': event.title, 'venue': event.venue, 'kind': event.get_kind_display(),
          'format': event.get_tournament_type_display(), 'regulation': event.regulation}
         for event in Calendar.objects.select_related('regulation').order_by('-starts_on', '-pk')
     ]
@@ -160,7 +160,7 @@ def _status(row):
 
 def _matches_search(row, publication, words):
     fields = [row.get(key, '') for key in (
-        'title', 'protocol_title', 'tag', 'creator', 'editor', 'group_title', 'format', 'city', 'venue',
+        'title', 'protocol_title', 'tag', 'creator', 'editor', 'group_title', 'format', 'kind', 'city', 'venue',
     )]
     fields.append(row['date'].strftime('%d.%m.%Y'))
     if publication:

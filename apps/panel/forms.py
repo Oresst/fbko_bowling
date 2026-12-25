@@ -17,7 +17,8 @@ from python_calamine import CalamineError, CalamineWorkbook, PasswordError, Shee
 from apps.core import storage
 from apps.core.protocol_import import IMPORT_FORMATS
 from apps.core.models import (
-    Calendar, Category, CoverTemplate, Document, DocumentType, Holiday, News, Photo, Protocol, Tournament, TournamentType, Year,
+    Calendar, CalendarKind, Category, CoverTemplate, Document, DocumentType, Holiday, News, Photo, Protocol, Tournament,
+    TournamentType, Year,
 )
 
 
@@ -310,10 +311,11 @@ class CalendarForm(CompetitionForm):
 
     class Meta(CompetitionForm.Meta):
         model = Calendar
-        fields = ['title', 'tournament_type', 'venue', 'starts_on', 'ends_on', 'regulation']
+        fields = ['title', 'kind', 'tournament_type', 'venue', 'starts_on', 'ends_on', 'regulation']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['kind'].choices = [('', 'Выберите тип турнира'), *CalendarKind.choices]
         self.fields['tournament_type'].choices = [('', 'Выберите формат'), *TournamentType.choices]
         regulation = self.fields['regulation']
         regulation.empty_label = 'Без регламента'

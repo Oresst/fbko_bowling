@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.core.models import Calendar, Document, DocumentType, Tournament, TournamentType, Year
+from apps.core.models import Calendar, CalendarKind, Document, DocumentType, Tournament, TournamentType, Year
 
 
 def pdf():
@@ -20,7 +20,7 @@ class CalendarCreateTests(TestCase):
         cls.url = reverse('panel:calendar_create')
         cls.data = {
             'title': 'Кубок города', 'starts_on': '2029-03-01',
-            'tournament_type': TournamentType.DOUBLES, 'venue': 'Калуга, Клуб',
+            'kind': CalendarKind.FBKO, 'tournament_type': TournamentType.DOUBLES, 'venue': 'Калуга, Клуб',
         }
 
     def setUp(self):
@@ -36,10 +36,12 @@ class CalendarCreateTests(TestCase):
         self.assertContains(self.client.get('/panel/calendar/'), self.url)
         page = self.client.get(self.url)
         self.assertContains(page, 'Файл сохранится в разделе «Документы» на вкладке «Регламенты».')
-        for label in TournamentType.labels:
+        for label in TournamentType.labels + CalendarKind.labels:
             self.assertContains(page, label)
         self.assertRedirects(self.client.post(self.url, self.data), '/panel/calendar/')
         event = Calendar.objects.get()
+        self.assertEqual(event.kind, CalendarKind.FBKO)
+        self.assertEqual(event.tournament_type, TournamentType.DOUBLES)
         self.assertEqual(event.year.year, 2029)
         self.assertEqual(event.starts_on, event.ends_on)
         self.assertEqual(event.created_by, self.staff)
@@ -53,6 +55,18 @@ class CalendarCreateTests(TestCase):
                 self.assertContains(response, event.venue)
         years = self.client.get('/panel/years/').context['rows']
         self.assertEqual(next(row['calendar'] for row in years if row['year'] == 2029), 1)
+
+    def test_edit_and_search_kind_separately_from_format(self):
+        self.client.post(self.url, self.data)
+        event = Calendar.objects.get()
+        url = reverse('panel:calendar_edit', args=[event.pk])
+        self.assertContains(self.client.get(url), 'value="fbko" selected')
+        self.assertRedirects(self.client.post(url, self.data | {'kind': CalendarKind.NATIONAL}), '/panel/calendar/')
+        event.refresh_from_db()
+        self.assertEqual(event.kind, CalendarKind.NATIONAL)
+        self.assertEqual(event.tournament_type, TournamentType.DOUBLES)
+        self.assertContains(self.client.get('/panel/calendar/', {'q': 'ЧР пары'}), event.title)
+        self.assertNotContains(self.client.get('/panel/calendar/', {'q': 'ФБКО'}), event.title)
 
     @patch('apps.core.storage._client')
     def test_new_and_existing_regulation(self, client):
@@ -82,6 +96,7 @@ class CalendarCreateTests(TestCase):
     def test_validate_before_saving(self, client):
         for fields in [
             {'ends_on': '2029-02-28'}, {'starts_on': ''}, {'tournament_type': 'unknown'},
+            {'kind': ''}, {'kind': 'unknown'},
             {'venue': ' '}, {'regulation_file': SimpleUploadedFile('bad.pdf', b'bad')},
         ]:
             with self.subTest(fields=fields):

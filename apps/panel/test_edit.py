@@ -191,7 +191,8 @@ class EditTests(TestCase):
 
     @patch('apps.core.storage._client')
     def test_calendar_changes_year_and_regulation(self, client):
-        data = {'title': 'Кубок 2028', 'starts_on': '2028-03-15', 'venue': 'Обнинск', 'tournament_type': 'doubles'}
+        data = {'title': 'Кубок 2028', 'starts_on': '2028-03-15', 'venue': 'Обнинск',
+                'tournament_type': 'doubles', 'kind': 'fbko'}
         self.assertRedirects(self.client.post(self.event_url, data | {'regulation': self.doc.pk}), '/panel/calendar/')
         self.check_editor(self.event)
         self.assertEqual(self.event.year.year, 2028)

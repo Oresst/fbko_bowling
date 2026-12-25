@@ -408,6 +408,46 @@ class CalendarTests(TestCase):
         self.assertNotContains(response, 'href="#')
         self.assertNotContains(response, self.events[5].title)
 
+    def test_full_ranges_and_overlaps_including_same_kind(self):
+        for event, start, end, kind in [
+            (self.events[0], 4, 7, 'national'), (self.events[1], 5, 7, 'all_russian'),
+            (self.events[2], 6, 8, 'fbko'), (self.events[3], 8, 8, 'fbko'),
+        ]:
+            Calendar.objects.filter(pk=event.pk).update(
+                starts_on=date(2027, 3, start), ends_on=date(2027, 3, end), kind=kind,
+            )
+        response = self.client.get(self.url)
+        march = response.context['months'][-1]
+        marks = {day: mark for week in march['weeks'] for day, mark in week if mark}
+        self.assertEqual(list(marks), [4, 5, 6, 7, 8])
+        self.assertFalse(marks[4]['overlap'])
+        self.assertEqual(marks[5]['kinds'], ['national', 'all_russian'])
+        self.assertEqual(marks[6]['kinds'], ['national', 'all_russian', 'fbko'])
+        self.assertEqual(marks[7]['kinds'], marks[6]['kinds'])
+        self.assertEqual(marks[8]['kinds'], ['fbko'])
+        self.assertTrue(marks[8]['overlap'])
+        for event in self.events[:4]:
+            self.assertIn(event.title, marks[7 if event != self.events[3] else 8]['titles'])
+        self.assertContains(response, 'class="schedule-day overlap"', count=4)
+        self.assertContains(response, 'Тип не указан')
+
+    def test_continuation_across_year_and_filter(self):
+        event = self.events[5]
+        Calendar.objects.exclude(pk=event.pk).delete()
+        Calendar.objects.update(starts_on=date(2026, 12, 31), ends_on=date(2027, 2, 1), kind='national')
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['years'], ['2027', '2026'])
+        self.assertEqual([len(m['days']) for m in response.context['months']], [1, 31, 1])
+        response = self.client.get(self.url, {'year': 2027})
+        self.assertEqual([m['date'].month for m in response.context['months']], [1, 2])
+        self.assertNotContains(response, 'month-2026-12')
+        self.assertContains(response, 'Продолжение', count=2)
+        self.assertContains(response, '31.12.2026 – 01.02.2027', count=2)
+        self.assertNotContains(response, 'Тип не указан')
+        self.today.return_value = date(2027, 2, 2)
+        past = self.client.get(self.url, {'period': 'past'})
+        self.assertEqual([m['date'].month for m in past.context['months']], [2, 1, 12])
+
     def test_calendar_links_to_regulations_only_instead_of_event_pages(self):
         response = self.client.get(self.url, {'period': 'all'})
         self.assertContains(response, 'title="Открыть регламент (PDF)"', count=len(self.events))

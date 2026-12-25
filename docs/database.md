@@ -207,6 +207,7 @@ PK обозначает первичный ключ, FK — внешний кл�
 | id | BIGINT | PK |
 | year_id | FK | years · PROTECT |
 | title | VARCHAR(255) | Название соревнования |
+| kind | VARCHAR(16) | Тип в календаре. `national` — ЧР и КР, `all_russian` — ВС, `fbko` — турнир ФБКО. У старых записей до выбора типа хранится пустая строка |
 | tournament_type | VARCHAR(50) | Формат соревнования |
 | starts_on | DATE | Дата начала |
 | ends_on | DATE | Дата окончания |

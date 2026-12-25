@@ -256,9 +256,16 @@ class NewsDocument(models.Model):
         constraints = [models.UniqueConstraint(fields=['news', 'document'], name='news_document_unique')]
 
 
+class CalendarKind(models.TextChoices):
+    NATIONAL = 'national', 'ЧР и КР'
+    ALL_RUSSIAN = 'all_russian', 'ВС'
+    FBKO = 'fbko', 'Турнир ФБКО'
+
+
 class Calendar(Audited):
     year = models.ForeignKey(Year, on_delete=models.PROTECT, related_name='events', verbose_name='Год')
     title = models.CharField('Соревнование', max_length=255)
+    kind = models.CharField('Тип турнира', max_length=16, choices=CalendarKind, default='')
     tournament_type = models.CharField('Формат', max_length=50, choices=TournamentType)
     starts_on = models.DateField('Дата начала')
     ends_on = models.DateField('Дата окончания')
@@ -274,6 +281,7 @@ class Calendar(Audited):
         verbose_name_plural = 'календарь'
         constraints = [
             models.CheckConstraint(condition=Q(ends_on__gte=F('starts_on')), name='calendar_dates'),
+            models.CheckConstraint(condition=Q(kind__in=['', *CalendarKind.values]), name='calendar_valid_kind'),
             models.CheckConstraint(condition=Q(tournament_type__in=TournamentType.values), name='calendar_valid_type'),
         ]
 

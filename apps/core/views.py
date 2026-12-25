@@ -1,6 +1,7 @@
-from calendar import Calendar as MonthCalendar
+from calendar import Calendar as MonthCalendar, monthrange
+from collections import defaultdict
+from datetime import date, timedelta
 from io import BytesIO
-from itertools import groupby
 
 from django.core.paginator import Paginator
 from django.db.models import Prefetch
@@ -17,7 +18,7 @@ from . import content
 from .documents import catalog, require_template_access
 from .news import news_blocks
 from .results import DIVISIONS, result_articles, tournament_results
-from .models import Calendar, DivisionCode, ExcelTemplate, Gender, News, Photo, Sportsman, TournamentType, Year
+from .models import Calendar, CalendarKind, DivisionCode, ExcelTemplate, Gender, News, Photo, Sportsman, TournamentType, Year
 from .statistics import athlete_season, published_games, seasons, standings
 
 STATISTICS_PAGE_SIZE = 15
@@ -89,6 +90,39 @@ def home(request):
     })
 
 
+def _calendar_months(events, year, reverse):
+    by_month = {}
+    for event in events:
+        start, end = event.starts_on, event.ends_on
+        if year:
+            start = max(start, date(year, 1, 1))
+            end = min(end, date(year, 12, 31))
+        month = start.replace(day=1)
+        while month <= end:
+            panel = by_month.setdefault(month, {'date': month, 'events': [], 'days': defaultdict(list)})
+            panel['events'].append((event, max(start, month)))
+            last = month.replace(day=monthrange(month.year, month.month)[1])
+            for day in range(max(start, month).day, min(end, last).day + 1):
+                panel['days'][day].append(event)
+            if last >= end:
+                break
+            month = last + timedelta(days=1)
+
+    months = []
+    for month, panel in sorted(by_month.items(), reverse=reverse):
+        markers = {}
+        for day, entries in panel['days'].items():
+            markers[day] = {
+                'kinds': list(dict.fromkeys(event.kind for event in entries)),
+                'overlap': len(entries) > 1,
+                'titles': ' · '.join(f'{event.get_kind_display() or "Без типа"} — {event.title}' for event in entries),
+            }
+        weeks = MonthCalendar().monthdayscalendar(month.year, month.month)
+        panel['weeks'] = [[(day, markers.get(day)) for day in week] for week in weeks]
+        months.append(panel)
+    return months
+
+
 def calendar(request):
     today = timezone.localdate()
     periods = {'upcoming': 'Предстоящие', 'past': 'Прошедшие', 'all': 'Все'}
@@ -98,29 +132,24 @@ def calendar(request):
         period = 'upcoming'
 
     events = _events(period, today).select_related('regulation')
-    years = [str(d.year) for d in Calendar.objects.dates('starts_on', 'year', order='DESC')]
+    spans = Calendar.objects.values_list('starts_on__year', 'ends_on__year').distinct()
+    years = sorted({str(y) for start, end in spans for y in range(start, end + 1)}, reverse=True)
     year = request.GET.get('year')
 
     filters = QueryDict(mutable=True)
     if year in years:
         filters['year'] = year
-        events = events.filter(starts_on__year=year)
+        events = events.filter(starts_on__year__lte=year, ends_on__year__gte=year)
+    else:
+        year = None
 
     if period != 'upcoming':
         filters['period'] = period
 
-    months = []
-    for month, group in groupby(events, key=lambda event: event.starts_on.replace(day=1)):
-        items = list(group)
-        months.append({
-            'date': month,
-            'weeks': MonthCalendar().monthdayscalendar(month.year, month.month),
-            'days': {event.starts_on.day for event in items},
-            'events': items,
-        })
-
     return render(request, 'core/calendar.html', {
-        'months': months,
+        'months': _calendar_months(events, int(year) if year else None, period == 'past'),
+        'kinds': CalendarKind.choices,
+        'unclassified': any(not event.kind for event in events),
         'years': years,
         'periods': periods,
         'period': period,
