@@ -14,6 +14,7 @@ from django.db import connection
 from django.utils import timezone
 
 
+BACKUP_LIMIT = 7
 FILENAME = re.compile(r'fbko_\d{4}-\d{2}-\d{2}(?:_\d{2}-\d{2}-\d{2}(?:_\d{6})?)?\.dump', re.ASCII)
 
 
@@ -53,7 +54,12 @@ def create_backup():
                 ['pg_restore', '--file', os.devnull, str(temp)], check=True, timeout=600,
             )
             temp.rename(path)
-            return name
+
+        # Под той же блокировкой оставляем новый архив и шесть предыдущих.
+        previous = [row for row in list_backups() if row['title'] != name]
+        for row in previous[BACKUP_LIMIT - 1:]:
+            (folder / row['title']).unlink(missing_ok=True)
+        return name
 
 
 def list_backups():
@@ -74,7 +80,7 @@ def list_backups():
                 'title': path.name, 'date': created.date(), 'created_at': created, 'size': info.st_size,
             })
     # Общий список панели группирует по дате. Сохраняем порядок внутри каждого дня.
-    return sorted(rows, key=lambda row: row['created_at'], reverse=True)
+    return sorted(rows, key=lambda row: (row['created_at'], row['title']), reverse=True)
 
 
 def open_backup(name):

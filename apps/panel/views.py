@@ -27,7 +27,7 @@ from minio.error import MinioException
 from urllib3.exceptions import HTTPError
 
 from apps.core import content
-from apps.core.backups import BackupInProgress, create_backup, list_backups, open_backup
+from apps.core.backups import BACKUP_LIMIT, BackupInProgress, create_backup, list_backups, open_backup
 from apps.core.documents import catalog_entry
 from apps.core.results import result_articles
 from apps.core.protocol_import import confirm_import, preview_import, protocol_version, saved_divisions
@@ -274,6 +274,7 @@ def backups(request):
         messages.error(request, 'Не удалось открыть папку резервных копий.')
         rows = []
     context['latest_backup'] = rows[0] if rows else None
+    context['backup_limit'] = BACKUP_LIMIT
     context['backup_size'] = sum(row['size'] for row in rows)
     context.update(_list_context('backups', rows, request.GET))
     return render(request, 'panel/backups.html', context)
