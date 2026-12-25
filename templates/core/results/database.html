@@ -1,7 +1,7 @@
 {% load assets %}
 <section id="results" class="standings"{% if division_data %} data-divisions="{{ division_data|json_attr }}"{% endif %}>
     <h2>{{ item.tournament.title }}</h2>
-    <p>{{ item.tournament.starts_on|date:"j E Y" }} · {{ item.tournament.venue }}{% if item.tournament.format_label %} · {{ item.tournament.format_label }}{% endif %}</p>
+    <p>{{ item.tournament.starts_on|date:"j E Y" }} · {{ item.tournament.venue }} · {{ item.tournament.protocol.get_tournament_type_display }}</p>
     {% if divisions %}{% include "core/results/divisions.html" with stage="results" %}{% endif %}
     {% if divisions %}<div class="division-tables">{% endif %}
     {% for table in tables %}

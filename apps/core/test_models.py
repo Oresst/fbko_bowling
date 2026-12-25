@@ -163,20 +163,24 @@ class ModelTests(TestCase):
         tournament = Tournament.create_with_protocol(**self.tournament_fields)
         connection.check_constraints()
         self.assertFalse(hasattr(tournament, 'protocol'))
-        self.assertEqual(tournament.format_label, '')
+        self.assertNotIn('manual_type', {field.name for field in Tournament._meta.fields})
         tournament.publish(self.editor, publish_news=False)
         self.assertTrue(tournament.is_published)
 
     @skipUnless(connection.vendor == 'postgresql', 'Отложенные ограничения PostgreSQL')
-    def test_missing_division_or_detaching_existing_protocol(self):
+    def test_missing_division_and_deletion_blocked_but_unlink_allowed(self):
         protocol = self.protocol()
         with self.assertRaises(IntegrityError), transaction.atomic():
             protocol.divisions.filter(div=DivisionCode.WOMEN).delete()
             connection.check_constraints()
-        Tournament.create_with_protocol(protocol_id=protocol.pk, **self.tournament_fields)
+        tournament = Tournament.create_with_protocol(protocol_id=protocol.pk, **self.tournament_fields)
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Protocol.objects.filter(pk=protocol.pk).update(tournament=None)
+            Protocol.objects.filter(pk=protocol.pk).delete()
             connection.check_constraints()
+        tournament.save_with_protocol(None)
+        connection.check_constraints()
+        self.assertFalse(hasattr(tournament, 'protocol'))
+        self.assertEqual(Protocol.objects.available().get(), protocol)
 
     @skipUnless(connection.vendor == 'postgresql', 'Отложенные ограничения PostgreSQL')
     def test_protocol_replacement_and_rollback(self):

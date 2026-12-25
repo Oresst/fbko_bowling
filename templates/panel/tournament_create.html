@@ -4,17 +4,18 @@
 {% block main %}
 <form class="editor calendar-editor tournament-editor" method="post" enctype="multipart/form-data">
     {% csrf_token %}
+    {% if item %}{{ form.version }}{% endif %}
     <a class="editor-back" href="{% url 'panel:results' %}">← Все результаты</a>
     <div class="panel-tools">
         <h1>{{ title }}</h1>
         <div class="editor-actions">
             <a class="secondary" href="{% url 'panel:results' %}">Отмена</a>
-            <button type="submit" class="panel-action">Создать турнир</button>
+            <button type="submit" class="panel-action">{% if item %}Сохранить изменения{% else %}Создать турнир{% endif %}</button>
         </div>
     </div>
     {% if form.errors %}
         <div class="editor-alert" role="alert">
-            <strong>Турнир не создан</strong>
+            <strong>{% if item %}Изменения не сохранены{% else %}Турнир не создан{% endif %}</strong>
             {{ form.non_field_errors }}
             {% if form.pdf.value %}Выберите PDF заново.{% endif %}
         </div>
@@ -26,13 +27,22 @@
                 <label for="id_protocol">Протокол из Excel <small>Необязательно</small></label>
                 <div class="panel-select">{{ form.protocol }}</div>
                 {{ form.protocol.errors }}
-                <p class="hint">Выберите свободный протокол для таблиц и статистики спортсменов. Без него на сайте будет доступен только PDF.</p>
+                {% if item.protocol %}
+                    <p class="hint">Для отвязки выберите «Без протокола из Excel». При замене или отвязке прежний протокол останется в разделе «Протоколы» со всеми результатами.</p>
+                {% else %}
+                    <p class="hint">Выберите свободный протокол для таблиц и статистики спортсменов. Без него на сайте будет доступен только PDF.</p>
+                {% endif %}
                 <a class="current-file" id="protocol-link" href="{% url 'panel:protocols' %}" data-detail="{% url 'panel:protocol_detail' 0 %}" target="_blank" rel="noopener">Посмотреть протоколы ↗</a>
-            </div>
-            <div class="field" id="manual-format">
-                <label for="id_manual_type">Формат <small>Без протокола из Excel</small></label>
-                <div class="panel-select">{{ form.manual_type }}</div>
-                {{ form.manual_type.errors }}
+                {% if item %}
+                    <div class="protocol-change" data-current="{{ item.protocol.pk|default:'' }}" aria-live="polite">
+                        <p>Проверьте, соответствует ли PDF результатам турнира. При смене протокола файл автоматически не обновляется.</p>
+                        {% if item.is_published %}
+                            <p>Изменение сразу отразится на сайте. Статистика спортсменов будет учитывать только игры из выбранного протокола. При отвязке игры турнира перестанут учитываться.</p>
+                            <label>{{ form.confirm_protocol }} Подтверждаю изменение протокола</label>
+                            {{ form.confirm_protocol.errors }}
+                        {% endif %}
+                    </div>
+                {% endif %}
             </div>
             <div class="field">
                 <label for="id_title">Название <i>*</i></label>
@@ -43,8 +53,14 @@
         </section>
         <section class="editor-card">
             <h2>Итоговый протокол</h2>
+            {% if item %}
+                <div class="field">
+                    <a class="current-file" href="{{ item.pdf_url }}" target="_blank" rel="noopener">{{ item.pdf_original_name }} · {{ item.pdf_size|filesizeformat }} ↗</a>
+                    <p class="hint">Если не выбрать новый файл, сохранится текущий PDF. При замене файла или смене года прямая ссылка изменится.</p>
+                </div>
+            {% endif %}
             <div class="field">
-                <label for="id_pdf">Протокол для сайта (PDF) <i>*</i></label>
+                <label for="id_pdf">{% if item %}Заменить PDF <small>Необязательно</small>{% else %}Протокол для сайта (PDF) <i>*</i>{% endif %}</label>
                 <label class="cover-zone">
                     {% include 'panel/icon.html' with icon='documents' %}
                     <strong id="file-name">Выбрать файл</strong>
@@ -54,7 +70,13 @@
                 <button class="remove-image" type="button" hidden>Убрать файл</button>
                 {{ form.pdf.errors }}
             </div>
-            <p class="hint">Турнир сохранится как черновик. После публикации на странице «Результаты» появятся название турнира и PDF.</p>
+            {% if item.is_published %}
+                <p class="hint"><strong>Турнир опубликован.</strong> Изменения сразу появятся на сайте.</p>
+            {% elif item %}
+                <p class="hint">Турнир останется в черновиках. Опубликовать его можно в разделе «Результаты».</p>
+            {% else %}
+                <p class="hint">Турнир сохранится как черновик. После публикации на странице «Результаты» появятся название турнира и PDF.</p>
+            {% endif %}
         </section>
     </fieldset>
 </form>

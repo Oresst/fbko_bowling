@@ -214,15 +214,41 @@ class TournamentCreateForm(CompetitionForm):
         error_messages={'invalid_choice': 'Протокол отсутствует или уже привязан к другому турниру.'},
     )
     pdf = PDFField(max_length=255)
+    version = forms.CharField(required=False, widget=forms.HiddenInput)
+    confirm_protocol = forms.BooleanField(required=False)
 
     class Meta(CompetitionForm.Meta):
         model = Tournament
-        fields = ['title', 'venue', 'starts_on', 'ends_on', 'protocol', 'manual_type', 'pdf']
+        fields = ['title', 'venue', 'starts_on', 'ends_on', 'protocol', 'pdf']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['protocol'].label_from_instance = self.protocol_label
-        self.fields['manual_type'].choices = [('', 'Не указан'), *TournamentType.choices]
+        field = self.fields['protocol']
+        field.label_from_instance = self.protocol_label
+        if self.instance.pk:
+            self.initial['version'] = self.instance.updated_at.isoformat()
+            self.fields['pdf'].required = False
+            current = getattr(self.instance, 'protocol', None)
+            if current:
+                self.initial['protocol'] = current.pk
+                field.queryset = Protocol.objects.filter(
+                    Q(pk=current.pk) | Q(tournament__isnull=True),
+                ).order_by('-created_at', '-pk')
+
+    def clean_protocol(self):
+        if self.instance.pk and 'protocol' not in self.data:
+            return getattr(self.instance, 'protocol', None)
+        return self.cleaned_data['protocol']
+
+    def clean(self):
+        data = super().clean()
+        if self.instance.pk and data.get('version') and data['version'] != self.initial['version']:
+            raise forms.ValidationError('Турнир изменился. Обновите страницу и проверьте данные.')
+        if (self.instance.is_published and 'protocol' in data
+                and data['protocol'] != getattr(self.instance, 'protocol', None)
+                and not data.get('confirm_protocol')):
+            self.add_error('confirm_protocol', 'Подтвердите изменение протокола опубликованного турнира.')
+        return data
 
     @staticmethod
     def protocol_label(protocol):
@@ -231,20 +257,29 @@ class TournamentCreateForm(CompetitionForm):
 
     def save(self, user):
         data = self.cleaned_data
-        audit = {'created_by': user, 'updated_by': user}
+        tournament = super().save(commit=False)
+        if not tournament.pk:
+            tournament.created_by = user
+        tournament.updated_by = user
         pdf = data['pdf']
-        year = data['starts_on'].year
+        year = tournament.starts_on.year
+        old_key = tournament.pdf_object_key
         with ExitStack() as cleanup:
-            key = storage.upload_protocol(pdf, year=year)
-            cleanup.callback(storage.remove, settings.MINIO_DOCUMENT_BUCKET, key)
+            if pdf:
+                tournament.pdf_object_key = storage.upload_protocol(pdf, year=year)
+                tournament.pdf_original_name = pdf.name
+                tournament.pdf_size = pdf.size
+            elif tournament.year.year != year:
+                tournament.pdf_object_key = storage.copy_protocol(old_key, year=year)
+            if tournament.pdf_object_key != old_key:
+                cleanup.callback(storage.remove, settings.MINIO_DOCUMENT_BUCKET, tournament.pdf_object_key)
             with transaction.atomic():
-                season, _ = Year.objects.get_or_create(year=year, defaults=audit)
-                tournament = Tournament.create_with_protocol(
-                    protocol_id=data['protocol'].pk if data['protocol'] else None, manual_type=data['manual_type'],
-                    year=season, title=data['title'], venue=data['venue'],
-                    starts_on=data['starts_on'], ends_on=data['ends_on'], pdf_object_key=key,
-                    pdf_original_name=pdf.name, pdf_size=pdf.size, **audit,
+                tournament.year, _ = Year.objects.get_or_create(
+                    year=year, defaults={'created_by': user, 'updated_by': user},
                 )
+                tournament.save_with_protocol(data['protocol'].pk if data['protocol'] else None)
+                if old_key and tournament.pdf_object_key != old_key:
+                    storage.delete_after_commit(settings.MINIO_DOCUMENT_BUCKET, old_key)
             cleanup.pop_all()
         return tournament
 

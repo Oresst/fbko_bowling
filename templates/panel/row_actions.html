@@ -4,7 +4,9 @@
             {% include "panel/icon.html" with icon="edit" %}
         </a>
     {% endif %}
-    <a class="delete-link" href="{% url delete row.id %}" title="Удалить" aria-label="Удалить «{{ row.title }}»">
-        {% include "panel/icon.html" with icon="delete" %}
-    </a>
+    {% if delete %}
+        <a class="delete-link" href="{% url delete row.id %}" title="Удалить" aria-label="Удалить «{{ row.title }}»">
+            {% include "panel/icon.html" with icon="delete" %}
+        </a>
+    {% endif %}
 </td>

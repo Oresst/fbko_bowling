@@ -287,6 +287,15 @@ html:has(#document-library[open]) { overflow: hidden; }
 
 .tournament-editor .cover-zone { overflow-wrap: anywhere; }
 .tournament-editor select { text-overflow: ellipsis; }
+.protocol-change {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border-left: 3px solid var(--accent);
+    background: var(--panel-count);
+    font: 14px/1.5 Arial, sans-serif;
+}
+.protocol-change label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
 @media (max-width: 830px) {
     .import-review .panel-tools .editor-actions { order: 0; margin-top: 0; }
     .import-review .panel-tools .editor-actions a { flex: 1 1 auto; }

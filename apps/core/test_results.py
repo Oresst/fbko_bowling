@@ -86,12 +86,14 @@ class TournamentResultsTests(TestCase):
         self.assertEqual([row['date'] for row in page.context['tournaments']], dates)
         self.assertContains(page, 'id="month-2028-01"', count=1)
         self.assertContains(page, events[0].pdf_url, count=3)
+        self.assertNotContains(page, 'Личные')
         self.assertNotContains(page, 'Название для панели')
         filtered = self.client.get('/results/?year=2027')
         self.assertContains(filtered, events[-1].title)
         self.assertNotContains(filtered, events[0].pdf_url)
         self.client.force_login(self.staff)
         panel = self.client.get('/panel/results/?year=2028&q=PDF')
+        self.assertNotContains(panel, 'Личные')
         self.assertContains(panel, 'id="month-2028-01"', count=1)
         self.assertNotContains(panel, 'id="month-2027-12"')
 
@@ -139,6 +141,59 @@ class TournamentResultsTests(TestCase):
         self.assertContains(self.client.get(self.profile), path + '?division=women"')
         article.unpublish(self.staff)
         self.assertContains(self.client.get(self.profile), item.pdf_url)
+
+    def test_published_protocol_changes_switch_article_and_statistics(self):
+        first, second = self.protocol(), self.protocol()
+        self.play(first, [150]*6)
+        self.play(second, [200]*6)
+        event = self.tournament(date(2027, 3, 5), protocol=first)
+        article = News.objects.create(
+            title='Обзор кубка', content='Итоги соревнований', tournament=event,
+            category=Category.objects.create(name='Спорт', **self.audit),
+            cover_template=CoverTemplate.objects.create(name='Обложка', object_key='ball.jpg', **self.audit),
+            **self.audit,
+        )
+        Photo.objects.create(
+            news=article, object_key='photo.jpg', cropped_object_key='crop.jpg', original_name='photo.jpg',
+            size=300, width=300, height=200, crop_x=50, crop_y=50, crop_width=150, crop_height=100, **self.audit,
+        )
+        article.publish(self.staff)
+        path = reverse('core:article', args=[article.pk])
+        edit = reverse('panel:tournament_edit', args=[event.pk])
+        self.client.force_login(self.staff)
+        data = {'title': event.title, 'venue': event.venue, 'starts_on': event.starts_on.isoformat()}
+        self.assertContains(self.client.get(edit), 'Статистика спортсменов')
+        self.assertContains(self.client.get(path, {'division': 'women'}), '900')
+        for new_id, total in [(second.pk, 1200), ('', None), (first.pk, 900)]:
+            previous = Tournament.objects.get().updated_at
+            changes = data | {'protocol': new_id, 'version': previous.isoformat()}
+            rejected = self.client.post(edit, changes)
+            self.assertIn('confirm_protocol', rejected.context['form'].errors)
+            self.assertEqual(Tournament.objects.get().updated_at, previous)
+            self.assertRedirects(self.client.post(edit, changes | {'confirm_protocol': 'on'}), '/panel/results/')
+            saved = Tournament.objects.get()
+            self.assertEqual(saved.pdf_url, event.pdf_url)
+            self.assertEqual(saved.published_at, event.published_at)
+            self.assertTrue(saved.is_published)
+            self.assertTrue(News.objects.filter(pk=article.pk, tournament=saved, is_published=True,
+                                                published_at=article.published_at).exists())
+            page = self.client.get(path, {'division': 'women'})
+            self.assertContains(page, article.content)
+            self.assertContains(page, 'crop.jpg')
+            stats = self.client.get('/statistics/?division=women')
+            if total:
+                self.assertEqual(saved.protocol.pk, new_id)
+                self.assertTemplateUsed(page, 'core/results/singles.html')
+                self.assertEqual(page.context['report']['rows'][0]['total'], total)
+                self.assertEqual(stats.context['page_obj'][0]['total'], total)
+            else:
+                self.assertEqual(Protocol.objects.available().count(), 2)
+                self.assertTemplateUsed(page, 'core/detail.html')
+                self.assertNotContains(page, 'id="results"')
+                self.assertContains(page, event.pdf_url)
+                self.assertContains(stats, 'Статистика спортсменов пока не опубликована')
+                self.assertContains(self.client.get('/?category=tournaments'), article.title)
+            self.assertEqual(Game.objects.count(), 12)
 
     def test_singles_news_uses_saved_bracket_and_division_specific_tabs(self):
         names = [

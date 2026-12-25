@@ -23,7 +23,7 @@ def result_articles(*, include_drafts=False):
             'published': event.is_published, 'ends_on': event.ends_on,
             'protocol_title': str(protocol) if include_drafts and protocol else None,
             'title': event.title, 'date': event.starts_on,
-            'city': event.venue, 'format': event.format_label,
+            'city': event.venue,
             'pdf_url': event.pdf_url, 'has_news': bool(published),
             'url': reverse('core:article', args=[article.pk]) if published else event.pdf_url,
         }
@@ -98,28 +98,42 @@ def _singles_data(tournament, report):
     }
 
 
+def _singles_context(tournament, division):
+    reports = {group.code: _singles_report(group) for group in saved_divisions(tournament.protocol)}
+    if not all(key in reports for key in DIVISIONS) or not any(r['rows'] for r in reports.values()):
+        return None
+    no_playoffs = [key for key, report in reports.items() if not report['rounds']]
+    return {
+        'report': reports[division], 'no_playoffs': no_playoffs,
+        'has_playoffs': len(no_playoffs) < len(reports),
+        'division_data': {key: _singles_data(tournament, report) for key, report in reports.items()},
+    }
+
+
+REPORTS = {
+    TournamentType.SINGLES: ('core/results/singles.html', _singles_context),
+}
+
+
 def tournament_results(tournament, division):
-    """Оба зачёта для переключения в браузере и выбранный зачёт для первого показа."""
-    if not hasattr(tournament, 'protocol'):
-        return {}
+    """Выбираем шаблон и данные новости по протоколу связанного турнира."""
+    protocol = getattr(tournament, 'protocol', None)
+    if not protocol:
+        return 'core/detail.html', {}
     if division not in DIVISIONS:
         division = DivisionCode.MEN
     context = {'division': division, 'division_name': DIVISIONS[division], 'divisions': DIVISIONS}
-    protocol = tournament.protocol
-    if protocol.tournament_type == TournamentType.SINGLES:
-        reports = {group.code: _singles_report(group) for group in saved_divisions(protocol)}
-        if all(key in reports for key in DIVISIONS) and any(r['rows'] for r in reports.values()):
-            no_playoffs = [key for key, report in reports.items() if not report['rounds']]
-            return {
-                **context, 'report': reports[division], 'no_playoffs': no_playoffs,
-                'has_playoffs': len(no_playoffs) < len(reports),
-                'division_data': {key: _singles_data(tournament, report) for key, report in reports.items()},
-            }
+    if protocol.tournament_type in REPORTS:
+        template, prepare = REPORTS[protocol.tournament_type]
+        report = prepare(tournament, division)
+        if report is not None:
+            return template, {**context, **report}
+    # Общие таблицы для остальных форматов и старых неполных протоколов.
     groups = protocol.divisions.prefetch_related(
         'members__sportsman', 'stages__results__games', 'stages__results__team_rounds',
     )
     tables = {group.div: _division_tables(tournament, group) for group in groups}
-    return {**context, 'tables': tables[division], 'division_data': tables}
+    return 'core/detail.html', {**context, 'tables': tables[division], 'division_data': tables}
 
 
 def _division_tables(tournament, group):

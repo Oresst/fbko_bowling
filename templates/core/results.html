@@ -30,7 +30,6 @@
                             {% if tournament.city %}<span>{{ tournament.city }}</span>{% endif %}
                         </div>
                         <div class="result-info">
-                            {% if tournament.format %}<span class="label">{{ tournament.format }}</span>{% endif %}
                             <a class="result-link diagonal" href="{{ tournament.url }}{% if tournament.has_news %}?from=results{% if filters.year %}&amp;year={{ filters.year }}{% endif %}{% endif %}">
                                 <strong>{{ tournament.title }}</strong>
                             </a>

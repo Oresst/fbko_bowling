@@ -3,7 +3,7 @@
 {% block extra_head %}
     {% if photos or item.tournament %}{% stylesheet 'css/protocol.css' %}{% endif %}
     {% if attachments %}{% stylesheet 'css/documents.css' %}{% endif %}
-    {% if item.tournament %}
+    {% if divisions %}
         {% stylesheet 'css/standings.css' %}
     {% endif %}
 {% endblock %}
@@ -21,9 +21,9 @@
         <time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"d E Y" }}</time>
     </div>
     <h1>{{ item.title }}</h1>
-    {% if item.tournament_id and item.summary %}<p><strong>{{ item.summary }}</strong></p>{% endif %}
+    {% if divisions and item.summary %}<p><strong>{{ item.summary }}</strong></p>{% endif %}
     {% if blocks %}{% include "includes/news_body.html" %}{% endif %}
-    {% if item.tournament %}{% include "core/results/database.html" %}{% endif %}
+    {% if divisions %}{% include "core/results/database.html" %}{% endif %}
     {% if photos %}
         <section>
             <h2>Фотографии</h2>

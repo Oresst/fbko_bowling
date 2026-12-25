@@ -69,13 +69,21 @@ def upload_document(file, *, document_type, year):
     return _pdf(file, _document_folder(document_type), year)
 
 
-def copy_document(old_key, *, document_type, year):
+def _copy_pdf(old_key, folder, year):
     from minio.commonconfig import CopySource
 
     bucket = settings.MINIO_DOCUMENT_BUCKET
-    key = _pdf_key(_document_folder(document_type), year)
+    key = _pdf_key(folder, year)
     _client().copy_object(bucket, key, CopySource(bucket, old_key))
     return key
+
+
+def copy_document(old_key, *, document_type, year):
+    return _copy_pdf(old_key, _document_folder(document_type), year)
+
+
+def copy_protocol(old_key, *, year):
+    return _copy_pdf(old_key, 'protocol', year)
 
 
 def upload_protocol(file, *, year):

@@ -157,8 +157,8 @@ def article(request, pk):
         'photos': item.photos.filter(is_cover=False),
         'parent': 'Все новости', 'parent_url': reverse('core:news_list', query=filters),
     }
-    if item.tournament_id:
-        context.update(tournament_results(item.tournament, request.GET.get('division')))
+    template, results = tournament_results(item.tournament, request.GET.get('division'))
+    context.update(results)
     if context.get('report'):
         stage = request.GET.get('stage')
         if (stage == 'playoffs' and context['report']['rounds']) or (stage == 'photos' and context['photos']):
@@ -172,7 +172,6 @@ def article(request, pk):
         year = request.GET.get('year')
         context['parent'] = 'Результаты'
         context['parent_url'] = reverse('core:results', query={'year': year} if year else None)
-    template = 'core/results/singles.html' if context.get('report') else 'core/detail.html'
     return _render_news(request, template, context)
 
 

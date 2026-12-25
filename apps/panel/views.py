@@ -517,10 +517,12 @@ def protocol_pdf(request, pk):
 @never_cache
 @staff_member_required(login_url='panel:login')
 @require_http_methods(['GET', 'POST'])
-def tournament_create(request):
+def tournament_editor(request, pk=None):
+    tournaments = Tournament.objects.select_related('protocol', 'year')
+    instance = get_object_or_404(tournaments, pk=pk) if pk is not None else None
     form = TournamentCreateForm(
         request.POST if request.method == 'POST' else None, request.FILES or None,
-        initial={'protocol': request.GET.get('protocol')},
+        instance=instance, initial=None if instance else {'protocol': request.GET.get('protocol')},
     )
     if request.method == 'POST' and form.is_valid():
         try:
@@ -528,16 +530,23 @@ def tournament_create(request):
         except ValidationError as error:
             form.add_error(None, error.messages)
         except IntegrityError:
-            logger.exception('Конфликт при создании турнира')
-            form.add_error(None, 'Не удалось создать турнир. Проверьте доступность протокола.')
+            logger.exception('Конфликт при сохранении турнира')
+            action = 'сохранить' if instance else 'создать'
+            form.add_error(None, f'Не удалось {action} турнир. Проверьте доступность протокола.')
         except (MinioException, HTTPError, OSError):
             logger.exception('Не удалось загрузить PDF турнира')
             form.add_error(None, 'Не удалось загрузить PDF. Повторите попытку.')
         else:
-            messages.success(request, f'Турнир «{item.title}» создан. Для показа на сайте опубликуйте его.')
+            if instance:
+                messages.success(request, f'Изменения в турнире «{item.title}» сохранены.')
+            else:
+                messages.success(request, f'Турнир «{item.title}» создан. Для показа на сайте опубликуйте его.')
             return redirect('panel:results')
+        if instance:
+            instance.refresh_from_db()
     return render(request, 'panel/tournament_create.html', {
-        **_panel_context(request.user, 'results'), 'title': 'Создание турнира', 'form': form,
+        **_panel_context(request.user, 'results'), 'form': form, 'item': instance,
+        'title': 'Редактирование турнира' if instance else 'Создание турнира',
     })
 
 

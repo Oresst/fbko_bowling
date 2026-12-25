@@ -10,9 +10,16 @@
     if (protocolLink) {
         const listUrl = protocolLink.href;
         const protocol = form.elements.protocol;
-        function updateProtocol() {
-            form.querySelector('#manual-format').hidden = Boolean(protocol.value);
-            form.elements.manual_type.disabled = Boolean(protocol.value);
+        const warning = form.querySelector('.protocol-change');
+        const confirm = form.elements.confirm_protocol;
+        function updateProtocol(event) {
+            if (warning) {
+                warning.hidden = protocol.value === warning.dataset.current;
+                if (confirm) {
+                    confirm.required = !warning.hidden;
+                    if (event || warning.hidden) confirm.checked = false;
+                }
+            }
             protocolLink.href = protocol.value
                 ? protocolLink.dataset.detail.replace('/0/', '/' + protocol.value + '/') : listUrl;
             protocolLink.textContent = protocol.value ? 'Открыть выбранный протокол ↗' : 'Посмотреть протоколы ↗';

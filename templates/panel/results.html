@@ -4,6 +4,7 @@
 {% endblock %}
 {% block columns %}
     <th scope="col">Турнир</th><th scope="col">Дата</th><th scope="col">Протокол</th><th scope="col">Статус</th>
+    <th scope="col" class="actions-column">Действия</th>
 {% endblock %}
 {% block row %}
     <tr data-status="{% if row.published %}published{% else %}draft{% endif %}">
@@ -13,7 +14,7 @@
             {% else %}
                 {{ row.title }}
             {% endif %}
-            <small>{% if row.format %}{{ row.format }} · {% endif %}{{ row.city }}</small>
+            <small>{{ row.city }}</small>
         </th>
         <td data-label="Дата">{{ row.date|date:"d.m.Y" }}{% if row.ends_on and row.ends_on != row.date %} – {{ row.ends_on|date:"d.m.Y" }}{% endif %}</td>
         <td data-label="Протокол">
@@ -29,5 +30,6 @@
                 <a href="{% url 'panel:tournament_publication' row.id %}">{% if row.published %}Снять с публикации{% else %}Опубликовать{% endif %}</a>
             </div>
         </td>
+        {% include 'panel/row_actions.html' with edit='panel:tournament_edit' %}
     </tr>
 {% endblock %}

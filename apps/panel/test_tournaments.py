@@ -44,6 +44,7 @@ class TournamentCreateTests(TestCase):
         self.assertRedirects(response, self.results)
         item = Tournament.objects.get()
         self.publication = reverse('panel:tournament_publication', args=[item.pk])
+        self.edit = reverse('panel:tournament_edit', args=[item.pk])
         return item
 
     def change_publication(self, action):
@@ -52,10 +53,116 @@ class TournamentCreateTests(TestCase):
 
     def test_staff_only(self):
         self.create_draft()
+        self.assertEqual(self.client.get(reverse('panel:tournament_edit', args=[0])).status_code, 404)
         self.client.force_login(get_user_model().objects.create_user('ordinary'))
-        for url in (self.create, self.publication):
+        for url in (self.create, self.edit, self.publication):
             for response in (self.client.get(url), self.client.post(url, {})):
                 self.assertRedirects(response, '/panel/login/?next=' + url, fetch_redirect_response=False)
+
+    def test_edit_draft_keeps_current_pdf_and_protocol(self):
+        item = self.create_draft()
+        self.assertContains(self.client.get(self.results), self.edit)
+        page = self.client.get(self.edit)
+        self.assertContains(page, 'Сохранить изменения')
+        self.assertContains(page, item.pdf_url)
+        self.assertContains(page, item.pdf_original_name)
+        self.assertContains(page, f'value="{self.protocol.pk}" selected')
+        self.assertContains(page, 'value="2029-03-01"')
+        self.assertContains(page, 'Без протокола из Excel</option>')
+        self.assertFalse(page.context['form'].fields['pdf'].required)
+        editor = get_user_model().objects.create_user('editor', is_staff=True)
+        self.client.force_login(editor)
+        self.storage.reset_mock()
+        changes = {'title': 'Весенний кубок', 'venue': 'Обнинск', 'ends_on': '2029-03-02',
+                   'version': page.context['form']['version'].value()}
+        self.assertRedirects(self.client.post(self.edit, self.data | changes), self.results)
+        saved = Tournament.objects.get()
+        self.assertEqual(saved.pk, item.pk)
+        self.assertEqual(saved.title, changes['title'])
+        self.assertEqual(saved.venue, changes['venue'])
+        self.assertEqual(saved.ends_on, date(2029, 3, 2))
+        self.assertEqual(saved.protocol, self.protocol)
+        self.assertEqual(saved.pdf_object_key, item.pdf_object_key)
+        self.assertEqual(saved.created_by, self.staff)
+        self.assertEqual(saved.updated_by, editor)
+        self.assertFalse(saved.is_published)
+        self.assertFalse(self.storage.mock_calls)
+        stale = self.client.post(self.edit, self.data | {'version': changes['version'], 'pdf': pdf()})
+        self.assertContains(stale, 'Турнир изменился')
+        self.assertEqual(Tournament.objects.get().title, changes['title'])
+        self.storage.put_object.assert_not_called()
+
+    def test_edit_published_tournament_replaces_only_pdf_and_keeps_news(self):
+        item = self.create_draft()
+        audit = {'created_by': self.staff, 'updated_by': self.staff}
+        article = News.objects.create(
+            title='Новость', tournament=item, category=Category.objects.create(name='Турниры', **audit),
+            cover_template=CoverTemplate.objects.create(name='Обложка', object_key='cup.svg', **audit), **audit,
+        )
+        self.change_publication('publish_all')
+        item.refresh_from_db()
+        self.assertContains(self.client.get(self.edit), 'Изменения сразу появятся на сайте')
+        data = {k: v for k, v in self.data.items() if k != 'protocol'}
+        data['pdf'] = SimpleUploadedFile('Новые итоги.pdf', b'%PDF-1.7 new')
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(self.edit, data), self.results)
+            self.storage.remove_object.assert_not_called()
+        saved = Tournament.objects.get()
+        self.assertEqual(saved.published_at, item.published_at)
+        self.assertTrue(saved.is_published)
+        self.assertEqual(saved.protocol, self.protocol)
+        self.assertEqual(saved.pdf_original_name, 'Новые итоги.pdf')
+        self.assertEqual(saved.pdf_size, len(b'%PDF-1.7 new'))
+        self.assertNotEqual(saved.pdf_url, item.pdf_url)
+        self.assertTrue(News.objects.filter(pk=article.pk, tournament=saved, is_published=True).exists())
+        self.assertContains(self.client.get('/results/'), saved.pdf_url)
+        self.storage.remove_object.assert_called_once_with(settings.MINIO_DOCUMENT_BUCKET, item.pdf_object_key)
+
+    def test_edit_pdf_only_year_and_attach_protocol(self):
+        item = self.create_draft(protocol='')
+        page = self.client.get(self.edit)
+        self.assertNotContains(page, 'manual_type')
+        data = self.data | {'protocol': '', 'starts_on': '2030-02-01'}
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.client.post(self.edit, data), self.results)
+        saved = Tournament.objects.get()
+        self.assertEqual(saved.year.year, 2030)
+        self.assertEqual(saved.starts_on, saved.ends_on)
+        self.assertTrue(saved.pdf_object_key.startswith('protocol/2030/'))
+        self.assertEqual(saved.pdf_original_name, item.pdf_original_name)
+        self.storage.copy_object.assert_called_once()
+        self.storage.remove_object.assert_called_once_with(settings.MINIO_DOCUMENT_BUCKET, item.pdf_object_key)
+        self.assertRedirects(self.client.post(self.edit, data | {'protocol': self.protocol.pk}), self.results)
+        saved.refresh_from_db()
+        self.assertEqual(saved.protocol, self.protocol)
+
+    def test_edit_replaces_draft_protocol_without_losing_old_results(self):
+        item = self.create_draft()
+        other = Protocol.objects.create(title='Новый', created_by=self.staff, tournament_type=TournamentType.DOUBLES)
+        for code in DivisionCode:
+            Division.objects.create(protocol=other, div=code)
+        data = self.data | {'protocol': other.pk}
+        self.assertRedirects(self.client.post(self.edit, data), self.results)
+        self.assertEqual(Tournament.objects.get().protocol, other)
+        self.assertEqual(Protocol.objects.available().get(), self.protocol)
+        self.assertEqual(self.protocol.divisions.count(), 2)
+        self.assertEqual(Tournament.objects.get().pdf_url, item.pdf_url)
+        self.assertRedirects(self.client.post(self.edit, self.data | {'protocol': ''}), self.results)
+        self.assertEqual(Protocol.objects.available().count(), 2)
+
+    def test_edit_validation_and_rollback_preserve_old_pdf(self):
+        item = self.create_draft()
+        self.storage.reset_mock()
+        for change in [{'pdf': SimpleUploadedFile('bad.pdf', b'bad')}, {'ends_on': '2029-01-01'}, {'protocol': 999}]:
+            self.assertContains(self.client.post(self.edit, self.data | change), 'Изменения не сохранены')
+        self.storage.put_object.assert_not_called()
+        with patch.object(Tournament, 'save', side_effect=IntegrityError), self.assertLogs('apps.panel.views'):
+            page = self.client.post(self.edit, self.data | {'pdf': pdf(), 'starts_on': '2031-01-01'})
+        self.assertContains(page, item.pdf_url)
+        self.assertEqual(Tournament.objects.get().pdf_url, item.pdf_url)
+        self.assertFalse(Year.objects.filter(year=2031).exists())
+        self.storage.remove_object.assert_called_once_with(*self.storage.put_object.call_args.args[:2])
+        self.assertNotEqual(self.storage.put_object.call_args.args[1], item.pdf_object_key)
 
     def test_linking_protocol_blocks_deletion_even_with_earlier_confirmation(self):
         url = reverse('panel:protocol_delete', args=[self.protocol.pk])
@@ -118,16 +225,15 @@ class TournamentCreateTests(TestCase):
         page = self.client.get(self.create)
         self.assertNotContains(page, 'fieldset class="editor-layout" disabled')
         self.assertContains(page, 'Без протокола из Excel')
-        item = self.create_draft(protocol='', manual_type=TournamentType.DOUBLES)
+        self.assertNotContains(page, 'manual_type')
+        item = self.create_draft(protocol='')
         self.assertFalse(Protocol.objects.exists())
-        self.assertEqual(item.format_label, 'Пары')
         self.assertContains(self.client.get(self.results), '<td data-label="Протокол">—</td>', html=True)
         self.assertNotContains(self.client.get('/results/'), item.title)
         self.change_publication('publish')
         visitor = Client()
         with self.assertNumQueries(1):
             page = visitor.get('/results/')
-        self.assertContains(page, 'Пары')
         self.assertContains(page, item.pdf_url, count=3)
         self.change_publication('unpublish')
         audit = {'created_by': self.staff, 'updated_by': self.staff}
@@ -140,7 +246,11 @@ class TournamentCreateTests(TestCase):
         self.assertContains(visitor.get('/results/'), path + '?from=results"')
         detail = visitor.get(path)
         self.assertContains(detail, item.pdf_url, count=2)
-        self.assertContains(detail, 'Пары')
+        self.assertTemplateUsed(detail, 'core/detail.html')
+        self.assertTemplateNotUsed(detail, 'core/results/database.html')
+        self.assertNotContains(detail, 'standings.css')
+        self.assertContains(visitor.get('/news/?category=tournaments'), article.title)
+        self.assertNotContains(visitor.get('/news/?category=news'), article.title)
         self.assertNotContains(detail, 'division-links')
         self.assertNotContains(detail, '<table')
         self.assertContains(self.client.get('/statistics/'), 'Статистика спортсменов пока не опубликована')
@@ -150,7 +260,7 @@ class TournamentCreateTests(TestCase):
         self.assertEqual(list(self.client.post(self.create, data).context['form'].errors), ['pdf'])
         self.storage.put_object.assert_not_called()
         self.assertRedirects(self.client.post(self.create, data | {'pdf': pdf()}), self.results)
-        self.assertEqual(Tournament.objects.get().format_label, '')
+        self.assertFalse(hasattr(Tournament.objects.get(), 'protocol'))
         self.assertTrue(Protocol.objects.available().exists())
 
     def test_validation_precedes_upload(self):

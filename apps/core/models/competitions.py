@@ -18,7 +18,6 @@ class Tournament(Publishable):
     starts_on = models.DateField('Дата начала')
     ends_on = models.DateField('Дата окончания')
     venue = models.CharField('Место проведения', max_length=255)
-    manual_type = models.CharField('Формат без Excel', max_length=50, choices=TournamentType, blank=True)
     pdf_object_key = models.CharField('Ключ PDF в MinIO', max_length=1024, unique=True)
     pdf_original_name = models.CharField('Имя PDF', max_length=255)
     pdf_size = models.PositiveBigIntegerField('Размер PDF, байт')
@@ -31,9 +30,6 @@ class Tournament(Publishable):
             *Publishable.Meta.constraints,
             models.CheckConstraint(condition=Q(ends_on__gte=F('starts_on')), name='tournament_dates'),
             models.CheckConstraint(
-                condition=Q(manual_type='') | Q(manual_type__in=TournamentType.values), name='tournament_manual_type',
-            ),
-            models.CheckConstraint(
                 condition=Q(pdf_original_name__iendswith='.pdf', pdf_size__gt=0) & ~Q(pdf_object_key=''),
                 name='tournament_pdf',
             ),
@@ -43,29 +39,39 @@ class Tournament(Publishable):
     def pdf_url(self):
         return public_url(settings.MINIO_DOCUMENT_BUCKET, self.pdf_object_key)
 
-    @property
-    def format_label(self):
-        protocol = getattr(self, 'protocol', None)
-        return protocol.get_tournament_type_display() if protocol else self.get_manual_type_display()
-
     @classmethod
-    @transaction.atomic
     def create_with_protocol(cls, *, protocol_id=None, **fields):
-        protocol = None
-        if protocol_id is not None:
+        tournament = cls(**fields)
+        tournament.save_with_protocol(protocol_id)
+        return tournament
+
+    @transaction.atomic
+    def save_with_protocol(self, protocol_id):
+        current = None
+        if self.pk:
+            saved = Tournament.objects.select_for_update().get(pk=self.pk)
+            if saved.updated_at != self.updated_at:
+                raise ValidationError('Турнир изменился. Обновите страницу и проверьте данные.')
+            current = Protocol.objects.select_for_update().filter(tournament=self).first()
+
+        changed = protocol_id != (current.pk if current else None)
+        if changed and protocol_id is not None:
             try:
                 protocol = Protocol.objects.available().select_for_update().get(pk=protocol_id)
             except Protocol.DoesNotExist as exc:
                 raise ValidationError('Протокол отсутствует или уже занят.') from exc
             protocol.validate_divisions()
-            fields['manual_type'] = ''
-        tournament = cls(**fields)
-        tournament.full_clean()
-        tournament.save()
-        if protocol:
-            protocol.tournament = tournament
+        self.full_clean()
+        self.save()
+        if not changed:
+            return
+        if current:
+            current.tournament = None
+            current.save(update_fields=['tournament'])
+            self.protocol = None
+        if protocol_id is not None:
+            protocol.tournament = self
             protocol.save(update_fields=['tournament'])
-        return tournament
 
     @transaction.atomic
     def publish(self, user, *, publish_news):
