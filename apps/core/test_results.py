@@ -10,7 +10,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import (
-    Category, CoverTemplate, Division, DivisionCode, Game, Gender, Grade, Member, News, Outcome, Protocol,
+    Category, CoverTemplate, Division, DivisionCode, Document, DocumentType, Game, Gender, Grade, Member, News, Outcome, Protocol,
     Photo, Sportsman, Stage, StageCode, StageResult, Tournament, TournamentType, Year,
 )
 from .protocol_import import confirm_import, preview_import
@@ -141,6 +141,45 @@ class TournamentResultsTests(TestCase):
         self.assertContains(self.client.get(self.profile), path + '?division=women"')
         article.unpublish(self.staff)
         self.assertContains(self.client.get(self.profile), item.pdf_url)
+
+    def test_doubles_news_includes_tournament_pdf_before_attachments(self):
+        protocol = self.protocol(TournamentType.DOUBLES)
+        self.play(protocol, [180]*6)
+        division = protocol.divisions.get(div=DivisionCode.WOMEN)
+        partner = Sportsman.objects.create(first_name='Елена', last_name='Орлова', gender=Gender.FEMALE)
+        member = Member.objects.create(division=division, sportsman=partner, result_no=1, slot=2)
+        result = StageResult.objects.get(stage__division=division)
+        result.official_total += 1200
+        result.save()
+        Game.objects.bulk_create([
+            Game(member=member, stage_result=result, game_no=n, pins=200) for n in range(1, 7)
+        ])
+        event = self.tournament(date(2026, 12, 25), protocol=protocol)
+        article = News.objects.create(
+            title='Кубок пар', tournament=event,
+            category=Category.objects.create(name='Спорт', **self.audit),
+            cover_template=CoverTemplate.objects.create(name='Обложка', object_key='cup.jpg', **self.audit),
+            **self.audit,
+        )
+        article.publish(self.staff)
+        path = reverse('core:article', args=[article.pk])
+        page = self.client.get(path)
+        self.assertTemplateUsed(page, 'core/results/doubles.html')
+        self.assertContains(page, '<h2>Документы</h2>', count=1)
+        self.assertContains(page, 'Итоговый протокол')
+        self.assertContains(page, event.pdf_url, count=1)
+        self.assertContains(page, 'css/documents.css')
+
+        doc = Document.objects.create(
+            title='Положение', document_type=DocumentType.NEWS, year=event.year,
+            original_name='rules.pdf', object_key='news/2026/rules.pdf', size=1024, **self.audit,
+        )
+        article.documents.add(doc)
+        page = self.client.get(path, {'division': 'women'})
+        self.assertContains(page, '<h2>Документы</h2>', count=1)
+        self.assertContains(page, event.pdf_url, count=1)
+        self.assertContains(page, doc.url, count=1)
+        self.assertLess(page.content.index(event.pdf_url.encode()), page.content.index(doc.url.encode()))
 
     def test_published_protocol_changes_switch_article_and_statistics(self):
         first, second = self.protocol(), self.protocol()

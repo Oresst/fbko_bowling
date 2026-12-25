@@ -17,7 +17,7 @@ from . import content
 from .documents import catalog, require_template_access
 from .news import news_blocks
 from .results import DIVISIONS, result_articles, tournament_results
-from .models import Calendar, DivisionCode, ExcelTemplate, Gender, News, Photo, Sportsman, Year
+from .models import Calendar, DivisionCode, ExcelTemplate, Gender, News, Photo, Sportsman, TournamentType, Year
 from .statistics import athlete_season, published_games, seasons, standings
 
 STATISTICS_PAGE_SIZE = 15
@@ -163,6 +163,12 @@ def article(request, pk):
     template, results = tournament_results(item.tournament, request.GET.get('division'))
     context.update(results)
     if context.get('report'):
+        tournament = item.tournament
+        if tournament.protocol.tournament_type == TournamentType.DOUBLES:
+            context['attachments'] = [
+                {'title': 'Итоговый протокол', 'url': tournament.pdf_url, 'size': tournament.pdf_size},
+                *context['attachments'].exclude(object_key=tournament.pdf_object_key),
+            ]
         stage = request.GET.get('stage')
         if (stage == 'playoffs' and context['report']['rounds']) or (stage == 'photos' and context['photos']):
             context['active_stage'] = stage
