@@ -1,5 +1,6 @@
 from io import BytesIO
 from unittest.mock import patch
+from urllib.parse import quote
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -69,7 +70,7 @@ class ProtocolCreateTests(TestCase):
     def test_form(self):
         self.assertContains(self.client.get(reverse('panel:protocols')), self.url)
         page = self.client.get(self.url)
-        self.assertContains(page, 'Название используется только в панели управления')
+        self.assertContains(page, 'станет именем PDF-файла при скачивании')
         self.assertContains(page, 'enctype="multipart/form-data"')
         self.assertContains(page, 'accept=".xlsx,.xls"')
         self.assertNotContains(page, 'Проверьте данные протокола')
@@ -173,7 +174,7 @@ class ProtocolCreateTests(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/pdf')
-        self.assertIn(f'attachment; filename="FBKO-Protocol-{protocol.pk}.pdf"', response['Content-Disposition'])
+        self.assertEqual(response['Content-Disposition'], f"attachment; filename*=utf-8''{quote(protocol.title)}.pdf")
         self.assertIn('no-store', response['Cache-Control'])
         self.assertTrue(response.content.startswith(b'%PDF-'))
         self.assertTrue(response.content.rstrip().endswith(b'%%EOF'))
@@ -184,6 +185,21 @@ class ProtocolCreateTests(TestCase):
         self.assertEqual(self.client.post(url).status_code, 405)
         self.client.force_login(get_user_model().objects.create_user('reader'))
         self.assertRedirects(self.client.get(url), f'/panel/login/?next={url}', fetch_redirect_response=False)
+
+    @patch('apps.panel.views.results_pdf', return_value=b'%PDF-')
+    def test_pdf_filename_handles_special_characters_and_missing_titles(self, generate):
+        self.confirm(self.preview().context['token'])
+        protocol = Protocol.objects.get()
+        url = reverse('panel:protocol_pdf', args=[protocol.pk])
+        for title, filename in [
+            ('Cup 2025/26: finals.PDF', 'Cup 2025-26- finals.pdf'),
+            ('', f'FBKO-Protocol-{protocol.pk}.pdf'),
+        ]:
+            with self.subTest(title=title):
+                protocol.title = title
+                protocol.save(update_fields=['title'])
+                response = self.client.get(url)
+                self.assertEqual(response['Content-Disposition'], f'attachment; filename="{filename}"')
 
     def test_no_pdf_for_empty_protocol(self):
         protocol = Protocol.objects.create(created_by=self.staff, tournament_type=TournamentType.SINGLES)

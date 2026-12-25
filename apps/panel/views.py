@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import timedelta
 from itertools import groupby
 
@@ -17,6 +18,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dates import MONTHS
+from django.utils.http import content_disposition_header
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from minio.error import MinioException
@@ -492,6 +494,14 @@ def protocol_delete(request, pk):
     })
 
 
+def _protocol_pdf_filename(protocol):
+    title = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]+', '-', protocol.title.strip())
+    title = re.sub(r'(?i)\.pdf$', '', title).strip(' .')
+    # Оставляем место для расширения в пределах 255 байт имени файла.
+    title = title.encode('utf-8')[:251].decode('utf-8', errors='ignore').rstrip(' .')
+    return f'{title}.pdf' if title else f'FBKO-Protocol-{protocol.pk}.pdf'
+
+
 @never_cache
 @staff_member_required(login_url='panel:login')
 @require_safe
@@ -500,7 +510,7 @@ def protocol_pdf(request, pk):
     if not ready:
         raise Http404('Нет результатов для формирования PDF.')
     response = HttpResponse(results_pdf(protocol, divisions), content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="FBKO-Protocol-{pk}.pdf"'
+    response['Content-Disposition'] = content_disposition_header(True, _protocol_pdf_filename(protocol))
     return response
 
 

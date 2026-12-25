@@ -40,7 +40,7 @@ class _ProtocolPDF(FPDF):
         self.set_margins(12, 10, 12)
         self.set_auto_page_break(True, margin=16)
         self.set_author('Федерация боулинга Калужской области')
-        # Название, указанное при импорте, предназначено только для панели.
+        # Название протокола задаёт имя файла. В самом PDF выводим название турнира.
         self.set_title(tournament.title if tournament else 'Протокол личных соревнований')
         self.event_info = ''
         if tournament:
