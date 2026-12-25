@@ -1,6 +1,7 @@
 {% if form.errors %}
     <div class="editor-alert" role="alert">
         <strong>Проверьте данные протокола</strong>
+        {{ form.non_field_errors }}
         {% for field in form %}
             {% if field.errors %}<p>{{ field.label }} — {{ field.errors|join:" " }}</p>{% endif %}
         {% endfor %}
@@ -9,6 +10,7 @@
     <form class="import-review" action="{% url 'panel:protocol_confirm' %}" method="post">
         {% csrf_token %}
         <input type="hidden" name="token" value="{{ token }}">
+        {% if protocol %}<input type="hidden" name="protocol_id" value="{{ protocol.pk }}">{% endif %}
         <section class="editor-card">
             <h2>Предпросмотр · {{ form.cleaned_data.title }}</h2>
             <p>Личные соревнования. Проверьте участников, игры и итоговые места в обоих зачётах.</p>
@@ -45,18 +47,23 @@
             </section>
         {% endif %}
         <div class="editor-card">
-            <p>После подтверждения протокол появится в панели. Его можно будет привязать к турниру.</p>
+            {% if protocol %}
+                <p>После подтверждения результаты обоих зачётов протокола «{{ protocol }}» будут заменены. Прежние игры и места не сохранятся.</p>
+                {% if protocol.tournament %}
+                    <div class="protocol-change">
+                        {% if protocol.tournament.is_published %}
+                            <p>Турнир «{{ protocol.tournament.title }}» опубликован. Новые результаты сразу отразятся на сайте и в статистике спортсменов.</p>
+                        {% endif %}
+                        <p>PDF турнира останется прежним. Проверьте его и при необходимости замените в редакторе турнира.</p>
+                    </div>
+                {% endif %}
+            {% else %}
+                <p>После подтверждения протокол появится в панели. Его можно будет привязать к турниру.</p>
+            {% endif %}
             <div class="editor-actions">
-                <a class="secondary" href="{% url 'panel:protocols' %}">Отмена</a>
-                <button class="panel-action" type="submit">Подтвердить импорт</button>
+                <a class="secondary" href="{% if protocol %}{% url 'panel:protocol_detail' protocol.pk %}{% else %}{% url 'panel:protocols' %}{% endif %}">Отмена</a>
+                <button class="panel-action" type="submit">{% if protocol %}Подтвердить замену{% else %}Подтвердить импорт{% endif %}</button>
             </div>
         </div>
     </form>
-{% elif sheet_names %}
-    <section class="editor-card">
-        <h2>{{ form.cleaned_data.title }}</h2>
-        <p>Книга Excel открыта. Тип турнира — {{ tournament_type.label }}.</p>
-        <p>Рабочие листы · {{ sheet_names|join:", " }}</p>
-        <p class="hint">Для этого формата доступна только проверка книги. Импорт результатов подключён для личных соревнований.</p>
-    </section>
 {% endif %}

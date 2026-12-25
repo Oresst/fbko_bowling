@@ -27,7 +27,7 @@ from urllib3.exceptions import HTTPError
 from apps.core import content
 from apps.core.documents import catalog_entry
 from apps.core.results import result_articles
-from apps.core.protocol_import import confirm_import, preview_import, saved_divisions
+from apps.core.protocol_import import confirm_import, preview_import, protocol_version, saved_divisions
 from apps.core.protocol_pdf import results_pdf
 from apps.core.models import Calendar, Document, DocumentType, News, NewsDocument, Protocol, Technical, Tournament, Year
 from apps.core.news import news_blocks
@@ -413,21 +413,35 @@ def calendar_delete(request, pk):
 @never_cache
 @staff_member_required(login_url='panel:login')
 @require_http_methods(['GET', 'POST'])
-def protocol_create(request):
-    form = ProtocolCreateForm(request.POST if request.method == 'POST' else None, request.FILES or None)
-    context = {'form': form}
-    if request.method == 'POST':
+@transaction.atomic
+def protocol_editor(request, pk=None):
+    submitted = request.method == 'POST'
+    items = Protocol.objects.select_related('tournament')
+    if submitted and pk is not None:
+        items = items.select_for_update(of=('self',))
+    protocol = get_object_or_404(items, pk=pk) if pk is not None else None
+    form = ProtocolCreateForm(request.POST if submitted else None, request.FILES or None, instance=protocol)
+    version = protocol_version(protocol) if protocol else None
+    context = {'form': form, 'protocol': protocol, 'version': version}
+    if submitted:
+        if protocol and request.POST.get('version', version) != version:
+            form.add_error(None, 'Протокол или турнир изменился. Обновите страницу и проверьте данные.')
         if form.is_valid():
-            context.update(sheet_names=form.sheet_names, tournament_type=form.cleaned_data['tournament_type'])
-            if hasattr(form, 'singles'):
-                try:
-                    context.update(preview_import(form.singles, form.cleaned_data['title'], request.user))
-                except ValidationError as error:
-                    form.add_error('file', error)
+            title = form.cleaned_data['title']
+            if protocol and not form.cleaned_data['file']:
+                protocol.title = title
+                protocol.save(update_fields=['title'])
+                messages.success(request, 'Название протокола сохранено.')
+                return redirect('panel:protocol_detail', pk=pk)
+            try:
+                context.update(preview_import(form.singles, title, request.user, protocol=protocol))
+            except ValidationError as error:
+                form.add_error('file', error)
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return render(request, 'panel/protocol_check.html', context)
     return render(request, 'panel/protocol_create.html', {
-        **_panel_context(request.user, 'protocols'), **context, 'title': 'Создание протокола',
+        **_panel_context(request.user, 'protocols'), **context,
+        'title': 'Редактирование протокола' if protocol else 'Создание протокола',
     })
 
 
@@ -439,13 +453,16 @@ def protocol_confirm(request):
         protocol = confirm_import(request.POST.get('token', ''), request.user, request.POST)
     except ValidationError as error:
         messages.error(request, ' '.join(error.messages))
-        return redirect('panel:protocol_create')
     except IntegrityError:
         logger.exception('Ошибка сохранения протокола')
         messages.error(request, 'Не удалось сохранить протокол. Изменения отменены.')
-        return redirect('panel:protocol_create')
-    messages.success(request, f'Протокол «{protocol}» сохранён.')
-    return redirect('panel:protocol_detail', pk=protocol.pk)
+    else:
+        messages.success(request, f'Протокол «{protocol}» сохранён.')
+        return redirect('panel:protocol_detail', pk=protocol.pk)
+    pk = request.POST.get('protocol_id', '')
+    if pk.isascii() and pk.isdigit() and len(pk) <= 18 and Protocol.objects.filter(pk=pk).exists():
+        return redirect('panel:protocol_edit', pk=pk)
+    return redirect('panel:protocol_create')
 
 
 def _protocol_data(pk):
@@ -477,8 +494,7 @@ def protocol_delete(request, pk):
         messages.error(request, 'Удаление невозможно. Протокол уже привязан к турниру.')
         return redirect('panel:protocol_detail', pk=pk)
 
-    state = (protocol.pk, protocol.created_at, protocol.import_id, protocol.title, protocol.tournament_type)
-    confirmation = Signer(salt='panel.protocol_delete').signature(str(state))
+    confirmation = Signer(salt='panel.protocol_delete').signature(protocol_version(protocol))
     error = None
     if submitted:
         if request.POST.get('confirm') == confirmation:

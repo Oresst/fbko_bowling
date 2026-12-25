@@ -1,5 +1,14 @@
+{% if divisions|length > 1 %}
+    <div class="protocol-tabs" role="tablist" aria-label="Зачёт" hidden>
+        {% for group in divisions %}
+            <button type="button" role="tab" id="tab-{{ group.code }}" aria-controls="division-{{ group.code }}">
+                {{ group.code.label }} <span>{{ group.players|length }}</span>
+            </button>
+        {% endfor %}
+    </div>
+{% endif %}
 {% for group in divisions %}
-    <section class="editor-card standings import-division">
+    <section class="editor-card standings import-division" id="division-{{ group.code }}">
         <h2>{{ group.code.label }} · {{ group.players|length }}</h2>
         <h3>Квалификация</h3>
         <div class="standings-scroll" tabindex="0">

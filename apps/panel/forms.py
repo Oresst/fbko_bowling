@@ -101,8 +101,26 @@ class ProtocolCreateForm(forms.Form):
         error_messages={'required': 'Выберите файл Excel.'},
     )
 
+    def __init__(self, *args, instance=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance = instance
+        if instance:
+            self.initial.update(title=instance.title, tournament_type=instance.tournament_type)
+            self.fields['file'].required = False
+            if instance.tournament_type != TournamentType.SINGLES:
+                self.fields['tournament_type'].choices = [
+                    (instance.tournament_type, instance.get_tournament_type_display()),
+                    *self.fields['tournament_type'].choices,
+                ]
+
     def clean_file(self):
         file = self.cleaned_data['file']
+        if not file:
+            if self.data.get('tournament_type') != self.instance.tournament_type:
+                raise forms.ValidationError('При смене типа турнира приложите новый файл Excel.')
+            return None
+        if self.instance and self.cleaned_data.get('tournament_type') != TournamentType.SINGLES:
+            raise forms.ValidationError('Замена файла доступна только для личных соревнований.')
         extension = Path(file.name).suffix.lower()
         if extension not in ('.xlsx', '.xls'):
             raise forms.ValidationError('Выберите файл Excel в формате XLSX или XLS.')
@@ -118,18 +136,18 @@ class ProtocolCreateForm(forms.Form):
                 raise forms.ValidationError('Файл не соответствует формату XLS.')
             file.seek(0)
             with CalamineWorkbook.from_filelike(file) as workbook:
-                self.sheet_names = [sheet.name for sheet in workbook.sheets_metadata
-                                    if sheet.typ == SheetTypeEnum.WorkSheet]
+                sheet_names = [sheet.name for sheet in workbook.sheets_metadata
+                               if sheet.typ == SheetTypeEnum.WorkSheet]
+                if not sheet_names:
+                    raise forms.ValidationError('В книге Excel нет рабочих листов.')
                 if self.cleaned_data.get('tournament_type') == TournamentType.SINGLES:
-                    self.singles = read_singles(workbook, self.sheet_names)
+                    self.singles = read_singles(workbook, sheet_names)
         except PasswordError as error:
             raise forms.ValidationError('Снимите пароль с файла Excel и загрузите его заново.') from error
         except (BadZipFile, KeyError, CalamineError, OSError, ValueError) as error:
             raise forms.ValidationError('Не удалось открыть книгу Excel. Проверьте файл и его формат.') from error
         finally:
             file.seek(0)
-        if not self.sheet_names:
-            raise forms.ValidationError('В книге Excel нет рабочих листов.')
         return file
 
 

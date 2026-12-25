@@ -16,6 +16,7 @@
             <div class="panel-tools">
                 <h1>{{ title }}</h1>
                 <div class="editor-actions">
+                    <a class="secondary" href="{% url 'panel:protocol_edit' protocol.pk %}">Редактировать</a>
                     {% if can_export %}
                         <a class="{% if protocol.tournament_id %}panel-action{% else %}secondary{% endif %}" href="{% url 'panel:protocol_pdf' protocol.pk %}" download>Сгенерировать PDF</a>
                     {% endif %}
@@ -35,3 +36,4 @@
         </div>
     </div>
 {% endblock %}
+{% block scripts %}{% script 'js/protocol-tabs.js' %}{% endblock %}

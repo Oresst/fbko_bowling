@@ -1,3 +1,4 @@
+from datetime import date
 from io import BytesIO
 from unittest.mock import patch
 from urllib.parse import quote
@@ -12,7 +13,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.core.models import (
-    Division, Game, Gender, Grade, Member, Outcome, Protocol, Sportsman, Stage, StageCode, StageResult, TournamentType,
+    Division, Game, Gender, Grade, Member, Outcome, Protocol, Sportsman, Stage, StageCode, StageResult,
+    Tournament, TournamentType, Year,
 )
 
 
@@ -113,6 +115,110 @@ class ProtocolCreateTests(TestCase):
 
     def confirm(self, token, **decisions):
         return self.client.post(reverse('panel:protocol_confirm'), {'token': token, **decisions}, follow=True)
+
+    def prepare_edit(self):
+        detail = self.confirm(self.preview().context['token'])
+        protocol = Protocol.objects.get()
+        self.edit = reverse('panel:protocol_edit', args=[protocol.pk])
+        self.assertContains(detail, self.edit)
+        self.assertContains(self.client.get(reverse('panel:protocols')), self.edit)
+        page = self.client.get(self.edit)
+        self.assertContains(page, 'Редактирование протокола')
+        self.assertContains(page, f'value="{protocol.title}"')
+        self.assertFalse(page.context['form'].fields['file'].required)
+        self.edit_data = self.data | {'version': page.context['version']}
+        return protocol
+
+    def test_staff_can_rename_without_reimporting(self):
+        protocol = self.prepare_edit()
+        original_games = list(Game.objects.order_by('pk').values_list('pk', flat=True))
+        data = self.edit_data | {'title': 'Кубок Федерации'}
+        response = self.client.post(self.edit, data)
+        self.assertRedirects(response, reverse('panel:protocol_detail', args=[protocol.pk]))
+        self.assertEqual(Protocol.objects.get().title, data['title'])
+        self.assertEqual(list(Game.objects.order_by('pk').values_list('pk', flat=True)), original_games)
+        self.assertContains(self.client.post(self.edit, self.edit_data), 'Протокол или турнир изменился')
+        self.client.force_login(get_user_model().objects.create_user('reader'))
+        for response in (self.client.get(self.edit), self.client.post(self.edit, self.data)):
+            self.assertRedirects(response, f'/panel/login/?next={self.edit}', fetch_redirect_response=False)
+        self.assertEqual(Protocol.objects.get().title, data['title'])
+
+    def test_type_change_requires_new_supported_workbook(self):
+        protocol = Protocol.objects.create(title='Парный', created_by=self.staff, tournament_type=TournamentType.DOUBLES)
+        for code in ('men', 'women'):
+            Division.objects.create(protocol=protocol, div=code)
+        edit = reverse('panel:protocol_edit', args=[protocol.pk])
+        self.assertContains(self.client.get(edit), 'value="doubles" selected')
+        self.assertContains(self.client.post(edit, self.data), 'При смене типа турнира приложите новый файл Excel')
+        unsupported = self.client.post(edit, self.data | {'tournament_type': 'doubles', 'file': workbook()})
+        self.assertIn('file', unsupported.context['form'].errors)
+        self.assertNotIn('token', unsupported.context)
+        review = self.client.post(edit, self.data | {'file': workbook()})
+        self.assertContains(review, 'Подтвердить замену')
+        self.assertEqual(Protocol.objects.get().tournament_type, TournamentType.DOUBLES)
+        self.confirm(review.context['token'])
+        self.assertEqual(Protocol.objects.get().tournament_type, TournamentType.SINGLES)
+        self.assertEqual(Game.objects.count(), 38)
+        self.assertContains(self.client.post(edit, self.data | {'tournament_type': 'triples'}),
+                            'При смене типа турнира приложите новый файл Excel')
+
+    def test_published_reimport_keeps_tournament_pdf_and_athletes(self):
+        protocol = self.prepare_edit()
+        audit = {'created_by': self.staff, 'updated_by': self.staff}
+        event = Tournament.create_with_protocol(
+            protocol_id=protocol.pk, title='Кубок', year=Year.objects.create(year=2028, **audit),
+            starts_on=date(2028, 1, 2), ends_on=date(2028, 1, 2), venue='Калуга',
+            pdf_object_key='protocol/2028/test.pdf', pdf_original_name='test.pdf', pdf_size=32, **audit,
+        )
+        event.publish(self.staff, publish_news=False)
+        self.assertContains(self.client.get(reverse('panel:protocols')), self.edit)
+        version = self.client.get(self.edit).context['version']
+        preview = self.client.post(self.edit, self.data | {
+            'version': version, 'title': 'Новые итоги', 'file': workbook({'E6': 120}, playoffs=False),
+        }, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertContains(preview, 'Подтвердить замену')
+        self.assertContains(preview, 'в статистике спортсменов')
+        self.assertContains(preview, 'PDF турнира останется прежним')
+        self.assertEqual(Game.objects.count(), 38)
+        self.assertEqual(Protocol.objects.get().title, protocol.title)
+        token = preview.context['token']
+        response = self.confirm(token)
+        self.assertContains(response, 'Новые итоги')
+        saved = Protocol.objects.get()
+        self.assertEqual(saved.pk, protocol.pk)
+        self.assertEqual(saved.tournament_id, event.pk)
+        self.assertEqual(saved.tournament.pdf_url, event.pdf_url)
+        self.assertEqual(saved.tournament.published_at, event.published_at)
+        self.assertEqual(Sportsman.objects.count(), 5)
+        self.assertEqual(Game.objects.count(), 30)
+        self.assertTrue(Game.objects.filter(pins=120).exists())
+        self.assertContains(self.confirm(token, protocol_id=protocol.pk), 'Протокол или турнир изменился')
+        self.assertEqual(Game.objects.count(), 30)
+
+    def test_failed_replacement_keeps_both_divisions_and_blocks_stale_preview(self):
+        protocol = self.prepare_edit()
+        old_ids = list(protocol.divisions.values_list('pk', flat=True))
+        invalid = self.client.post(self.edit, self.edit_data | {'file': workbook(women=False)})
+        self.assertNotIn('token', invalid.context)
+        preview = self.client.post(self.edit, self.edit_data | {'file': workbook(playoffs=False)})
+        token = preview.context['token']
+        with patch.object(StageResult, 'set_final_places', side_effect=[None, IntegrityError]), \
+                self.assertLogs('apps.panel.views', level='ERROR'):
+            self.assertContains(self.confirm(token, protocol_id=protocol.pk), 'Изменения отменены')
+        self.assertEqual(list(protocol.divisions.values_list('pk', flat=True)), old_ids)
+        self.client.post(self.edit, self.edit_data | {'title': 'Другое название'})
+        self.assertContains(self.confirm(token), 'Протокол или турнир изменился')
+        self.assertEqual(Protocol.objects.get().title, 'Другое название')
+        self.assertEqual(Game.objects.count(), 38)
+
+    def test_division_tabs_on_preview_and_detail(self):
+        preview = self.preview()
+        for page in (preview, self.confirm(preview.context['token'])):
+            self.assertContains(page, 'role="tablist"', count=1)
+            self.assertContains(page, 'role="tab"', count=2)
+            for code in ('men', 'women'):
+                self.assertContains(page, f'aria-controls="division-{code}"')
+                self.assertContains(page, f'id="division-{code}"')
 
     def test_create_tournament_after_reviewing_imported_results(self):
         preview = self.preview()

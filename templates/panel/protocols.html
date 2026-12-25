@@ -16,9 +16,9 @@
         <td data-label="Автор">{{ row.creator }}</td>
         <td data-label="Статус"><span class="status">{% if row.status == 'free' %}{{ publication.free }}{% elif row.status == 'published' %}{{ publication.published }}{% else %}{{ publication.draft }}{% endif %}</span></td>
         {% if row.status == 'free' %}
-            {% include 'panel/row_actions.html' with delete='panel:protocol_delete' %}
+            {% include 'panel/row_actions.html' with edit='panel:protocol_edit' delete='panel:protocol_delete' %}
         {% else %}
-            <td class="row-actions"></td>
+            {% include 'panel/row_actions.html' with edit='panel:protocol_edit' %}
         {% endif %}
     </tr>
 {% endblock %}

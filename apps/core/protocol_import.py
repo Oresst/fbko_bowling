@@ -8,7 +8,8 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from .models import (
-    Division, DivisionCode, Game, Grade, Member, Outcome, Protocol, Sportsman, Stage, StageCode, StageResult, TournamentType,
+    Division, DivisionCode, Game, Grade, Member, Outcome, Protocol, Sportsman, Stage, StageCode, StageResult,
+    Tournament, TournamentType,
 )
 from .singles import PLAYOFFS, Player, Side, SinglesDivision, calculate_singles
 from .sportsman_matching import SportsmanName, preview_sportsmen
@@ -29,12 +30,27 @@ def _match(divisions):
     return players, names, snapshot
 
 
-def preview_import(data, title, user):
+def protocol_version(protocol):
+    # При повторном импорте меняются оба зачёта, даже если название осталось прежним.
+    state = (
+        protocol.pk, protocol.title, str(protocol.tournament_type), protocol.tournament_id,
+        protocol.tournament.updated_at if protocol.tournament_id else None,
+        tuple(protocol.divisions.values_list('pk', flat=True)),
+    )
+    return signing.Signer(salt='panel.protocol_version').signature(str(state))
+
+
+def preview_import(data, title, user, *, protocol=None):
     divisions = calculate_singles(data)
     players, names, snapshot = _match(divisions)
-    token = signing.dumps({
+    payload = {
         'id': uuid4().hex, 'user': user.pk, 'title': title, 'data': data, 'snapshot': snapshot,
-    }, salt=PREVIEW_SALT, compress=True)
+    }
+    if protocol:
+        payload['edit'] = {
+            'pk': protocol.pk, 'tournament': protocol.tournament_id, 'version': protocol_version(protocol),
+        }
+    token = signing.dumps(payload, salt=PREVIEW_SALT, compress=True)
     return {
         'divisions': divisions, 'token': token,
         'new_players': [p for p in players if p.name not in names.existing],
@@ -81,14 +97,23 @@ def confirm_import(token, user, decisions):
         raise ValidationError('Предпросмотр устарел или изменён. Проверьте файл ещё раз.') from error
     if payload['user'] != user.pk:
         raise ValidationError('Загрузите файл под своей учётной записью.')
+    protocol = None
+    if edit := payload.get('edit'):
+        # Порядок блокировок совпадает с редактором турнира.
+        if edit['tournament']:
+            Tournament.objects.select_for_update().get(pk=edit['tournament'])
+        protocol = Protocol.objects.select_for_update().filter(pk=edit['pk']).first()
+        if not protocol or protocol_version(protocol) != edit['version']:
+            raise ValidationError('Протокол или турнир изменился. Проверьте файл ещё раз.')
     divisions = calculate_singles(payload['data'])
     # В справочнике нет уникального ограничения на нормализованное имя.
     # Сериализуем записи, в том числе создание отсутствующих пока спортсменов.
     with connection.cursor() as cursor:
         cursor.execute('LOCK TABLE sportsmen IN SHARE ROW EXCLUSIVE MODE')
-    saved = Protocol.objects.filter(import_id=payload['id']).first()
-    if saved:
-        return saved
+    if not protocol:
+        saved = Protocol.objects.filter(import_id=payload['id']).first()
+        if saved:
+            return saved
     players, names, snapshot = _match(divisions)
     if snapshot != payload['snapshot']:
         raise ValidationError('Справочник спортсменов изменился. Проверьте файл ещё раз.')
@@ -108,9 +133,13 @@ def confirm_import(token, user, decisions):
         for n in new
     ])
     athletes.update(zip(new, created, strict=True))
-    protocol = Protocol.objects.create(
-        import_id=payload['id'], title=payload['title'], created_by=user, tournament_type=TournamentType.SINGLES,
-    )
+    if protocol:
+        protocol.divisions.all().delete()
+    else:
+        protocol = Protocol(import_id=payload['id'], created_by=user)
+    protocol.title = payload['title']
+    protocol.tournament_type = TournamentType.SINGLES
+    protocol.save()
     for group in divisions:
         _save_division(protocol, group, athletes)
     return protocol

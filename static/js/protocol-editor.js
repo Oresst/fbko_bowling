@@ -9,22 +9,32 @@
     const buttonLabel = submit.textContent;
     const initialName = name.textContent;
     const initialSize = size.textContent;
+    const originalType = form.dataset.originalType;
+    const type = form.elements.tournament_type;
     let controller;
+
+    function updateAction() {
+        file.required = !originalType || type.value !== originalType;
+        document.getElementById('file-required').hidden = !file.required;
+        submit.textContent = file.required || file.files.length ? 'Проверить файл' : buttonLabel;
+    }
 
     function resetCheck() {
         controller?.abort();
         result.replaceChildren();
         submit.disabled = false;
-        submit.textContent = buttonLabel;
+        updateAction();
     }
     function showSelection() {
         const selected = file.files[0];
         name.textContent = selected ? selected.name : initialName;
         size.textContent = selected ? Math.ceil(selected.size / 1024).toLocaleString('ru') + ' КБ' : initialSize;
         remove.hidden = !selected;
+        updateAction();
     }
 
     form.addEventListener('input', resetCheck);
+    type.addEventListener('change', resetCheck);
     file.addEventListener('change', showSelection);
     remove.onclick = () => {
         file.value = '';
@@ -35,6 +45,7 @@
     showSelection();
 
     form.onsubmit = async event => {
+        if (originalType && !file.files.length) return;
         event.preventDefault();
         if (submit.disabled) return;
         controller = new AbortController();
@@ -50,13 +61,14 @@
             const html = await response.text();
             if (signal.aborted) return;
             result.innerHTML = html;
+            initProtocolTabs(result);
         } catch {
             if (signal.aborted) return;
             result.textContent = 'Не удалось проверить файл. Повторите попытку.';
         } finally {
             if (!signal.aborted) {
                 submit.disabled = false;
-                submit.textContent = buttonLabel;
+                updateAction();
                 result.focus();
             }
         }

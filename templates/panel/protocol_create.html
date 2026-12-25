@@ -2,14 +2,15 @@
 {% load assets static %}
 {% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% stylesheet 'css/standings.css' %}{% endblock %}
 {% block main %}
-<form class="editor protocol-editor" method="post" enctype="multipart/form-data">
+<form class="editor protocol-editor" method="post" enctype="multipart/form-data" data-original-type="{{ protocol.tournament_type|default:'' }}">
     {% csrf_token %}
+    {% if protocol %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
     <a class="editor-back" href="{% url 'panel:protocols' %}">← Все протоколы</a>
     <div class="panel-tools">
         <h1>{{ title }}</h1>
         <div class="editor-actions">
-            <a class="secondary" href="{% url 'panel:protocols' %}">Отмена</a>
-            <button type="submit" class="panel-action">Проверить файл</button>
+            <a class="secondary" href="{% if protocol %}{% url 'panel:protocol_detail' protocol.pk %}{% else %}{% url 'panel:protocols' %}{% endif %}">Отмена</a>
+            <button type="submit" class="panel-action">{% if protocol %}Сохранить изменения{% else %}Проверить файл{% endif %}</button>
         </div>
     </div>
     <div class="editor-layout">
@@ -23,11 +24,17 @@
             <div class="field">
                 <label for="id_tournament_type">{{ form.tournament_type.label }} <i>*</i></label>
                 <div class="panel-select">{{ form.tournament_type }}</div>
-                <p class="hint">Пока можно загрузить только протокол личных соревнований.</p>
+                <p class="hint">{% if protocol %}При смене типа нужен новый Excel-файл. {% endif %}Пока можно загрузить только протокол личных соревнований.</p>
             </div>
+            {% if protocol.tournament %}
+                <p class="hint">Турнир «{{ protocol.tournament.title }}» · {% if protocol.tournament.is_published %}опубликован{% else %}черновик{% endif %}</p>
+            {% endif %}
         </section>
         <section class="editor-card">
-            <h2>{{ form.file.label }} <i>*</i></h2>
+            <h2>{{ form.file.label }} <i id="file-required"{% if protocol %} hidden{% endif %}>*</i></h2>
+            {% if protocol %}
+                <p class="hint">Чтобы изменить только название, оставьте поле пустым. Новый файл заменит результаты обоих зачётов после проверки и подтверждения.</p>
+            {% endif %}
             <div class="field">
                 <label class="cover-zone" for="id_file">
                     {% include 'panel/icon.html' with icon='protocols' %}
@@ -44,4 +51,4 @@
 </form>
 <div id="protocol-check" class="editor" aria-live="polite" tabindex="-1">{% include 'panel/protocol_check.html' %}</div>
 {% endblock %}
-{% block scripts %}{% script 'js/protocol-editor.js' %}{% endblock %}
+{% block scripts %}{% script 'js/protocol-tabs.js' %}{% script 'js/protocol-editor.js' %}{% endblock %}

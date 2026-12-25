@@ -272,6 +272,32 @@ html:has(#document-library[open]) { overflow: hidden; }
 
 .import-review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; overflow-wrap: anywhere; }
 .import-review .import-division { margin-top: 0; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.protocol-tabs {
+    display: flex;
+    gap: 4px;
+    justify-self: start;
+    max-width: 100%;
+    padding: 4px;
+    background: var(--panel-count);
+    border-radius: 12px;
+}
+.protocol-tabs button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline: clamp(8px, 3vw, 20px);
+    font: bold 15px Arial, sans-serif;
+    border-radius: 9px;
+    color: var(--muted);
+}
+.protocol-tabs button[aria-selected=true] { background: var(--panel-surface); color: var(--text); }
+.protocol-tabs button:hover, .protocol-tabs button[aria-selected=true] span { color: var(--label); }
+.protocol-tabs button:focus-visible { outline: 2px solid var(--accent); }
+.protocol-tabs span { font-size: 14px; font-variant-numeric: tabular-nums; }
+.import-division[role=tabpanel] > h2 { display: none; }
+.import-division[role=tabpanel] > h3:first-of-type { margin-top: 0; }
 .import-review .standings-scroll { border-radius: 10px; border: 1px solid var(--line); }
 .import-review .standings h3 { font: bold 18px/1.3 Arial, sans-serif; margin-top: 8px; }
 .import-review .standings tbody th { background: var(--panel-surface); }
