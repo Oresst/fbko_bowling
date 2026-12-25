@@ -173,7 +173,7 @@ class CalendarDeleteTests(TestCase):
             object_key='regulation/2029/cup.pdf', original_name='cup.pdf', size=1000, **audit,
         )
         fields = {
-            **audit, 'year': year, 'tournament_type': TournamentType.DOUBLES,
+            **audit, 'year': year, 'kind': CalendarKind.FBKO, 'tournament_type': TournamentType.DOUBLES,
             'starts_on': date(2029, 3, 1), 'ends_on': date(2029, 3, 2), 'venue': 'Калуга', 'regulation': cls.doc,
         }
         cls.event = Calendar.objects.create(title='Первый этап', **fields)

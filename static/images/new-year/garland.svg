@@ -1,23 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 32">
+<svg xmlns="http://www.w3.org/2000/svg" id="animated" viewBox="0 0 352 32">
+  <style>
+    /* Девять ламп образуют бесшовную волну по всей ширине шапки. */
+    #animated:target use {
+      animation: tint 7.2s linear infinite, twinkle 3.6s ease-in-out infinite;
+      animation-delay: calc(var(--i) * -1.6s), calc(var(--i) * .4s - 3.6s);
+    }
+    @keyframes tint {
+      0%, 100% { color: #ff6151; }
+      20% { color: #ffbd52; }
+      34% { color: #fff092; }
+      52% { color: #52f4bb; }
+      70% { color: #71d5ff; }
+      86% { color: #ff92cb; }
+    }
+    @keyframes twinkle {
+      0%, 50%, 100% { opacity: 1; }
+      23% { opacity: .25; }
+      65% { opacity: .8; }
+      81% { opacity: .42; }
+    }
+  </style>
   <defs>
     <radialGradient id="glow">
-      <stop stop-color="#ffcb6e" stop-opacity=".6"/><stop offset="1" stop-color="#ffbe51" stop-opacity="0"/>
+      <stop stop-color="white"/>
+      <stop offset=".4" stop-color="white" stop-opacity=".46"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
     </radialGradient>
+    <mask id="halo">
+      <circle cy="8" r="13" fill="url(#glow)"/>
+    </mask>
     <g id="lamp">
-      <circle cy="8" r="13" fill="url(#glow)" opacity=".55"/>
+      <circle cy="8" r="13" fill="currentColor" mask="url(#halo)"/>
       <rect x="-2.6" y="-1" width="5.2" height="6" rx="1" fill="#254948"/>
       <path fill="currentColor" d="M-2 4h4q4 9-2 10-6-1-2-10Z"/>
       <path d="m-1 7 .3 3" stroke="#fff8cc" stroke-width="1.5" stroke-linecap="round"/>
     </g>
   </defs>
   <path d="M-2 0Q88 27 176 0Q264 27 354 0" fill="none" stroke="#285050" stroke-width="2"/>
-  <use href="#lamp" color="#ff614c" transform="translate(10 3) rotate(-15)"/>
-  <use href="#lamp" color="#ffe387" transform="translate(49 11) rotate(-9)"/>
-  <use href="#lamp" color="#78dfd4" transform="translate(88 13)"/>
-  <use href="#lamp" color="#ff9450" transform="translate(127 11) rotate(9)"/>
-  <use href="#lamp" color="#ffde7e" transform="translate(166 3) rotate(15)"/>
-  <use href="#lamp" color="#53cec0" transform="translate(198 6) rotate(-13)"/>
-  <use href="#lamp" color="#ff715d" transform="translate(242 13) rotate(-4)"/>
-  <use href="#lamp" color="#ffe387" transform="translate(286 13) rotate(5)"/>
-  <use href="#lamp" color="#76dbc8" transform="translate(330 6) rotate(13)"/>
+  <use href="#lamp" style="--i:0" color="#ff614c" transform="translate(10 3) rotate(-15)"/>
+  <use href="#lamp" style="--i:1" color="#ffe387" transform="translate(49 11) rotate(-9)"/>
+  <use href="#lamp" style="--i:2" color="#78dfd4" transform="translate(88 13)"/>
+  <use href="#lamp" style="--i:3" color="#ff9450" transform="translate(127 11) rotate(9)"/>
+  <use href="#lamp" style="--i:4" color="#ffde7e" transform="translate(166 3) rotate(15)"/>
+  <use href="#lamp" style="--i:5" color="#53cec0" transform="translate(198 6) rotate(-13)"/>
+  <use href="#lamp" style="--i:6" color="#ff715d" transform="translate(242 13) rotate(-4)"/>
+  <use href="#lamp" style="--i:7" color="#ffe387" transform="translate(286 13) rotate(5)"/>
+  <use href="#lamp" style="--i:8" color="#76dbc8" transform="translate(330 6) rotate(13)"/>
 </svg>

@@ -21,7 +21,7 @@
     pointer-events: none;
     inset: 100% 0 auto;
     height: 25px;
-    background: url("../images/new-year/garland.svg") center top / auto 100% repeat-x;
+    background: url("../images/new-year/garland.svg?v=2") center top / auto 100% repeat-x;
 }
 
 .site-footer {
@@ -107,6 +107,10 @@
 }
 
 @media screen and (prefers-reduced-motion: no-preference) {
+    .site-header::after {
+        background-image: url("../images/new-year/garland.svg?v=2#animated");
+    }
+
     .snowfall {
         position: fixed;
         inset: 0;

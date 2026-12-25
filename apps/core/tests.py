@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from . import content, fives
 from .testing import NewsFixture
-from .models import Calendar, Category, Document, DocumentType, Gender, News, Sportsman, TournamentType, Year
+from .models import Calendar, CalendarKind, Category, Document, DocumentType, Gender, News, Sportsman, TournamentType, Year
 
 
 class HomePageTests(NewsFixture):
@@ -371,7 +371,7 @@ class CalendarTests(TestCase):
             )
             cls.events.append(Calendar.objects.create(
                 year=year, starts_on=day, ends_on=day, venue='Калуга', title=f'Турнир {day}',
-                tournament_type=TournamentType.SINGLES, regulation=doc, **audit,
+                kind=CalendarKind.FBKO, tournament_type=TournamentType.SINGLES, regulation=doc, **audit,
             ))
 
     def setUp(self):
@@ -390,6 +390,21 @@ class CalendarTests(TestCase):
         starts = response.content.decode().split('id="calendar">', 1)[1].split('</section>', 1)[0]
         self.assertEqual(starts.count('href='), 1)
         self.assertNotIn('Открыть регламент', starts)
+
+    def test_home_filters_by_federation_before_limiting_starts(self):
+        for event, kind in zip(self.events[2:5], [CalendarKind.NATIONAL, CalendarKind.ALL_RUSSIAN, '']):
+            Calendar.objects.filter(pk=event.pk).update(kind=kind)
+        homepage = self.client.get('/')
+        self.assertEqual(list(homepage.context['events']), [self.events[1], self.events[0]])
+        calendar = self.client.get(self.url)
+        for event in self.events[2:5]:
+            self.assertNotContains(homepage, event.title)
+            self.assertContains(calendar, event.title)
+
+        Calendar.objects.filter(kind=CalendarKind.FBKO).update(kind=CalendarKind.NATIONAL)
+        homepage = self.client.get('/')
+        self.assertContains(homepage, 'Ближайшие турниры ФБКО пока не запланированы')
+        self.assertNotContains(homepage, '<article class="event">')
 
     def test_only_attached_regulations_are_linked(self):
         event = self.events[3]
@@ -410,13 +425,13 @@ class CalendarTests(TestCase):
                 response = self.client.get('/')
                 self.assertContains(response, '<article class="event">', count=count)
                 if not count:
-                    self.assertContains(response, 'Ближайшие турниры пока не запланированы')
+                    self.assertContains(response, 'Ближайшие турниры ФБКО пока не запланированы')
                     self.assertContains(response, f'href="{self.url}?period=all"')
                     self.assertContains(self.client.get(self.url, {'period': 'all'}), self.events[0].title)
 
     def test_no_events(self):
         Calendar.objects.all().delete()
-        self.assertContains(self.client.get('/'), 'Ближайшие турниры пока не запланированы')
+        self.assertContains(self.client.get('/'), 'Ближайшие турниры ФБКО пока не запланированы')
         response = self.client.get(self.url)
         self.assertContains(response, 'Турниров пока нет')
         self.assertNotContains(response, 'name="year"')
@@ -425,7 +440,7 @@ class CalendarTests(TestCase):
         response = self.client.get(self.url)
         self.assertTemplateUsed(response, 'core/calendar.html')
         self.assertEqual([month['date'].month for month in response.context['months']], [1, 2, 3])
-        self.assertContains(response, 'Сегодня · Личные')
+        self.assertContains(response, 'Сегодня · Турнир ФБКО · Личные')
         self.assertContains(response, '<time datetime="2027-03-07" aria-label="Турниры 7 марта 2027">7</time>', html=True)
         self.assertNotContains(response, 'href="#')
         self.assertNotContains(response, self.events[5].title)
