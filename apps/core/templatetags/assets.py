@@ -7,9 +7,14 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.templatetags.static import static
 from django.utils.html import format_html
 
-from apps.core.models import Holiday
+from apps.core.models import Holiday, Year
 
 register = template.Library()
+
+
+@register.simple_tag
+def current_season():
+    return Year.current()
 
 
 @register.simple_tag

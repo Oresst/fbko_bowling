@@ -1,5 +1,6 @@
 {% extends "panel/base.html" %}
 {% block main_class %} panel-login{% endblock %}
+{% block scripts %}{% include "includes/cookie_notice.html" %}{% endblock %}
 {% block main %}
     <div class="login-card">
         <form method="post" action="{% url 'panel:login' %}">
@@ -18,6 +19,7 @@
                 {{ form.password }}
             </div>
             <button type="submit" class="button">Войти</button>
+            <a class="privacy-link" href="{% url 'core:privacy' %}">Политика конфиденциальности</a>
         </form>
     </div>
 {% endblock %}

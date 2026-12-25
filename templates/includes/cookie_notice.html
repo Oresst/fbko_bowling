@@ -1,0 +1,16 @@
+{% load assets %}
+<aside class="cookie-notice" aria-labelledby="cookie-title" data-version="1">
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+        <path d="M17 3a13 13 0 1 0 12 12 7 7 0 0 1-7-6 6 6 0 0 1-5-6Z"/>
+        <g fill="currentColor" stroke="none">
+            <circle cx="11" cy="12" r="2"/><circle cx="19" cy="17" r="2"/>
+            <circle cx="12" cy="22" r="1.6"/><circle cx="24" cy="4" r="1.5"/>
+            <circle cx="29" cy="9" r="1.3"/>
+        </g>
+    </svg>
+    <strong id="cookie-title">Мы используем cookie</strong>
+    <p>Технические cookie помогают защитить вход и формы сайта. Выбранная тема оформления сохраняется в вашем браузере.</p>
+    <a href="{% url 'core:privacy' %}#cookies">Подробнее о cookie</a>
+    <button type="button" hidden>Понятно</button>
+</aside>
+{% script 'js/cookie-notice.js' %}

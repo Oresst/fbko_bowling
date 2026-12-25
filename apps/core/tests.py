@@ -8,6 +8,7 @@ from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from . import content, fives
 from .testing import NewsFixture
@@ -99,8 +100,29 @@ class HomePageTests(NewsFixture):
                 self.assertContains(homepage, f'href="{url}"')
                 self.assertEqual(self.client.get(url).status_code, 200)
         self.assertNotContains(homepage, '>Сборная</a>')
-        self.assertNotContains(homepage, 'href="/privacy/"')
-        self.assertEqual(self.client.get(reverse('core:privacy')).status_code, 200)
+        self.assertContains(homepage, 'href="/privacy/"')
+
+    def test_cookie_notice_and_policy(self):
+        for path in ['/', '/panel/login/', reverse('core:privacy')]:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertContains(response, 'href="/privacy/#cookies"', count=1)
+                self.assertContains(response, static('js/cookie-notice.js'), count=1)
+                self.assertContains(response, 'href="/privacy/"')
+                self.assertNotIn('fbko_notice', response.cookies)
+        policy = self.client.get(reverse('core:privacy'))
+        self.assertContains(policy, 'id="cookies"')
+        for key in ['fbko_notice', 'csrftoken', 'sessionid', 'messages', 'fbko-theme']:
+            self.assertContains(policy, f'<code>{key}</code>')
+        self.assertNotContains(policy, 'пока не опубликован')
+
+    def test_footer_year_uses_highest_season_even_on_filtered_pages(self):
+        self.assertFalse(Year.objects.exists())
+        self.assertContains(self.client.get('/'), f'© ФБКО, {timezone.localdate().year}')
+        for year in [2031, 2025]:
+            Year.objects.create(year=year, **self.audit)
+        for path in ['/', '/news/?year=2025', '/privacy/']:
+            self.assertContains(self.client.get(path), '© ФБКО, 2031')
 
 
 class NewsDetailTests(NewsFixture):
@@ -323,7 +345,7 @@ class BreadcrumbTests(NewsFixture):
                 self.assertTemplateUsed(response, 'includes/breadcrumbs.html')
                 self.assertContains(response, '<a href="/">Главная</a>')
                 self.assertNotContains(response, '← На главную')
-                self.assertNotContains(response, 'href="/privacy/"')
+                self.assertContains(response, 'href="/privacy/"')
         for item in self.items:
             response = self.client.get(reverse('core:article', args=[item.pk]), {'year': item.date.year, 'page': 2})
             self.assertContains(response, f'<h1>{item.title}</h1>')

@@ -18,7 +18,7 @@ from . import content
 from .documents import catalog, require_template_access
 from .news import news_blocks
 from .results import DIVISIONS, result_articles, tournament_results
-from .models import Calendar, DivisionCode, ExcelTemplate, Gender, News, Photo, Sportsman, TournamentType, Year
+from .models import Calendar, DivisionCode, ExcelTemplate, Gender, News, Photo, Sportsman, TournamentType
 from .statistics import athlete_season, published_games, seasons, standings
 
 STATISTICS_PAGE_SIZE = 15
@@ -84,7 +84,6 @@ def home(request):
         'filters': filters,
         'featured': news[0] if news else None,
         'feed': news[1:5],
-        'season': Year.current(),
         'events': _events('upcoming', timezone.localdate())[:3],
         'documents': content.DOCUMENT_LINKS,
     })

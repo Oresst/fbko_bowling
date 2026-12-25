@@ -1,5 +1,6 @@
 {% load static assets %}
 {% new_year_active as new_year %}
+{% current_season as season %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -23,6 +24,7 @@
         {% block content %}{% endblock %}
     </main>
     {% include "includes/footer.html" %}
+    {% include "includes/cookie_notice.html" %}
     {% endwith %}
     {% if new_year %}<div class="snowfall" aria-hidden="true"></div>{% endif %}
     {% script 'js/skip.js' %}

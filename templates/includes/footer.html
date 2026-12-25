@@ -6,7 +6,8 @@
             <a class="button" href="mailto:{{ contact_email }}">Написать в федерацию</a>
         </div>
         <div class="footer-meta">
-            <span>© ФБКО, {% now "Y" %}</span>
+            <span>© ФБКО, {% if season %}{{ season }}{% else %}{% now "Y" %}{% endif %}</span>
+            <a href="{% url 'core:privacy' %}">Политика конфиденциальности</a>
             {% if user.is_active and user.is_staff %}
                 <a href="{% url 'panel:index' %}">Панель управления</a>
             {% endif %}

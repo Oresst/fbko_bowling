@@ -688,8 +688,108 @@ svg {
 
 .footer-meta {
     min-height: 84px;
+    flex-wrap: wrap;
+    padding-block: 12px;
     color: #adbbc2;
     font-size: 14px;
+}
+
+.cookie-notice {
+    z-index: 5;
+    align-self: center;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "icon title button" "icon text button" "icon link button";
+    align-items: center;
+    gap: 5px 18px;
+    width: min(740px, 100% - 24px);
+    overflow: auto;
+    margin-block: 16px max(16px, env(safe-area-inset-bottom));
+    padding: 18px 22px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--documents);
+    box-shadow: 0 8px 36px rgb(5 17 26 / 22%);
+    font-size: 15px;
+    line-height: 1.4;
+}
+
+@media (min-height: 451px) {
+    .cookie-notice:has(button:not([hidden])) {
+        position: sticky;
+        bottom: max(16px, env(safe-area-inset-bottom));
+        max-height: 50svh;
+    }
+}
+
+.cookie-notice svg {
+    grid-area: icon;
+    align-self: start;
+    color: var(--label);
+}
+
+.cookie-notice strong {
+    grid-area: title;
+    font-size: 18px;
+}
+
+.cookie-notice p {
+    grid-area: text;
+    color: var(--muted);
+}
+
+.cookie-notice a {
+    grid-area: link;
+    justify-self: start;
+}
+
+.cookie-notice a, .privacy-link, .privacy a {
+    color: var(--label);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.cookie-notice button {
+    grid-area: button;
+    min-height: 44px;
+    padding: 10px 22px;
+    border-radius: var(--button-radius);
+    color: var(--navy);
+    background: var(--accent);
+    font: inherit;
+    font-weight: bold;
+}
+
+.cookie-notice button:hover {
+    background: #ff7951;
+}
+
+@media (max-width: 620px) {
+    .cookie-notice {
+        grid-template-areas: "icon title title" "text text text" "link link button";
+        gap: 10px;
+        padding: 14px;
+        font-size: 14px;
+    }
+
+    .cookie-notice svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    .cookie-notice strong {
+        font-size: 16px;
+    }
+
+    .cookie-notice button {
+        padding-inline: 16px;
+    }
+}
+
+@media print {
+    .cookie-notice {
+        display: none;
+    }
 }
 
 /* Внутренние страницы */
@@ -802,6 +902,42 @@ svg {
 .page section {
     border-top: 1px solid var(--line);
     padding-block: 24px;
+}
+
+.privacy h1 {
+    font-size: clamp(24px, 8.3vw, 48px);
+    hyphens: auto;
+}
+
+.privacy h2 {
+    font-size: clamp(23px, 6vw, 30px);
+    hyphens: auto;
+}
+
+.privacy #cookies {
+    scroll-margin-top: 20px;
+}
+
+.privacy dl {
+    padding: 20px;
+    background: var(--documents);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+}
+
+.privacy dt {
+    font-weight: bold;
+}
+
+.privacy dt:not(:first-child) {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+    margin-top: 16px;
+}
+
+.privacy dd {
+    color: var(--muted);
+    margin: 6px 0 0;
 }
 
 .page.page-wide, .page:has(> .contact-list) {
