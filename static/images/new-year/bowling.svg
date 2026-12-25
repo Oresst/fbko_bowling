@@ -3,11 +3,19 @@
     <linearGradient id="ivory">
       <stop stop-color="#bfd9e8"/><stop offset=".3" stop-color="#fff"/><stop offset=".58" stop-color="#fff9ea"/><stop offset="1" stop-color="#96bfd2"/>
     </linearGradient>
+    <radialGradient id="orange" cx=".32" cy=".2" r=".85">
+      <stop stop-color="#ffb35c"/><stop offset=".45" stop-color="#ff622c"/><stop offset=".8" stop-color="#e43b21"/><stop offset="1" stop-color="#952336"/>
+    </radialGradient>
     <g id="pin">
       <path fill="url(#ivory)" d="M0 0C-12 0-18 13-14 28-9 44-6 51-13 67-27 96-35 112-21 145q2 5 7 5h28q5 0 7-5C35 112 27 96 13 67 6 51 9 44 14 28 18 13 12 0 0 0Z"/>
       <path fill="#e43138" d="M-12 35q12 3 24 0l-2 9q-10 3-20 0Zm3 14q9 2 18 0l1 9q-10 3-20 0Z"/>
       <path fill="#fff" opacity=".76" d="M-17 88q-11 21-5 40 0-20 9-37 2-8-4-3Z"/>
       <path fill="#6293ac" opacity=".45" d="M-22 142q22 4 44 0l-2 5q-20 4-40 0Z"/>
+    </g>
+    <g id="hole">
+      <ellipse rx="7.5" ry="8.4" fill="#ffb368"/>
+      <ellipse cy="-1.4" rx="7.3" ry="8" fill="#401a24"/>
+      <ellipse cy="-3" rx="6.7" ry="6.2" fill="#151e29"/>
     </g>
   </defs>
   <ellipse cx="128" cy="184" rx="110" ry="10" fill="#8abacf" opacity=".56"/>
@@ -25,4 +33,11 @@
     <path d="m35 65-5 17m12-15-5 17" stroke="#ffc168" stroke-width="3"/>
     <path d="M-13 39Q1 42 14 36q6 8 2 17-14 8-30 4-4-9 1-18Z" fill="#0eab8b"/>
   </g>
+  <circle cx="88" cy="130" r="58" fill="url(#orange)"/>
+  <path d="M38 119q5-36 47-42-25 5-37 34-5 11-10 8Z" fill="#ffe7ba" opacity=".82"/>
+  <path d="M50 160q49 35 89-10-33 60-89 10Z" fill="#ff6632" opacity=".45"/>
+  <g transform="translate(84 119) rotate(-26)">
+    <use href="#hole" x="-13" y="-7"/><use href="#hole" x="13" y="-6"/><use href="#hole" y="21"/>
+  </g>
+  <path fill="#fff6c2" d="m121 96 2 9 8 2-8 2-2 9-2-9-8-2 8-2Z"/>
 </svg>

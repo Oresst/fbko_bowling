@@ -1,10 +1,6 @@
 {% load static %}
 <a class="brand" href="{% url 'core:home' %}">
-    {% if new_year and request.resolver_match.view_name == 'core:home' %}
-        <img class="jackal" src="{% static 'images/new-year/jackal.png' %}?v=2" width="46" height="46" alt="">
-    {% else %}
-        <img src="{% static 'images/ball.svg' %}" width="46" height="46" alt="">
-    {% endif %}
+    <img src="{% static 'images/ball.svg' %}" width="46" height="46" alt="">
     <span class="brand-short">ФБКО</span>
     {% if not short_brand %}
         <span class="brand-name">Федерация боулинга Калужской области</span>

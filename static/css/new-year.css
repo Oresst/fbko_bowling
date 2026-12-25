@@ -2,11 +2,7 @@
     position: relative;
 }
 
-.site-header .brand .jackal {
-    transform: translate(-8%, -3%) scale(1.4);
-}
-
-:is(.site-header, .site-footer) .brand:where(:not(:has(.jackal)))::before {
+:is(.site-header, .site-footer) .brand::before {
     content: "";
     pointer-events: none;
     position: absolute;
@@ -84,8 +80,8 @@
     right: 14%;
     transform: translateX(50%);
     aspect-ratio: 255 / 200;
-    background: url("../images/new-year/jackal.png?v=2") -10% 80% / auto 84% no-repeat,
-                url("../images/new-year/pins.svg") center / contain no-repeat;
+    background: url("../images/new-year/hat.svg") 18% 24% / 50% auto no-repeat,
+                url("../images/new-year/bowling.svg") center / contain no-repeat;
 }
 
 .winter-greeting {
