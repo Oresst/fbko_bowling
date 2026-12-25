@@ -14,11 +14,15 @@
         <div>
             <span class="label">Статистика спортсмена</span>
             <h1>{{ athlete }}</h1>
-            <p class="athlete-grade">
-                {% if athlete.get_grade_display == 'МС' %}Мастер спорта (МС)
-                {% elif athlete.get_grade_display == 'КМС' %}Кандидат в мастера спорта (КМС)
-                {% elif athlete.grade %}{{ athlete.get_grade_display }}
-                {% else %}Разряд не указан{% endif %}
+            <p class="athlete-grade{% if athlete.grade %} has-grade{% endif %}">
+                {% if athlete.grade %}
+                    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M8 11 3 2h6l3 5 3-5h6l-5 9" stroke-linejoin="round" stroke-width="1.7"/>
+                        <circle cx="12" cy="15" r="7" fill="var(--accent)" stroke="none"/>
+                        <path d="m12 10.5 1.4 2.9 3.2.5-2.3 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.3-2.2 3.2-.5Z" fill="var(--navy)" stroke="none"/>
+                    </svg>
+                {% endif %}
+                {{ athlete.grade_title }}
             </p>
         </div>
         {% if years %}

@@ -198,6 +198,21 @@ class Sportsman(models.Model):
             models.Index(Lower('first_name'), Lower('last_name'), 'gender', name='sportsman_name_gender_ci'),
         ]
 
+    @property
+    def grade_title(self):
+        return {
+            Grade.NONE: 'Разряд не указан',
+            Grade.JUNIOR_III: '3-й юношеский разряд',
+            Grade.JUNIOR_II: '2-й юношеский разряд',
+            Grade.JUNIOR_I: '1-й юношеский разряд',
+            Grade.III: '3-й разряд',
+            Grade.II: '2-й разряд',
+            Grade.I: '1-й разряд',
+            Grade.KMS: 'Кандидат в мастера спорта (КМС)',
+            Grade.MS: 'Мастер спорта (МС)',
+            Grade.MSMK: 'Мастер спорта международного класса (МСМК)',
+        }[self.grade]
+
     def raise_grade(self, grade):
         """При подтверждении импорта повышаем разряд, не затирая более высокий."""
         grade = Grade(grade)

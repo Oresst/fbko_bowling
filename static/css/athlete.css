@@ -11,7 +11,27 @@
 }
 
 .athlete-grade {
-    font-size: 18px;
+    font-size: 16px;
+}
+
+.athlete-grade.has-grade {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    padding: 6px 14px 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--background));
+    color: var(--text);
+    font-weight: bold;
+    line-height: 1.35;
+    text-wrap: balance;
+}
+
+.athlete-grade svg {
+    flex: none;
+    color: var(--label);
 }
 
 .year-stats {
@@ -203,10 +223,6 @@
 
     .year-stats dt {
         font-size: 14px;
-    }
-
-    .athlete-grade {
-        font-size: 16px;
     }
 
     .athlete-event summary {

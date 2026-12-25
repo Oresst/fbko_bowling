@@ -356,6 +356,26 @@ class TournamentResultsTests(TestCase):
         self.assertEqual(profile.context['tournaments'][1]['games'][-1], ('Финал', 220))
         self.assertEqual(self.client.get(self.profile, {'year': '2026'}).context['total'], 1080)
 
+    def test_athlete_grade_badge(self):
+        protocol = self.protocol()
+        self.play(protocol, [180] * 6)
+        self.tournament(date(2027, 6, 1), protocol=protocol)
+        for grade, title in [
+            (Grade.I, '1-й разряд'),
+            (Grade.II, '2-й разряд'),
+            (Grade.III, '3-й разряд'),
+            (Grade.JUNIOR_I, '1-й юношеский разряд'),
+            (Grade.KMS, 'Кандидат в мастера спорта (КМС)'),
+            (Grade.MS, 'Мастер спорта (МС)'),
+            (Grade.MSMK, 'Мастер спорта международного класса (МСМК)'),
+            (Grade.NONE, 'Разряд не указан'),
+        ]:
+            with self.subTest(grade=grade):
+                Sportsman.objects.filter(pk=self.player.pk).update(grade=grade)
+                page = self.client.get(self.profile)
+                self.assertContains(page, title)
+                self.assertContains(page, 'class="athlete-grade has-grade"', count=int(bool(grade)))
+
     def test_pagination_and_profile_return(self):
         protocol = self.protocol()
         self.play(protocol, [100]*6)
