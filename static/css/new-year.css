@@ -17,6 +17,7 @@
 .site-header::after {
     content: "";
     position: absolute;
+    z-index: -1;
     pointer-events: none;
     inset: 100% 0 auto;
     height: 25px;

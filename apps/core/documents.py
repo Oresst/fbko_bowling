@@ -1,11 +1,17 @@
 """Документы для публичной библиотеки и панели."""
 
+from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 
 from .models import Document, DocumentType
 
 
 GROUPS = {DocumentType.REGULATION: 'rules', DocumentType.FEDERATION: 'general', DocumentType.NEWS: 'news'}
+
+
+def require_template_access(user):
+    if not (user.is_active and user.is_superuser):
+        raise PermissionDenied
 
 
 def catalog_entry(doc):

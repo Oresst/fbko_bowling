@@ -1,20 +1,23 @@
 from calendar import Calendar as MonthCalendar
+from io import BytesIO
 from itertools import groupby
 
 from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.db.models.functions import Coalesce
-from django.http import Http404, QueryDict
+from django.http import FileResponse, Http404, QueryDict
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_safe
 
 from . import content
-from .documents import catalog
+from .documents import catalog, require_template_access
 from .news import news_blocks
 from .results import DIVISIONS, result_articles, tournament_results
-from .models import Calendar, DivisionCode, Gender, News, Photo, Sportsman, Year
+from .models import Calendar, DivisionCode, ExcelTemplate, Gender, News, Photo, Sportsman, Year
 from .statistics import athlete_season, published_games, seasons, standings
 
 STATISTICS_PAGE_SIZE = 15
@@ -175,9 +178,19 @@ def article(request, pk):
     return _render_news(request, template, context)
 
 
+@never_cache
+@require_safe
 def documents(request):
     tab = request.GET.get('tab', 'all')
-    if tab not in content.DOCUMENT_TABS:
+    tabs = content.DOCUMENT_TABS.copy()
+    if request.user.is_active and request.user.is_superuser:
+        tabs['templates'] = 'Шаблоны'
+    if tab == 'templates':
+        require_template_access(request.user)
+        return render(request, 'core/documents.html', {
+            'tabs': tabs, 'tab': tab, 'templates': ExcelTemplate.objects.defer('data'),
+        })
+    if tab not in tabs:
         tab = 'all'
     groups = []
     records = catalog()
@@ -188,10 +201,18 @@ def documents(request):
         if files:
             groups.append({'title': label, 'files': files})
     return render(request, 'core/documents.html', {
-        'tabs': content.DOCUMENT_TABS,
+        'tabs': tabs,
         'tab': tab,
         'groups': groups,
     })
+
+
+@never_cache
+@require_safe
+def excel_template_download(request, pk):
+    require_template_access(request.user)
+    item = get_object_or_404(ExcelTemplate, pk=pk)
+    return FileResponse(BytesIO(item.data), as_attachment=True, filename=item.original_name)
 
 
 def results(request):

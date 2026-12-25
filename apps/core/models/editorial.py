@@ -1,4 +1,6 @@
-"""Новости, публичные файлы MinIO и независимый календарь событий."""
+"""Новости, документы, закрытые шаблоны Excel и календарь событий."""
+
+from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -6,6 +8,7 @@ from django.db import models, transaction
 from django.db.models import F, Q
 from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
+from django.urls import reverse
 from django.utils import timezone
 
 from ..storage import delete_after_commit, public_url
@@ -39,6 +42,37 @@ class CoverTemplate(Audited):
     @property
     def url(self):
         return public_url(settings.MINIO_COVER_BUCKET, self.object_key)
+
+
+class ExcelTemplate(models.Model):
+    """Закрытые книги хранятся отдельно от публичных PDF и их вложений."""
+
+    title = models.CharField('Название', max_length=255)
+    original_name = models.CharField('Имя файла', max_length=255)
+    size = models.PositiveIntegerField('Размер, байт')
+    data = models.BinaryField('Книга Excel')
+    updated_at = models.DateTimeField('Изменено', auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name='+',
+        db_column='updated_by', verbose_name='Последний редактор',
+    )
+
+    class Meta:
+        db_table = 'excel_templates'
+        ordering = ['-updated_at', '-pk']
+        verbose_name = 'шаблон Excel'
+        verbose_name_plural = 'шаблоны Excel'
+
+    @property
+    def extension(self):
+        return Path(self.original_name).suffix[1:].upper()
+
+    @property
+    def url(self):
+        return reverse('core:excel_template_download', args=[self.pk])
+
+    def __str__(self):
+        return self.title
 
 
 class DocumentType(models.TextChoices):

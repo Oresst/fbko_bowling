@@ -1,12 +1,12 @@
 from datetime import date
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import quote
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from django.contrib.auth import get_user_model
-from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 from django.test import TestCase
@@ -16,6 +16,9 @@ from apps.core.models import (
     Division, Game, Gender, Grade, Member, Outcome, Protocol, Sportsman, Stage, StageCode, StageResult,
     Tournament, TournamentType, Year,
 )
+
+
+SINGLES_TEMPLATE = Path(__file__).resolve().parents[1] / 'core/migrations/data/FBKO-Singles.xlsx'
 
 
 def workbook(changes=None, *, playoffs=True, women=True):
@@ -37,7 +40,7 @@ def workbook(changes=None, *, playoffs=True, women=True):
     sheets = {'xl/worksheets/sheet1.xml': data,
               'xl/worksheets/sheet2.xml': {f'{col}6': v for col, v in female.items()}}
     buf = BytesIO()
-    with ZipFile(finders.find('protocols/FBKO-Singles.xlsx')) as source, ZipFile(buf, 'w') as out:
+    with ZipFile(SINGLES_TEMPLATE) as source, ZipFile(buf, 'w') as out:
         for path in source.namelist():
             xml = source.read(path)
             if path in sheets:
@@ -81,9 +84,8 @@ class ProtocolCreateTests(TestCase):
             self.assertNotContains(page, f'<option value="{kind}"')
 
     def test_singles_template(self):
-        path = 'protocols/FBKO-Singles.xlsx'
-        self.assertContains(self.client.get(self.url), path)
-        with open(finders.find(path), 'rb') as template:
+        self.assertNotContains(self.client.get(self.url), 'FBKO-Singles.xlsx')
+        with SINGLES_TEMPLATE.open('rb') as template:
             response = self.client.post(self.url, self.data | {'file': template})
         self.assertContains(response, 'Заполните квалификацию')
         self.assertNotContains(response, 'Подтвердить импорт')

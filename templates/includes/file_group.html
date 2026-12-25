@@ -3,14 +3,14 @@
     <ul>
         {% for doc in files %}
             <li>
-                <a class="file" href="{{ doc.url }}" target="_blank" rel="noopener">
-                    <span class="pdf-icon">PDF</span>
+                <a class="file" href="{{ doc.url }}" {% if excel %}download{% else %}target="_blank" rel="noopener"{% endif %}>
+                    <span class="pdf-icon">{% if excel %}{{ doc.extension }}{% else %}PDF{% endif %}</span>
                     <span>
                         <strong>{{ doc.title }}</strong>
-                        <span class="file-meta">{{ doc.size|filesizeformat }}</span>
+                        <span class="file-meta">{% if excel %}{{ doc.original_name }} · {% endif %}{{ doc.size|filesizeformat }}</span>
                     </span>
                     <span class="download">
-                        <span>Открыть</span>
+                        <span>{% if excel %}Скачать{% else %}Открыть{% endif %}</span>
                         {% include "includes/download_icon.html" %}
                     </span>
                 </a>

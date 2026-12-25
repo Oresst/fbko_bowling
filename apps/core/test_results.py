@@ -73,7 +73,7 @@ class TournamentResultsTests(TestCase):
         self.assertEqual(self.client.get(self.profile).status_code, 404)
         self.assertEqual(self.client.get('/results/team-fives/').status_code, 404)
         self.assertIsNone(finders.find('protocols/team-fives.pdf'))
-        self.assertIsNotNone(finders.find('protocols/FBKO-Singles.xlsx'))
+        self.assertIsNone(finders.find('protocols/FBKO-Singles.xlsx'))
         self.client.force_login(self.staff)
         for path in ('/panel/results/', '/panel/protocols/'):
             self.assertContains(self.client.get(path), 'Записей не найдено')

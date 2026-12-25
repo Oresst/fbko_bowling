@@ -21,10 +21,18 @@
             {% endfor %}
         </nav>
     </div>
-    {% for group in groups %}
-        {% include "includes/file_group.html" with title=group.title files=group.files only %}
-    {% empty %}
-        <p class="empty">В этом разделе пока нет документов.</p>
-    {% endfor %}
+    {% if tab == 'templates' %}
+        {% if templates %}
+            {% include "includes/file_group.html" with title="Шаблоны Excel" files=templates excel=True only %}
+        {% else %}
+            <p class="empty">Шаблонов пока нет.</p>
+        {% endif %}
+    {% else %}
+        {% for group in groups %}
+            {% include "includes/file_group.html" with title=group.title files=group.files only %}
+        {% empty %}
+            <p class="empty">В этом разделе пока нет документов.</p>
+        {% endfor %}
+    {% endif %}
 </section>
 {% endblock %}

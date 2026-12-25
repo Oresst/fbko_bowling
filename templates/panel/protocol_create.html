@@ -1,5 +1,5 @@
 {% extends "panel/base.html" %}
-{% load assets static %}
+{% load assets %}
 {% block extra_head %}{% stylesheet 'css/news-editor.css' %}{% stylesheet 'css/standings.css' %}{% endblock %}
 {% block main %}
 <form class="editor protocol-editor" method="post" enctype="multipart/form-data" data-original-type="{{ protocol.tournament_type|default:'' }}">
@@ -44,7 +44,6 @@
                 </label>
                 <button class="remove-image" type="button" hidden>Убрать файл</button>
                 <p class="hint">Приложите одну книгу с мужским и женским зачётами. Исходный файл не сохраняется на сервере.</p>
-                <a class="preview-toggle" href="{% static 'protocols/FBKO-Singles.xlsx' %}" download>Скачать шаблон для личных соревнований (XLSX)</a>
             </div>
         </section>
     </div>
