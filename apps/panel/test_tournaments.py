@@ -232,7 +232,7 @@ class TournamentCreateTests(TestCase):
         self.assertNotContains(self.client.get('/results/'), item.title)
         self.change_publication('publish')
         visitor = Client()
-        with self.assertNumQueries(1):
+        with self.assertNumQueries(2):  # Список турниров и праздничное оформление.
             page = visitor.get('/results/')
         self.assertContains(page, item.pdf_url, count=3)
         self.change_publication('unpublish')

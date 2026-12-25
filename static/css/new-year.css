@@ -1,0 +1,192 @@
+.site-header .brand, .site-footer .brand {
+    position: relative;
+}
+
+.site-header .brand .jackal {
+    transform: translate(-8%, -3%) scale(1.4);
+}
+
+:is(.site-header, .site-footer) .brand:where(:not(:has(.jackal)))::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    width: 49px;
+    height: 30px;
+    left: -7px;
+    top: -15px;
+    transform: rotate(-9deg);
+    background: url("../images/new-year/hat.svg") center / contain no-repeat;
+}
+
+.site-header::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 100% 0 auto;
+    height: 25px;
+    background: url("../images/new-year/garland.svg") center top / auto 100% repeat-x;
+}
+
+.site-footer {
+    background-image: url("../images/new-year/snow.svg"), linear-gradient(115deg, #11364a, var(--navy) 72%);
+    background-size: 360px auto, auto;
+    background-blend-mode: soft-light, normal;
+}
+
+.new-year-banner {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    height: clamp(162px, 15.4vw, 210px);
+    background: radial-gradient(ellipse at 50% 125%, #3c97a3, transparent 68%),
+                linear-gradient(#102b3f, #174860 63%, #338a97);
+    color: #fffaf0;
+}
+
+.new-year-banner::before, .new-year-banner::after, .winter-scene, .winter-scene::before, .winter-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.new-year-banner::before {
+    background: url("../images/new-year/snow.svg") center 36% / 402px auto repeat;
+    mask-image: linear-gradient(90deg, black 22%, #0003 34% 66%, black 78%);
+}
+
+.new-year-banner::after {
+    background: url("../images/new-year/forest.svg") center bottom / auto 63% repeat-x;
+    mask-image: radial-gradient(ellipse 32% 46% at 50% 43%, transparent 40%, #0002 68%, black);
+    z-index: -1;
+}
+
+.winter-scene {
+    width: min(100%, 1220px);
+    margin-inline: auto;
+}
+
+.winter-scene::before, .winter-scene::after {
+    top: auto;
+    height: 94%;
+    background: center bottom / contain no-repeat;
+}
+
+.winter-scene::before {
+    width: 28%;
+    background-image: url("../images/new-year/tree.svg");
+}
+
+.winter-scene::after {
+    left: auto;
+    right: 14%;
+    transform: translateX(50%);
+    aspect-ratio: 255 / 200;
+    background: url("../images/new-year/jackal.png?v=2") -10% 80% / auto 84% no-repeat,
+                url("../images/new-year/pins.svg") center / contain no-repeat;
+}
+
+.winter-greeting {
+    position: relative;
+    text-align: center;
+    text-shadow: 0 3px 10px #08233577;
+}
+
+.winter-greeting strong {
+    display: block;
+    font: 700 clamp(36px, 4.4vw, 62px)/1.1 var(--heading);
+    text-transform: uppercase;
+    letter-spacing: .025em;
+}
+
+.winter-greeting span {
+    display: block;
+    margin-top: 6px;
+    font-size: clamp(15px, 1.4vw, 19px);
+    font-weight: bold;
+    color: #ffdf99;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    .snowfall {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    /* За один цикл слой проходит ровно одну высоту повторяющегося рисунка. */
+    .snowfall::before, .snowfall::after {
+        --tile-height: 420px;
+        content: "";
+        position: absolute;
+        inset: calc(-1 * var(--tile-height)) -36px 0;
+        background: url("../images/new-year/flakes.svg") repeat;
+        background-size: auto var(--tile-height);
+        opacity: .55;
+        animation: snow-fall 14s linear infinite, snow-drift 7s ease-in-out infinite alternate;
+    }
+
+    .snowfall::after {
+        --tile-height: 630px;
+        background-position: 220px 85px;
+        opacity: .8;
+        animation-duration: 9s, 5s;
+        animation-delay: -4s, -6s;
+    }
+
+    @keyframes snow-fall {
+        to { transform: translateY(var(--tile-height)); }
+    }
+
+    @keyframes snow-drift {
+        from { translate: -32px 0; }
+        to { translate: 32px 0; }
+    }
+}
+
+@media (max-width: 660px) {
+    .site-header .brand::before {
+        width: 38px;
+        height: 24px;
+        left: -6px;
+        top: -12px;
+    }
+    .site-header::after { height: 18px; }
+    .new-year-banner { height: 190px; }
+    .new-year-banner::after { background-size: auto 48%; mask-image: none; }
+    .winter-greeting { align-self: start; margin-top: 26px; }
+    .winter-greeting strong { font-size: clamp(29px, 8.5vw, 38px); }
+    .winter-greeting span { font-size: 14px; margin-top: 3px; }
+    .winter-scene::before, .winter-scene::after { height: 52%; }
+    .winter-scene::before { width: 44%; }
+    .winter-scene::after { right: 22%; }
+}
+
+@media (max-width: 380px) {
+    .site-header .brand::before { width: 32px; left: -4px; }
+}
+
+.holiday-editor .editor-label label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    min-height: 40px;
+}
+
+.holiday-editor input[type=checkbox] { margin: 0; width: 20px; height: 20px; }
+.holiday-editor .new-year-banner { border-radius: 10px; }
+.holiday-editor .editor-card:has(input[type=checkbox]:not(:checked)) .new-year-banner { display: none; }
+
+@media (max-width: 450px) {
+    .holiday-editor .editor-actions > * { flex: 1 1 100%; }
+}
+
+@media print {
+    .new-year-banner, .site-header::after, :is(.site-header, .site-footer) .brand::before { display: none; }
+    .site-footer { background-image: none; }
+}

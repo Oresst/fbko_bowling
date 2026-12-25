@@ -79,6 +79,23 @@ class Year(Audited):
         return str(self.year)
 
 
+class Holiday(models.Model):
+    NEW_YEAR = 'new_year'
+
+    name = models.CharField('Название', max_length=100)
+    code = models.SlugField('Код оформления', unique=True, help_text='Для новогоднего оформления используйте new_year.')
+    is_active = models.BooleanField('Активен', default=False)
+
+    class Meta:
+        db_table = 'holidays'
+        ordering = ['name']
+        verbose_name = 'праздник'
+        verbose_name_plural = 'праздники'
+
+    def __str__(self):
+        return self.name
+
+
 class Technical(models.Model):
     id = models.BigIntegerField(primary_key=True, default=1, editable=False)
     ram_total = models.PositiveBigIntegerField('Всего ОЗУ, байт')

@@ -3,6 +3,7 @@
 {% block title %}Новости федерации — ФБКО{% endblock %}
 
 {% block content %}
+{% if new_year %}{% include 'includes/new_year.html' %}{% endif %}
 <section class="container news" id="news">
     <div class="news-heading">
         <h1>Новости федерации</h1>

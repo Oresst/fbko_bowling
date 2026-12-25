@@ -122,6 +122,8 @@ body {
 
 #sections {
     justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: 12px;
 }
 
 #sections a {
@@ -597,6 +599,15 @@ main {
 
 .resources meter::-webkit-meter-optimum-value {
     background: var(--accent);
+}
+
+@media (min-width: 1001px) and (max-width: 1220px) {
+    #sections:has(> a:nth-child(8)) a {
+        flex-direction: column;
+        gap: 6px;
+        padding-block: 12px;
+        font-size: 14px;
+    }
 }
 
 @media (max-width: 1000px) {

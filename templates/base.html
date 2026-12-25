@@ -1,4 +1,5 @@
 {% load static assets %}
+{% new_year_active as new_year %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -11,6 +12,7 @@
     {% script 'js/theme.js' %}
     {% script 'js/site.js' %}
     {% stylesheet 'css/site.css' %}
+    {% if new_year %}{% stylesheet 'css/new-year.css' %}{% endif %}
     {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -22,6 +24,7 @@
     </main>
     {% include "includes/footer.html" %}
     {% endwith %}
+    {% if new_year %}<div class="snowfall" aria-hidden="true"></div>{% endif %}
     {% script 'js/skip.js' %}
     {% block scripts %}{% endblock %}
 </body>

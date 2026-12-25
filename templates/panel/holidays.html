@@ -1,0 +1,38 @@
+{% extends 'panel/base.html' %}
+{% load assets %}
+{% block extra_head %}
+    {% stylesheet 'css/news-editor.css' %}
+    {% stylesheet 'css/new-year.css' %}
+{% endblock %}
+{% block main %}
+<form class="editor holiday-editor" method="post">
+    {% csrf_token %}
+    {{ formset.management_form }}
+    <div class="panel-tools">
+        <h1>{{ title }}</h1>
+        <div class="editor-actions">
+            <a class="secondary" href="{% url 'core:home' %}" target="_blank" rel="noopener">Открыть сайт ↗</a>
+            {% if formset.forms %}<button type="submit" class="panel-action">Сохранить изменения</button>{% endif %}
+        </div>
+    </div>
+    {{ formset.non_form_errors }}
+    <div class="editor-column">
+        {% for form in formset %}
+            <section class="editor-card" aria-labelledby="holiday-{{ form.instance.pk }}">
+                {{ form.id }}
+                {{ form.errors }}
+                <div class="editor-label">
+                    <h2 id="holiday-{{ form.instance.pk }}">{{ form.instance.name }}</h2>
+                    <label>{{ form.is_active }} Активен</label>
+                </div>
+                {% if form.instance.code == form.instance.NEW_YEAR %}
+                    <p class="hint">На всех страницах сайта появятся падающий снег, гирлянда и праздничный логотип, а на главной — ещё и поздравление. Чтобы убрать оформление, снимите галочку и сохраните изменения.</p>
+                    {% include 'includes/new_year.html' %}
+                {% endif %}
+            </section>
+        {% empty %}
+            <p>Праздники пока не добавлены.</p>
+        {% endfor %}
+    </div>
+</form>
+{% endblock %}

@@ -34,7 +34,8 @@ from apps.core.news import news_blocks
 
 from . import data
 from .forms import (
-    CalendarForm, CategoryCreateForm, DocumentForm, NewsForm, ProtocolCreateForm, TournamentCreateForm, YearCreateForm,
+    CalendarForm, CategoryCreateForm, DocumentForm, HolidayFormSet, NewsForm, ProtocolCreateForm, TournamentCreateForm,
+    YearCreateForm,
 )
 
 logger = logging.getLogger(__name__)
@@ -230,6 +231,8 @@ def _technical_context():
 
 def _panel_context(user, key):
     navigation = {name: label for name, (label, _) in SECTIONS.items()}
+    if user.is_superuser or (user.pk and user.has_perm('core.change_holiday')):
+        navigation['holidays'] = 'Праздники'
     if user.is_superuser:
         navigation['backups'] = 'Резервные копии'
     return {
@@ -264,6 +267,23 @@ def backups(request):
     context = _panel_context(request.user, 'backups')
     context.update(_list_context('backups', data.BACKUPS, request.GET))
     return render(request, 'panel/backups.html', context)
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_http_methods(['GET', 'POST'])
+def holidays(request):
+    if not request.user.has_perm('core.change_holiday'):
+        raise PermissionDenied
+    formset = HolidayFormSet(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and formset.is_valid():
+        with transaction.atomic():
+            formset.save()
+        messages.success(request, 'Настройки праздничного оформления сохранены.')
+        return redirect('panel:holidays')
+    return render(request, 'panel/holidays.html', {
+        **_panel_context(request.user, 'holidays'), 'formset': formset,
+    })
 
 
 @never_cache

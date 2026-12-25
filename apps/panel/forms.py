@@ -17,8 +17,11 @@ from python_calamine import CalamineError, CalamineWorkbook, PasswordError, Shee
 from apps.core import storage
 from apps.core.singles import read_singles
 from apps.core.models import (
-    Calendar, Category, CoverTemplate, Document, DocumentType, News, Photo, Protocol, Tournament, TournamentType, Year,
+    Calendar, Category, CoverTemplate, Document, DocumentType, Holiday, News, Photo, Protocol, Tournament, TournamentType, Year,
 )
+
+
+HolidayFormSet = forms.modelformset_factory(Holiday, fields=('is_active',), extra=0, edit_only=True)
 
 
 class MultipleInput(forms.ClearableFileInput):

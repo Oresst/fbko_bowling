@@ -81,7 +81,7 @@ class TournamentResultsTests(TestCase):
     def test_grouping_and_pdf_without_news(self):
         dates = [date(2028, 2, 1), date(2028, 1, 27), date(2028, 1, 2), date(2027, 12, 9)]
         events = [self.tournament(day) for day in dates]
-        with self.assertNumQueries(1):
+        with self.assertNumQueries(2):  # Турниры с новостями и флаг праздничного оформления.
             page = self.client.get('/results/')
         self.assertEqual([row['date'] for row in page.context['tournaments']], dates)
         self.assertContains(page, 'id="month-2028-01"', count=1)

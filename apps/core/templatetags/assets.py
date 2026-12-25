@@ -7,7 +7,14 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.templatetags.static import static
 from django.utils.html import format_html
 
+from apps.core.models import Holiday
+
 register = template.Library()
+
+
+@register.simple_tag
+def new_year_active():
+    return Holiday.objects.filter(code=Holiday.NEW_YEAR, is_active=True).exists()
 
 
 @register.filter
