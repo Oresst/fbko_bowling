@@ -37,7 +37,7 @@
                         {% for week in month.weeks %}
                             <tr>
                                 {% for day, marker in week %}
-                                    <td{% if marker %} title="{{ marker.titles }}" aria-label="{{ day }} {{ month.date|date:'E Y' }}. {{ marker.titles }}"{% endif %}>
+                                    <td{% if day == today.day and month.date.month == today.month and month.date.year == today.year %} aria-current="date"{% endif %}{% if marker %} title="{{ marker.titles }}" aria-label="{{ day }} {{ month.date|date:'E Y' }}. {{ marker.titles }}"{% endif %}>
                                         {% if marker %}
                                             <span class="schedule-day{% if marker.overlap %} overlap{% endif %}">
                                                 <span class="day-colors" data-count="{{ marker.kinds|length }}" aria-hidden="true">

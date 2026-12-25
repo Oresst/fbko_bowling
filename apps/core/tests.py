@@ -441,6 +441,8 @@ class CalendarTests(TestCase):
         self.assertTemplateUsed(response, 'core/calendar.html')
         self.assertEqual([month['date'].month for month in response.context['months']], [1, 2, 3])
         self.assertContains(response, 'Сегодня · Турнир ФБКО · Личные')
+        self.assertContains(response, 'aria-current="date"', count=1)
+        self.assertContains(response, '<td aria-current="date" title="Турнир ФБКО — Турнир 2027-01-17"')
         self.assertContains(response, '<time datetime="2027-03-07" aria-label="Турниры 7 марта 2027">7</time>', html=True)
         self.assertNotContains(response, 'href="#')
         self.assertNotContains(response, self.events[5].title)
@@ -467,6 +469,9 @@ class CalendarTests(TestCase):
             self.assertIn(event.title, marks[7 if event != self.events[3] else 8]['titles'])
         self.assertContains(response, 'class="schedule-day overlap"', count=4)
         self.assertContains(response, 'class="day-colors" data-count="3"', count=2)
+        for kind in CalendarKind.values:
+            self.assertContains(response, f'<span class="label" data-kind="{kind}">')
+            self.assertContains(response, f'<span data-kind="{kind}"></span>')
         self.assertNotContains(response, 'schedule-legend')
         self.assertNotContains(response, 'Тип не указан')
         self.assertNotContains(response, 'Несколько турниров')

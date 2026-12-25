@@ -106,6 +106,59 @@
     color: #ffdf99;
 }
 
+/* Календарь турниров */
+.archive.schedule {
+    --national: #ff827b;
+    --all-russian: #81d8ff;
+    --fbko: #52e2b2;
+    --winter-gold: #ffda84;
+}
+
+.schedule .month-panel {
+    background: url("../images/new-year/snow.svg") center top / 320px auto,
+                linear-gradient(145deg, #19516a, #102637 75%);
+    background-blend-mode: soft-light;
+    border-radius: 14px;
+}
+
+.schedule .month-panel h2 span,
+.schedule .month-panel :is(th, td):nth-last-child(-n+2) {
+    color: var(--winter-gold);
+}
+
+.schedule .month-panel th {
+    color: #c4deea;
+}
+
+.schedule .month-panel td {
+    padding: 9px 0 3px;
+    height: 38px;
+}
+
+.schedule .schedule-day {
+    width: min(100%, 26px);
+    position: relative;
+}
+
+.schedule .schedule-day::before {
+    content: "";
+    position: absolute;
+    inset: -25% 0 0;
+    pointer-events: none;
+    transform-origin: 50% 60%;
+    transform: rotate(16deg);
+    background: url("../images/new-year/ornament.svg") center / contain no-repeat;
+}
+
+.schedule .schedule-day.overlap time {
+    background: transparent;
+    color: var(--navy);
+}
+
+.schedule .schedule-day.overlap .day-colors[data-count="1"] span {
+    background: linear-gradient(90deg, var(--marker) 50%, color-mix(in srgb, var(--marker) 55%, white) 50%);
+}
+
 @media screen and (prefers-reduced-motion: no-preference) {
     .site-header::after {
         background-image: url("../images/new-year/garland.svg?v=2#animated");
