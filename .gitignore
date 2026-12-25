@@ -8,3 +8,4 @@ staticfiles/
 .DS_Store
 mockups/
 .env.prod
+/backups/

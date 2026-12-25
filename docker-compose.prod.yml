@@ -106,6 +106,7 @@ services:
         condition: service_completed_successfully
     volumes:
       - static_data:/app/staticfiles
+      - ./backups:/app/backups
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/panel/login/', timeout=4).close()"]
       start_period: 30s
@@ -120,6 +121,8 @@ services:
       target: monitor
     mem_limit: 96m
     environment: *django
+    volumes:
+      - ./backups:/app/backups
     depends_on:
       web:
         condition: service_healthy

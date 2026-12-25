@@ -11,6 +11,8 @@ urlpatterns = [
     path('login/', views.PanelLoginView.as_view(), name='login'),
     path('logout/', LogoutView.as_view(next_page='panel:login'), name='logout'),
     path('backups/', views.backups, name='backups'),
+    path('backups/create/', views.backup_create, name='backup_create'),
+    path('backups/<str:filename>/download/', views.backup_download, name='backup_download'),
     path('holidays/', views.holidays, name='holidays'),
     path('years/create/', views.year_create, name='year_create'),
     path('documents/create/', views.document_editor, name='document_create'),

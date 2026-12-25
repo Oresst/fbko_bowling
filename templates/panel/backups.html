@@ -1,15 +1,36 @@
 {% extends "panel/base.html" %}
+{% block actions %}
+    <form method="post" action="{% url 'panel:backup_create' %}" class="backup-create">
+        {% csrf_token %}
+        <button type="submit" class="panel-action"><span aria-hidden="true">＋</span> Создать копию</button>
+    </form>
+{% endblock %}
 {% block content %}
-    <p class="backup-note">Демонстрационные данные. Резервные копии пока не создаются.</p>
+    <section class="backup-info" aria-label="Резервное копирование PostgreSQL">
+        <div>
+            <h2>База данных PostgreSQL</h2>
+            <p>Автоматическая копия каждый день в 03:01 по Москве.</p>
+            <p>Фотографии и PDF хранятся отдельно в MinIO и в копию не входят.</p>
+        </div>
+        <dl>
+            <div><dt>Последняя копия</dt><dd>{{ latest_backup.created_at|date:"d.m.Y H:i"|default:"Копий пока нет" }}</dd></div>
+            <div><dt>Занято на диске</dt><dd>{{ backup_size|filesizeformat }}</dd></div>
+        </dl>
+    </section>
     {{ block.super }}
 {% endblock %}
 {% block columns %}
-    <th scope="col">Имя файла</th><th scope="col">Дата создания</th><th scope="col">Размер</th>
+    <th scope="col">Имя файла</th><th scope="col">Дата создания</th><th scope="col">Размер</th><th scope="col">Действие</th>
 {% endblock %}
 {% block row %}
     <tr>
-        <th scope="row">{{ row.title }}</th>
-        <td data-label="Дата создания">{{ row.date|date:"d.m.Y" }}</td>
+        <th scope="row" class="backup-name">{{ row.title }}</th>
+        <td data-label="Дата создания"><time datetime="{{ row.created_at|date:'c' }}">{{ row.created_at|date:"d.m.Y H:i:s" }}</time></td>
         <td data-label="Размер">{{ row.size|filesizeformat }}</td>
+        <td data-label="Действие">
+            <a class="backup-download" href="{% url 'panel:backup_download' row.title %}" download aria-label="Скачать {{ row.title }}">
+                {% include "panel/icon.html" with icon="download" %} Скачать
+            </a>
+        </td>
     </tr>
 {% endblock %}

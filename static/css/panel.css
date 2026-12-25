@@ -551,10 +551,34 @@ main {
     color: var(--muted);
 }
 
-.backup-note {
-    margin-bottom: 20px;
-    color: var(--muted);
+.backup-info, .backup-info dl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 36px;
 }
+
+.backup-info {
+    justify-content: space-between;
+    margin-bottom: 26px;
+    padding: 20px 24px;
+    background: var(--panel-surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.backup-info h2 { font-size: 24px; margin-bottom: 6px; }
+.backup-info dl, .backup-info p { margin: 0; }
+.backup-info p, .backup-info dt {
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.5;
+}
+.backup-info dd { margin: 4px 0 0; font-weight: bold; }
+.backup-name, .panel-message { overflow-wrap: anywhere; }
+.backup-download { display: inline-flex; align-items: center; gap: 7px; color: var(--label); }
+.backup-download:hover { text-decoration: underline; }
+.backup-create button:disabled { opacity: .7; cursor: progress; }
 
 .resources {
     display: grid;

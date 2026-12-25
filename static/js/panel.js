@@ -11,6 +11,22 @@
         }
     });
 
+    const backup = document.querySelector('.backup-create');
+    if (backup) {
+        const button = backup.querySelector('button');
+        const label = button.textContent;
+        backup.addEventListener('submit', () => {
+            button.disabled = true;
+            button.textContent = 'Создаём копию…';
+        });
+        window.addEventListener('pageshow', () => {
+            if (button.disabled) {
+                button.disabled = false;
+                button.textContent = label;
+            }
+        });
+    }
+
     const form = document.querySelector('.filters');
     if (!form) return;
     form.querySelector('button').hidden = true;

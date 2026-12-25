@@ -71,6 +71,7 @@ services:
       - ./manage.py:/app/manage.py:ro
       - ./apps:/app/apps:ro
       - ./config:/app/config:ro
+      - ./backups:/app/backups
 
   web:
     build: .
@@ -95,6 +96,7 @@ services:
       - ./config:/app/config
       - ./templates:/app/templates
       - ./static:/app/static
+      - ./backups:/app/backups
     ports:
       - "0.0.0.0:${WEB_PORT:-8000}:8000"
     command: >

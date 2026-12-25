@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.core.models import Division, DivisionCode, Protocol, Technical, TournamentType, Year
 from apps.core.testing import NewsFixture
 
-from . import data, views
+from . import views
 
 
 @override_settings(DEBUG=True)
@@ -246,27 +246,6 @@ class BackupTests(TestCase):
             years = self.client.get('/panel/years/')
             self.assertContains(years, f'href="{self.url}"')
             self.assertContains(years, '<th scope="col">', count=6)
-
-    def test_mock_backup_list_is_read_only(self):
-        with patch('django.contrib.auth.middleware.get_user', return_value=self.admin):
-            response = self.client.get(self.url)
-            self.assertContains(response, 'Демонстрационные данные')
-            self.assertContains(response, 'fbko_2026-12-23.dump')
-            self.assertContains(response, '23.12.2026')
-            self.assertContains(response, 'data-label="Размер"', count=15)
-            self.assertNotContains(response, 'Скачать')
-            self.assertNotContains(response, 'action="/panel/backups/"')
-            with self.assertLogs('django.request', level='WARNING'):
-                self.assertEqual(self.client.post(self.url).status_code, 405)
-
-    def test_mock_backups_grouping_pagination_and_search(self):
-        with patch('django.contrib.auth.middleware.get_user', return_value=self.admin):
-            second = self.client.get(self.url, {'page': 2})
-            self.assertContains(second, 'month-2026-12')
-            self.assertContains(second, 'month-2026-11')
-            self.assertContains(second, data.BACKUPS[-1]['title'])
-            filtered = self.client.get(self.url, {'q': data.BACKUPS[-1]['title']})
-            self.assertEqual(filtered.context['rows'], [data.BACKUPS[-1]])
 
 
 class PanelAccessTests(NewsFixture):

@@ -2,7 +2,9 @@ import logging
 import re
 from datetime import timedelta
 from itertools import groupby
+from subprocess import SubprocessError
 
+from asgiref.sync import sync_to_async
 from django.contrib import messages
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.admin.views.decorators import staff_member_required
@@ -13,7 +15,7 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Value
 from django.db.models.functions import Coalesce, Concat, ExtractYear, Lower, Replace
-from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse, QueryDict
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -25,6 +27,7 @@ from minio.error import MinioException
 from urllib3.exceptions import HTTPError
 
 from apps.core import content
+from apps.core.backups import BackupInProgress, create_backup, list_backups, open_backup
 from apps.core.documents import catalog_entry
 from apps.core.results import result_articles
 from apps.core.protocol_import import confirm_import, preview_import, protocol_version, saved_divisions
@@ -32,7 +35,6 @@ from apps.core.protocol_pdf import results_pdf
 from apps.core.models import Calendar, Document, DocumentType, News, NewsDocument, Protocol, Technical, Tournament, Year
 from apps.core.news import news_blocks
 
-from . import data
 from .forms import (
     CalendarForm, CategoryCreateForm, DocumentForm, HolidayFormSet, NewsForm, ProtocolCreateForm, TournamentCreateForm,
     YearCreateForm,
@@ -265,8 +267,56 @@ def backups(request):
     if not request.user.is_superuser:
         raise PermissionDenied
     context = _panel_context(request.user, 'backups')
-    context.update(_list_context('backups', data.BACKUPS, request.GET))
+    try:
+        rows = list_backups()
+    except OSError:
+        logger.exception('Ошибка чтения папки резервных копий')
+        messages.error(request, 'Не удалось открыть папку резервных копий.')
+        rows = []
+    context['latest_backup'] = rows[0] if rows else None
+    context['backup_size'] = sum(row['size'] for row in rows)
+    context.update(_list_context('backups', rows, request.GET))
     return render(request, 'panel/backups.html', context)
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_POST
+def backup_create(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    try:
+        name = create_backup()
+    except BackupInProgress:
+        messages.info(request, 'Копия уже создаётся. Обновите страницу через минуту.')
+    except (OSError, SubprocessError, ValueError):
+        logger.exception('Ошибка резервного копирования PostgreSQL')
+        messages.error(request, 'Не удалось создать копию. Проверьте свободное место и журнал приложения.')
+    else:
+        messages.success(request, f'Копия {name} создана и проверена.')
+    return redirect('panel:backups')
+
+
+@never_cache
+@staff_member_required(login_url='panel:login')
+@require_safe
+def backup_download(request, filename):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    try:
+        file = open_backup(filename)
+    except OSError as error:
+        raise Http404 from error
+    response = FileResponse(file, as_attachment=True, filename=filename, content_type='application/octet-stream')
+    if hasattr(request, 'scope'):
+        # ASGI иначе преобразует синхронный итератор FileResponse в список целиком.
+        async def chunks():
+            read = sync_to_async(file.read)
+            while chunk := await read(128 * 1024):
+                yield chunk
+
+        response.streaming_content = chunks()
+    return response
 
 
 @never_cache
