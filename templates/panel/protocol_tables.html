@@ -2,31 +2,39 @@
     <div class="protocol-tabs" role="tablist" aria-label="Зачёт" hidden>
         {% for group in divisions %}
             <button type="button" role="tab" id="tab-{{ group.code }}" aria-controls="division-{{ group.code }}">
-                {{ group.code.label }} <span>{{ group.players|length }}</span>
+                {{ group.code.label }} <span>{{ group.entries|length }}</span>
             </button>
         {% endfor %}
     </div>
 {% endif %}
 {% for group in divisions %}
-    <section class="editor-card standings import-division" id="division-{{ group.code }}">
-        <h2>{{ group.code.label }} · {{ group.players|length }}</h2>
+    <section class="editor-card standings import-division{% if group.doubles %} pair-results{% endif %}" id="division-{{ group.code }}">
+        <h2>{{ group.code.label }} · {% if group.doubles %}Пар — {% endif %}{{ group.entries|length }}</h2>
         <h3>Квалификация</h3>
         <div class="standings-scroll" tabindex="0">
             <table aria-label="{{ group.code.label }} · Квалификация">
                 <thead><tr>
                     <th>№</th><th>Спортсмен</th><th>Разряд</th>
-                    {% for game in group.players.0.games %}<th>Игра {{ forloop.counter }}</th>{% endfor %}
-                    <th>Сумма</th><th>Среднее</th><th>Место в турнире</th>
+                    {% for game in group.entries.0.games %}<th>Игра {{ forloop.counter }}</th>{% endfor %}
+                    {% if group.doubles %}<th>Личная сумма</th><th>Сумма пары</th><th>Среднее пары</th>{% else %}<th>Сумма</th><th>Среднее</th>{% endif %}
+                    <th>Место в турнире</th>
                 </tr></thead>
                 <tbody>
-                    {% for player in group.players %}
-                        <tr>
-                            <td>{{ forloop.counter }}</td>
-                            <th scope="row">{{ player.name.last_name }} {{ player.name.first_name }}</th>
-                            <td>{{ player.grade.label }}</td>
-                            {% for score in player.games %}<td>{{ score }}</td>{% endfor %}
-                            <td>{{ player.total }}</td><td>{{ player.average }}</td><td>{{ player.place }}</td>
-                        </tr>
+                    {% for entry in group.entries %}
+                        {% for player in entry.players %}
+                            <tr>
+                                {% if forloop.first %}<td rowspan="{{ entry.players|length }}">{{ forloop.parentloop.counter }}</td>{% endif %}
+                                <th scope="row">{{ player.name.last_name }} {{ player.name.first_name }}</th>
+                                <td>{{ player.grade.label }}</td>
+                                {% for score in player.games %}<td>{{ score }}</td>{% endfor %}
+                                {% if group.doubles %}<td>{{ player.total }}</td>{% endif %}
+                                {% if forloop.first %}
+                                    <td rowspan="{{ entry.players|length }}">{{ entry.total }}</td>
+                                    <td rowspan="{{ entry.players|length }}">{{ entry.average }}</td>
+                                    <td rowspan="{{ entry.players|length }}">{{ entry.place }}</td>
+                                {% endif %}
+                            </tr>
+                        {% endfor %}
                     {% endfor %}
                 </tbody>
             </table>
@@ -36,18 +44,23 @@
             <div class="standings-scroll" tabindex="0">
                 <table aria-label="{{ group.code.label }} · {{ stage.label }}">
                     <thead><tr>
-                        <th>Матч</th><th>Спортсмен</th><th>Игра</th><th>Ролл-офф</th><th>Исход</th>
+                        <th>Матч</th><th>Спортсмен</th><th>Игра</th>{% if group.doubles %}<th>Сумма пары</th>{% endif %}<th>Ролл-офф</th><th>Исход</th>
                     </tr></thead>
                     <tbody>
                         {% for match in matches %}
                             {% for side in match %}
-                                <tr>
-                                    <td>{{ forloop.parentloop.counter }}</td>
-                                    <th scope="row">{{ side.player.name.last_name }} {{ side.player.name.first_name }}</th>
-                                    <td>{{ side.pins }}</td>
-                                    <td>{{ side.throws|default:"—" }}</td>
-                                    <td>{% if side.won %}Победа{% else %}<small>Поражение</small>{% endif %}</td>
-                                </tr>
+                                {% for player, score in side.games %}
+                                    <tr>
+                                        {% if forloop.first %}<td rowspan="{{ side.scores|length }}">{{ forloop.parentloop.parentloop.counter }}</td>{% endif %}
+                                        <th scope="row">{{ player.name.last_name }} {{ player.name.first_name }}</th>
+                                        <td>{{ score }}</td>
+                                        {% if forloop.first %}
+                                            {% if group.doubles %}<td rowspan="2">{{ side.pins }}</td>{% endif %}
+                                            <td rowspan="{{ side.scores|length }}">{{ side.throws|default:"—" }}</td>
+                                            <td rowspan="{{ side.scores|length }}">{% if side.won %}Победа{% else %}<small>Поражение</small>{% endif %}</td>
+                                        {% endif %}
+                                    </tr>
+                                {% endfor %}
                             {% endfor %}
                         {% endfor %}
                     </tbody>
@@ -56,5 +69,5 @@
         {% endfor %}
     </section>
 {% empty %}
-    <p>Для этого протокола нет таблиц личных соревнований.</p>
+    <p>Для этого протокола нет подробных результатов.</p>
 {% endfor %}

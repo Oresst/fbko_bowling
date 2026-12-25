@@ -12,13 +12,16 @@ from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.core.results import tournament_results
 from apps.core.models import (
     Division, Game, Gender, Grade, Member, Outcome, Protocol, Sportsman, Stage, StageCode, StageResult,
     Tournament, TournamentType, Year,
 )
 
 
-SINGLES_TEMPLATE = Path(__file__).resolve().parents[1] / 'core/migrations/data/FBKO-Singles.xlsx'
+TEMPLATE_DIR = Path(__file__).resolve().parents[1] / 'core/migrations/data'
+SINGLES_TEMPLATE = TEMPLATE_DIR / '0011/FBKO-Singles.xlsx'
+DOUBLES_TEMPLATE = TEMPLATE_DIR / 'FBKO-Doubles.xlsx'
 
 
 def workbook(changes=None, *, playoffs=True, women=True):
@@ -31,30 +34,72 @@ def workbook(changes=None, *, playoffs=True, women=True):
             data[f'{col}{row}'] = value
     if playoffs:
         for row, seed, score, rolof in [
-            (42, 1, 220, 'X X 9'), (43, 4, 220, 'Х 10 8'), (44, 2, 181, None), (45, 3, 188, None),
-            (49, 4, 199, None), (50, 2, 203, None), (54, 1, 190, None), (55, 3, 204, None),
+            (57, 1, 220, 'X X 9'), (58, 4, 220, 'Х 10 8'), (59, 2, 181, None), (60, 3, 188, None),
+            (64, 4, 199, None), (65, 2, 203, None), (69, 1, 190, None), (70, 3, 204, None),
         ]:
             data.update({f'E{row}': seed, f'F{row}': score, f'G{row}': rolof})
     data.update(changes or {})
     female = dict(zip('BCEFGHIJ', ['Соколова', 'Анна', 0, 150, 202, 210, 220, 300])) if women else {}
     sheets = {'xl/worksheets/sheet1.xml': data,
               'xl/worksheets/sheet2.xml': {f'{col}6': v for col, v in female.items()}}
+    return filled_book(SINGLES_TEMPLATE, sheets)
+
+
+def filled_book(template, sheets):
     buf = BytesIO()
-    with ZipFile(SINGLES_TEMPLATE) as source, ZipFile(buf, 'w') as out:
+    with ZipFile(template) as source, ZipFile(buf, 'w') as out:
         for path in source.namelist():
             xml = source.read(path)
             if path in sheets:
                 root = ET.fromstring(xml)
                 for cell in root.findall('.//{*}c'):
                     key = cell.attrib['r']
-                    if key not in sheets[path] or sheets[path][key] is None:
+                    if key not in sheets[path]:
                         continue
+                    for child in list(cell):
+                        cell.remove(child)
                     value = sheets[path][key]
+                    if value is None:
+                        cell.attrib.pop('t', None)
+                        continue
                     cell.set('t', 'str' if isinstance(value, str) else 'n')
                     ET.SubElement(cell, '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}v').text = str(value)
                 xml = ET.tostring(root)
             out.writestr(path, xml)
     return SimpleUploadedFile('Кубок.XLSX', buf.getvalue())
+
+
+def doubles_book(men=None, women=None, *, sizes=(8, 4), playoffs=True):
+    sheets = {}
+    for index, (size, changes) in enumerate(zip(sizes, [men, women], strict=True), 1):
+        cells = {'E2': size}
+        names = [
+            'Громов Илья', 'Котов Антон', 'Орлов Денис', 'Смирнов Михаил',
+            'Буров Николай', 'Васильев Степан', 'Лыткин Олег', 'Никитин Роман',
+            'Соколов Глеб', 'Миронов Пётр', 'Карпов Павел', 'Орехов Даниил',
+            'Фролов Артём', 'Чернов Игорь', 'Сазонов Максим', 'Калинин Вадим',
+        ] if index == 1 else [
+            'Соколова Анна', 'Белова Кира', 'Котова Лидия', 'Никитина Ольга',
+            'Игнатова Анна', 'Лукина Юлия', 'Михайлова Татьяна', 'Климова Алёна',
+            'Крылова Варвара', 'Степанова Лилия', 'Савина Светлана', 'Карпова Лиза',
+            'Туманова Елена', 'Петрова Полина', 'Орлова Мария', 'Денисова Ирина',
+        ]
+        # Посев противоположен порядку пар в книге.
+        for i, name in enumerate(names):
+            row = 6 + 3 * (i // 2) + i % 2
+            values = [*name.split(), 'КМС', *([181+i]*6)]
+            cells.update({f'{col}{row}': value for col, value in zip('BCDEFGHIJ', values, strict=True)})
+        if playoffs:
+            if size == 8:
+                for i, points in enumerate([212, 200, 200, 180, 199, 204, 222, 206,
+                                            222, 197, 204, 209, 186, 208, 226, 216], 85):
+                    cells[f'F{i}'] = points
+            for start, scores in [(104, [211, 223, 217, 217, 187, 208, 214, 224]),
+                                  (115, [198, 204, 225, 216]), (122, [221, 209, 233, 212])]:
+                cells.update({f'F{r}': points for r, points in enumerate(scores, start)})
+            cells.update(H104='Х 9', H106='10 8')
+        sheets[f'xl/worksheets/sheet{index}.xml'] = cells | (changes or {})
+    return filled_book(DOUBLES_TEMPLATE, sheets)
 
 
 class ProtocolCreateTests(TestCase):
@@ -80,7 +125,7 @@ class ProtocolCreateTests(TestCase):
         self.assertContains(page, 'accept=".xlsx,.xls"')
         self.assertNotContains(page, 'Проверьте данные протокола')
         self.assertContains(page, '<option value="singles" selected>Личные</option>', html=True)
-        for kind in (TournamentType.DOUBLES, TournamentType.TRIPLES, TournamentType.FIVES):
+        for kind in (TournamentType.TRIPLES, TournamentType.FIVES):
             self.assertNotContains(page, f'<option value="{kind}"')
 
     def test_singles_template(self):
@@ -91,11 +136,11 @@ class ProtocolCreateTests(TestCase):
         self.assertNotContains(response, 'Подтвердить импорт')
 
     @patch('apps.core.storage._client')
-    def test_only_singles_available_for_import(self, storage):
-        for kind in (TournamentType.DOUBLES, TournamentType.TRIPLES, TournamentType.FIVES):
+    def test_unsupported_import_types(self, storage):
+        for kind in (TournamentType.TRIPLES, TournamentType.FIVES):
             page = self.client.post(self.url, self.data | {'tournament_type': kind, 'file': workbook()},
                                     HTTP_X_REQUESTED_WITH='XMLHttpRequest')
-            self.assertContains(page, 'Пока доступны только личные соревнования.')
+            self.assertContains(page, 'Доступны личные и парные соревнования.')
             self.assertNotIn('token', page.context)
         self.assertFalse(Protocol.objects.exists())
         storage.assert_not_called()
@@ -362,10 +407,10 @@ class ProtocolCreateTests(TestCase):
         for changes, error in [
             ({'F6': None}, 'F6'), ({'E7': 301}, 'E7'), ({'H6': 180.5}, 'H6'), ({'D6': 'ЗМС'}, 'D6'),
             ({'C7': ' Илья ', 'B7': 'ГРОМОВ'}, 'повторяется'),
-            ({'J6': 205}, 'совпали результаты'), ({'E54': 4}, 'Финал'),
-            ({'G42': 'X X 8'}, 'суммы ролл-оффа равны'), ({'G42': 'X'}, 'одинаковым числом'),
-            ({'G42': '11 9 X'}, 'G42'), ({'G49': '8'}, 'уберите ролл-офф'),
-            ({'E49': None, 'F49': None, 'E50': None, 'F50': None}, 'матч за третье место'),
+            ({'J6': 205}, 'совпали результаты'), ({'E69': 4}, 'Финал'),
+            ({'G57': 'X X 8'}, 'суммы ролл-оффа равны'), ({'G57': 'X'}, 'одинаковым числом'),
+            ({'G57': '11 9 X'}, 'G57'), ({'G64': '8'}, 'уберите ролл-офф'),
+            ({'E64': None, 'F64': None, 'E65': None, 'F65': None}, 'матч за третье место'),
         ]:
             with self.subTest(changes=changes):
                 page = self.preview(changes)
@@ -410,11 +455,121 @@ class ProtocolCreateTests(TestCase):
         ], 10):
             values = [last, first, 'I', 200, 200, 200, 200, 200, 190 - row]
             data.update({f'{col}{row}': v for col, v in zip('BCDEFGHIJ', values, strict=True)})
-        for row, seed in enumerate([1, 8, 2, 7, 3, 6, 4, 5], 31):
+        for row, seed in enumerate([1, 8, 2, 7, 3, 6, 4, 5], 46):
             data[f'E{row}'] = seed
             data[f'F{row}'] = 210 if seed <= 4 else 170
-        self.assertContains(self.preview(data | {'E42': 8}), '1/2 финала, матч № 1')
+        self.assertContains(self.preview(data | {'E57': 8}), '1/2 финала, матч № 1')
         self.confirm(self.preview(data).context['token'])
         places = StageResult.objects.filter(stage__code=StageCode.QUARTERFINAL).order_by('result_no')
         self.assertEqual(list(places.values_list('final_place', flat=True)), [None]*4 + [5, 6, 7, 8])
         self.assertEqual(Game.objects.count(), 70)
+
+    def preview_doubles(self, *args, **kwargs):
+        return self.client.post(self.url, self.data | {
+            'tournament_type': 'doubles', 'file': doubles_book(*args, **kwargs),
+        }, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+
+    def test_doubles_import_saved_results_and_pdf(self):
+        # Формулы заменены ошибочными значениями. Для расчёта нужны только поля ввода.
+        preview = self.preview_doubles({'M6': 1, 'K8': 9999, 'B85': 'Ошибка', 'E85': 4, 'N129': 8})
+        self.assertContains(preview, 'Новые спортсмены (32)')
+        self.assertFalse(Member.objects.exists())
+        token = preview.context['token']
+        detail = self.confirm(token)
+        for page in (preview, detail):
+            self.assertContains(page, 'role="tab"', count=2)
+            self.assertContains(page, 'Сумма пары')
+            self.assertContains(page, 'X 9')
+            self.assertContains(page, 'Калинин Вадим')
+            men, women = page.context['divisions']
+            self.assertEqual([len(d.entries) for d in (men, women)], [8, 8])
+            self.assertEqual([len(d.stages) for d in (men, women)], [4, 3])
+            self.assertEqual(men.entries[0].number, 8)
+            self.assertEqual(men.entries[0].total, 2346)
+            self.assertEqual(men.entries[0].games, [391]*6)
+            self.assertEqual(float(men.entries[0].average), 195.5)
+            self.assertEqual([entry.place for entry in men.entries], [2, 5, 1, 6, 3, 7, 4, 8])
+            self.assertEqual([entry.place for entry in women.entries], [2, 4, 1, 3, 5, 6, 7, 8])
+        self.confirm(token)
+        protocol = Protocol.objects.get()
+        self.assertEqual(protocol.tournament_type, TournamentType.DOUBLES)
+        self.assertEqual(Member.objects.count(), 32)
+        self.assertEqual(Game.objects.count(), 32*6 + 48)
+        self.assertEqual(Sportsman.objects.count(), 32)
+        semi = StageResult.objects.get(stage__division__div='men', stage__code=StageCode.SEMIFINAL,
+                                       match_no=1, side=1)
+        self.assertEqual((semi.result_no, semi.official_total, semi.rolof, semi.outcome),
+                         (8, 434, [10, 9], Outcome.WON))
+        self.assertEqual(list(semi.games.order_by('member__slot').values_list('member__slot', 'pins')),
+                         [(1, 211), (2, 223)])
+        self.assertEqual(StageResult.final_standings(semi.stage.division).count(), 8)
+        url = reverse('panel:protocol_pdf', args=[protocol.pk])
+        self.assertContains(detail, url)
+        pdf = self.client.get(url)
+        self.assertEqual(pdf['Content-Type'], 'application/pdf')
+        self.assertIn(quote(protocol.title) + '.pdf', pdf['Content-Disposition'])
+        self.assertTrue(pdf.content.startswith(b'%PDF-'))
+        # fpdf2 записывает заголовок документа в виде шестнадцатеричной строки UTF-16.
+        title = 'Протокол парных соревнований'.encode('utf-16-be').hex()
+        self.assertIn(f'/Title <feff{title}>'.encode(), pdf.content.split(b'/Author')[-1])
+
+    def test_doubles_qualification_only_and_tiebreak(self):
+        # У последней пары и предпоследней одинаковая сумма. Сравниваем шестые игры пар.
+        page = self.preview_doubles({'E24': 205, 'J24': 205, 'E6': 0}, playoffs=False)
+        self.confirm(page.context['token'])
+        self.assertEqual(Stage.objects.count(), 2)
+        men = Division.objects.get(div='men')
+        self.assertEqual(list(StageResult.final_standings(men).values_list('result_no', flat=True)),
+                         [7, 8, 6, 5, 4, 3, 2, 1])
+        self.assertTrue(Game.objects.filter(pins=0).exists())
+
+    def test_doubles_rejects_invalid_input(self):
+        for changes, error in [
+            ({'B6': None}, 'Строка 6'), ({'E2': 6}, 'E2'), ({'J6': 301}, 'J6'),
+            ({'D7': 'ЗМС'}, 'D7'), ({'B7': 'Громов', 'C7': 'ИЛЬЯ'}, 'повторяется'),
+            ({'H104': '11 9'}, 'H104'), ({'H104': 'X 8'}, 'суммы ролл-оффа равны'),
+            ({'H104': None}, 'одинаковым числом'), ({'F105': 222}, 'уберите ролл-офф'),
+            ({'F123': None}, 'F123'), ({'A83': None}, 'Строка 83'),
+            ({'E2': 4}, 'очистите четвертьфиналы'),
+            ({f'F{r}': None for r in range(85, 101)}, 'заполните четвертьфиналы'),
+            ({f'F{r}': None for r in range(115, 119)}, 'матч за третье место'),
+            ({f'{col}6': 185 for col in 'EFGHIJ'}, 'совпали результаты'),
+            ({f'{col}6': None for col in 'BCDEFGHIJ'}, 'обоих игроков'),
+            ({f'{col}{r}': None for r in (6, 7) for col in 'BCDEFGHIJ'}, 'минимум 8 пар'),
+        ]:
+            with self.subTest(changes=changes):
+                page = self.preview_doubles(changes)
+                self.assertContains(page, error)
+                self.assertNotIn('token', page.context)
+        invalid = self.preview_doubles(women={'F85': 0})
+        self.assertContains(invalid, 'Женщины · Для 4 пар')
+        self.assertNotIn('token', invalid.context)
+        wrong = self.client.post(self.url, self.data | {'file': doubles_book()})
+        self.assertContains(wrong, 'выберите тип турнира «Пары»')
+        self.assertFalse(Protocol.objects.exists())
+
+    def test_change_to_doubles_and_swap_brackets(self):
+        protocol = self.prepare_edit()
+        data = self.edit_data | {'tournament_type': 'doubles'}
+        self.assertContains(self.client.post(self.edit, data), 'приложите новый файл Excel')
+        preview = self.client.post(self.edit, data | {'file': doubles_book(sizes=(4, 8))})
+        self.assertContains(preview, 'Подтвердить замену')
+        self.assertEqual(Protocol.objects.get().tournament_type, TournamentType.SINGLES)
+        self.confirm(preview.context['token'])
+        protocol.refresh_from_db()
+        self.assertEqual(protocol.tournament_type, TournamentType.DOUBLES)
+        self.assertEqual(Sportsman.objects.count(), 32)
+        self.assertEqual(Game.objects.count(), 240)
+        self.assertEqual(Stage.objects.get(code=StageCode.QUARTERFINAL).division.div, 'women')
+        audit = {'created_by': self.staff, 'updated_by': self.staff}
+        event = Tournament.create_with_protocol(
+            protocol_id=protocol.pk, title='Парный кубок', year=Year.objects.create(year=2028, **audit),
+            starts_on=date(2028, 1, 2), ends_on=date(2028, 1, 2), venue='Калуга',
+            pdf_object_key='protocol/2028/test.pdf', pdf_original_name='test.pdf', pdf_size=32, **audit,
+        )
+        template, context = tournament_results(event, 'women')
+        self.assertEqual(template, 'core/results/doubles.html')
+        self.assertEqual(context['report']['cutoff'], 8)
+        self.assertEqual(context['division_data']['men']['cutoff'], 4)
+        self.assertEqual(context['division_data']['women']['rounds'][-1]['matches'][0][1]['scores'], [233, 212])
+        self.assertEqual(len(context['report']['final']['winner']['players']), 2)

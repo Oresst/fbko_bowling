@@ -14,6 +14,7 @@
     let controller;
 
     function updateAction() {
+        document.getElementById('doubles-hint').hidden = type.value !== 'doubles';
         file.required = !originalType || type.value !== originalType;
         document.getElementById('file-required').hidden = !file.required;
         submit.textContent = file.required || file.files.length ? 'Проверить файл' : buttonLabel;

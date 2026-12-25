@@ -301,13 +301,20 @@ html:has(#document-library[open]) { overflow: hidden; }
 .import-review .standings-scroll { border-radius: 10px; border: 1px solid var(--line); }
 .import-review .standings h3 { font: bold 18px/1.3 Arial, sans-serif; margin-top: 8px; }
 .import-review .standings tbody th { background: var(--panel-surface); }
-.import-review .standings tbody tr:nth-child(even) :is(td, th) { background: var(--panel-count); }
+.import-review .standings:not(.pair-results) tbody tr:nth-child(even) :is(td, th),
+.import-review .pair-results tbody tr:is(:nth-child(4n), :nth-child(4n-1)) :is(td, th) { background: var(--panel-count); }
+.import-review .pair-results :is(th, td) { padding-inline: 8px; }
+.import-review .pair-results tbody th { position: sticky; left: 0; text-align: left; min-width: 10rem; }
+.import-review .pair-results tbody tr:nth-child(even) td:last-child { color: inherit; font-weight: normal; }
+.import-review .pair-results tbody td[rowspan], .import-review .pair-results tbody tr:nth-child(even) > * {
+    border-bottom: 2px solid var(--line);
+}
 .import-review .editor-actions, .review-options { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 16px; }
 .new-players ul { columns: 260px; margin-top: 12px; }
 .new-players li { break-inside: avoid; line-height: 1.6; }
 .import-review legend { margin-bottom: 8px; }
 @media (max-width: 600px) {
-    .import-review .standings th:nth-child(2) { min-width: 7rem; max-width: 9rem; }
+    .import-review .standings th:nth-child(2), .import-review .pair-results tbody th { min-width: 7rem; max-width: 9rem; }
     .import-review .standings :is(th, td) { padding: 10px 7px; }
 }
 

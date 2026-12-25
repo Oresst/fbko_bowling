@@ -29,27 +29,27 @@ def result_articles(*, include_drafts=False):
         }
 
 
-def _singles_report(group):
+def _report(group):
     entries = {}
-    for seed, player in enumerate(group.players, 1):
-        entries[player.number] = {
-            'seed': seed, 'total': player.total, 'average': player.average,
+    for seed, entry in enumerate(group.entries, 1):
+        entries[entry.number] = {
+            'seed': seed, 'total': entry.total, 'average': entry.average,
             'players': [{
-                'pk': player.sportsman_id, 'name': f'{player.name.last_name} {player.name.first_name}',
-                'grade': player.grade.label, 'games': player.games,
-            }],
+                'pk': p.sportsman_id, 'name': f'{p.name.last_name} {p.name.first_name}',
+                'grade': p.grade.label, 'games': p.games, 'total': p.total,
+            } for p in entry.players],
         }
 
     def fixture(match):
         sides = []
         for side in match:
-            entry = entries[side.player.number]
+            entry = entries[side.entry.number]
             sides.append({
-                'entry': entry, 'players': [(entry['players'][0], side.pins)],
+                'entry': entry, 'players': list(zip(entry['players'], side.scores, strict=True)),
                 'score': side.pins, 'throws': side.throws,
             })
         winner = next(side for side in match if side.won)
-        return {'sides': sides, 'winner': entries[winner.player.number]}
+        return {'sides': sides, 'winner': entries[winner.entry.number]}
 
     rounds = []
     next_seeds = []
@@ -75,22 +75,26 @@ def _athlete_url(tournament, pk):
         return reverse('core:athlete', args=[pk], query={'year': tournament.year})
 
 
-def _singles_data(tournament, report):
+def _report_data(tournament, report):
     # В матчах достаточно номера посева. Данные спортсмена передаём один раз.
     def match_data(match):
         return [{
             'seed': side['entry']['seed'], 'score': side['score'], 'throws': side['throws'],
-            'won': side['entry'] == match['winner'],
+            'won': side['entry'] == match['winner'], 'scores': [score for _, score in side['players']],
         } for side in match['sides']]
 
     rows = []
     for entry in report['rows']:
-        player = entry['players'][0]
-        rows.append({
-            'seed': entry['seed'], 'total': entry['total'], 'average': entry['average'],
+        players = [{
             'name': player['name'], 'grade': player['grade'], 'games': player['games'],
-            'url': _athlete_url(tournament, player['pk']),
-        })
+            'total': player['total'], 'url': _athlete_url(tournament, player['pk']),
+        } for player in entry['players']]
+        row = {'seed': entry['seed'], 'total': entry['total'], 'average': entry['average']}
+        if len(players) == 1:
+            row.update(players[0])
+        else:
+            row['players'] = players
+        rows.append(row)
     return {
         'rows': rows, 'cutoff': report['cutoff'],
         'rounds': [{'title': title, 'matches': [match_data(m) for m in matches]} for title, matches in report['rounds']],
@@ -98,20 +102,21 @@ def _singles_data(tournament, report):
     }
 
 
-def _singles_context(tournament, division):
-    reports = {group.code: _singles_report(group) for group in saved_divisions(tournament.protocol)}
+def _report_context(tournament, division):
+    reports = {group.code: _report(group) for group in saved_divisions(tournament.protocol)}
     if not all(key in reports for key in DIVISIONS) or not any(r['rows'] for r in reports.values()):
         return None
     no_playoffs = [key for key, report in reports.items() if not report['rounds']]
     return {
         'report': reports[division], 'no_playoffs': no_playoffs,
         'has_playoffs': len(no_playoffs) < len(reports),
-        'division_data': {key: _singles_data(tournament, report) for key, report in reports.items()},
+        'division_data': {key: _report_data(tournament, report) for key, report in reports.items()},
     }
 
 
 REPORTS = {
-    TournamentType.SINGLES: ('core/results/singles.html', _singles_context),
+    TournamentType.SINGLES: ('core/results/singles.html', _report_context),
+    TournamentType.DOUBLES: ('core/results/doubles.html', _report_context),
 }
 
 

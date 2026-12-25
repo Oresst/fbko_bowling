@@ -454,7 +454,10 @@ def protocol_editor(request, pk=None):
                 messages.success(request, 'Название протокола сохранено.')
                 return redirect('panel:protocol_detail', pk=pk)
             try:
-                context.update(preview_import(form.singles, title, request.user, protocol=protocol))
+                context.update(preview_import(
+                    form.results, title, request.user, tournament_type=form.cleaned_data['tournament_type'],
+                    protocol=protocol,
+                ))
             except ValidationError as error:
                 form.add_error('file', error)
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
@@ -488,7 +491,7 @@ def protocol_confirm(request):
 def _protocol_data(pk):
     protocol = get_object_or_404(Protocol.objects.select_related('created_by', 'tournament'), pk=pk)
     divisions = saved_divisions(protocol)
-    ready = len(divisions) == 2 and all(group.players for group in divisions)
+    ready = len(divisions) == 2 and all(group.entries for group in divisions)
     return protocol, divisions, ready
 
 

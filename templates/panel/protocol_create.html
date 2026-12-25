@@ -24,7 +24,10 @@
             <div class="field">
                 <label for="id_tournament_type">{{ form.tournament_type.label }} <i>*</i></label>
                 <div class="panel-select">{{ form.tournament_type }}</div>
-                <p class="hint">{% if protocol %}При смене типа нужен новый Excel-файл. {% endif %}Пока можно загрузить только протокол личных соревнований.</p>
+                {% if protocol %}<p class="hint">При смене типа нужен новый Excel-файл.</p>{% endif %}
+                <p class="hint" id="doubles-hint"{% if form.tournament_type.value != 'doubles' %} hidden{% endif %}>
+                    В E2 каждого листа выберите 4 или 8 пар. Если сыграна только квалификация, оставьте стыки пустыми.
+                </p>
             </div>
             {% if protocol.tournament %}
                 <p class="hint">Турнир «{{ protocol.tournament.title }}» · {% if protocol.tournament.is_published %}опубликован{% else %}черновик{% endif %}</p>

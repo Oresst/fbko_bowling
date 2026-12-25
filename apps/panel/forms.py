@@ -15,7 +15,7 @@ from PIL import Image, ImageOps
 from python_calamine import CalamineError, CalamineWorkbook, PasswordError, SheetTypeEnum
 
 from apps.core import storage
-from apps.core.singles import read_singles
+from apps.core.protocol_import import IMPORT_FORMATS
 from apps.core.models import (
     Calendar, Category, CoverTemplate, Document, DocumentType, Holiday, News, Photo, Protocol, Tournament, TournamentType, Year,
 )
@@ -95,9 +95,9 @@ class ProtocolCreateForm(forms.Form):
                                       'aria-describedby': 'protocol-title-hint'}),
     )
     tournament_type = forms.TypedChoiceField(
-        label='Тип турнира', choices=[(TournamentType.SINGLES, TournamentType.SINGLES.label)],
+        label='Тип турнира', choices=[(kind, kind.label) for kind in IMPORT_FORMATS],
         initial=TournamentType.SINGLES, coerce=TournamentType,
-        error_messages={'invalid_choice': 'Пока доступны только личные соревнования.'},
+        error_messages={'invalid_choice': 'Доступны личные и парные соревнования.'},
     )
     file = forms.FileField(
         label='Файл Excel', widget=forms.FileInput(attrs={'accept': '.xlsx,.xls'}),
@@ -110,7 +110,7 @@ class ProtocolCreateForm(forms.Form):
         if instance:
             self.initial.update(title=instance.title, tournament_type=instance.tournament_type)
             self.fields['file'].required = False
-            if instance.tournament_type != TournamentType.SINGLES:
+            if instance.tournament_type not in IMPORT_FORMATS:
                 self.fields['tournament_type'].choices = [
                     (instance.tournament_type, instance.get_tournament_type_display()),
                     *self.fields['tournament_type'].choices,
@@ -122,8 +122,9 @@ class ProtocolCreateForm(forms.Form):
             if self.data.get('tournament_type') != self.instance.tournament_type:
                 raise forms.ValidationError('При смене типа турнира приложите новый файл Excel.')
             return None
-        if self.instance and self.cleaned_data.get('tournament_type') != TournamentType.SINGLES:
-            raise forms.ValidationError('Замена файла доступна только для личных соревнований.')
+        kind = self.cleaned_data.get('tournament_type')
+        if kind not in IMPORT_FORMATS:
+            raise forms.ValidationError('Загрузка файла доступна для личных и парных соревнований.')
         extension = Path(file.name).suffix.lower()
         if extension not in ('.xlsx', '.xls'):
             raise forms.ValidationError('Выберите файл Excel в формате XLSX или XLS.')
@@ -143,8 +144,7 @@ class ProtocolCreateForm(forms.Form):
                                if sheet.typ == SheetTypeEnum.WorkSheet]
                 if not sheet_names:
                     raise forms.ValidationError('В книге Excel нет рабочих листов.')
-                if self.cleaned_data.get('tournament_type') == TournamentType.SINGLES:
-                    self.singles = read_singles(workbook, sheet_names)
+                self.results = IMPORT_FORMATS[kind].read(workbook, sheet_names)
         except PasswordError as error:
             raise forms.ValidationError('Снимите пароль с файла Excel и загрузите его заново.') from error
         except (BadZipFile, KeyError, CalamineError, OSError, ValueError) as error:

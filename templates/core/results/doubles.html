@@ -1,7 +1,11 @@
 {% extends "core/results/report.html" %}
 {% block discipline %}doubles{% endblock %}
 {% block format %}Парные соревнования{% endblock %}
-{% block rules %}{{ report.rows|length }} пар · По 6 игр у каждого. <strong>Четыре лучшие пары</strong> по сумме 12 игр выходят в полуфинал.{% endblock %}
+{% block rules %}
+    Пар — {{ report.rows|length }} · По 6 игр у каждого.
+    {% if report.cutoff == 8 %}<strong>Восемь лучших пар</strong> выходят в четвертьфинал.
+    {% elif report.cutoff == 4 %}<strong>Четыре лучшие пары</strong> выходят в полуфинал.{% endif %}
+{% endblock %}
 {% block participant %}Состав пары{% endblock %}
 {% block total_head %}
     <th scope="col">Личная<br>сумма</th>
@@ -21,5 +25,5 @@
         </tr>
     {% endfor %}
 {% endblock %}
-{% block advance %}Пары, вышедшие в полуфинал{% endblock %}
+{% block advance %}Пары, вышедшие в {% if report.cutoff == 8 %}четвертьфинал{% else %}полуфинал{% endif %}{% endblock %}
 {% block playoff_note %}Каждый играет одну игру. Счёт пары равен сумме очков обоих игроков.{% endblock %}

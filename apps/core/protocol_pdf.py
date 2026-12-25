@@ -1,4 +1,4 @@
-"""Печатный протокол личных соревнований из подтверждённых результатов."""
+"""Печатный протокол соревнований из подтверждённых результатов."""
 
 from pathlib import Path
 
@@ -32,7 +32,9 @@ def _player_name(player):
 
 
 class _ProtocolPDF(FPDF):
-    def __init__(self, tournament):
+    def __init__(self, protocol):
+        tournament = protocol.tournament
+        self.doubles = protocol.team_size == 2
         super().__init__(format='A4')
         normal, bold = _fonts()
         self.add_font('FBKO', '', normal)
@@ -41,7 +43,8 @@ class _ProtocolPDF(FPDF):
         self.set_auto_page_break(True, margin=16)
         self.set_author('Федерация боулинга Калужской области')
         # Название протокола задаёт имя файла. В самом PDF выводим название турнира.
-        self.set_title(tournament.title if tournament else 'Протокол личных соревнований')
+        default = 'Протокол парных соревнований' if self.doubles else 'Протокол личных соревнований'
+        self.set_title(tournament.title if tournament else default)
         self.event_info = ''
         if tournament:
             dates = tournament.starts_on.strftime('%d.%m.%Y')
@@ -60,7 +63,7 @@ class _ProtocolPDF(FPDF):
         self.set_x(22)
         self.cell(19, 8, 'ФБКО')
         self.set_font('FBKO', '', 9)
-        self.cell(90, 8, 'Личные соревнования')
+        self.cell(90, 8, 'Парные соревнования' if self.doubles else 'Личные соревнования')
         self.set_font('FBKO', 'B', 11)
         self.cell(0, 8, self.division, align='R')
         self.ln(10)
@@ -89,58 +92,86 @@ class _ProtocolPDF(FPDF):
         self.set_text_color(*INK)
         self.set_font('FBKO', '', 9)
 
-    def _grid(self, widths):
+    def _grid(self, widths, *, compact=False):
         return self.table(
-            col_widths=widths, headings_style=HEAD, line_height=4.2, padding=(.9, .8),
+            col_widths=widths, headings_style=HEAD, line_height=3.7 if compact else 4.2,
+            padding=(.45, .6) if compact else (.9, .8),
             text_align='CENTER', borders_layout='NONE',
         )
 
-    def _qualification(self, players):
+    def _qualification(self, entries):
         self._section('Квалификация', '№ — место в квалификации     ·     Итог — место в турнире')
-        with self._grid((10, 49, 23, 10, 10, 10, 10, 10, 10, 15, 17, 12)) as table:
-            table.row(('№', 'Спортсмен', 'Разряд', '1', '2', '3', '4', '5', '6', 'Сумма', 'Сред.', 'Итог'))
-            for seed, player in enumerate(players, 1):
-                row = table.row(style=FontFace(fill_color=STRIPE) if seed % 2 == 0 else None)
-                row.cell(str(seed))
-                row.cell(_player_name(player), align='L')
-                row.cell(player.grade.label if player.grade != Grade.NONE else '—')
-                for game in player.games:
-                    row.cell(str(game))
-                row.cell(str(player.total), style=FontFace(emphasis='B'))
-                row.cell(str(player.average).replace('.', ','))
-                row.cell(str(player.place), style=HIGHLIGHT if player.place in (1, 2, 3) else None)
+        if self.doubles:
+            self.set_font('FBKO', '', 8)
+            widths = (8, 43, 22, 9, 9, 9, 9, 9, 9, 14, 15, 17, 12)
+            totals = ('Лично', 'Пара', 'Сред.', 'Итог')
+        else:
+            widths = (10, 49, 23, 10, 10, 10, 10, 10, 10, 15, 17, 12)
+            totals = ('Сумма', 'Сред.', 'Итог')
+        with self._grid(widths, compact=self.doubles) as table:
+            table.row(('№', 'Спортсмен', 'Разряд', '1', '2', '3', '4', '5', '6', *totals))
+            for seed, entry in enumerate(entries, 1):
+                size = len(entry.players)
+                style = FontFace(fill_color=STRIPE) if seed % 2 == 0 else None
+                for index, player in enumerate(entry.players):
+                    row = table.row(style=style)
+                    if not index:
+                        row.cell(str(seed), rowspan=size)
+                    row.cell(_player_name(player), align='L')
+                    row.cell(player.grade.label if player.grade != Grade.NONE else '—')
+                    for game in player.games:
+                        row.cell(str(game))
+                    if self.doubles:
+                        row.cell(str(player.total))
+                    if not index:
+                        row.cell(str(entry.total), rowspan=size, style=FontFace(emphasis='B'))
+                        row.cell(str(entry.average).replace('.', ','), rowspan=size)
+                        row.cell(str(entry.place), rowspan=size, style=HIGHLIGHT if entry.place in (1, 2, 3) else None)
 
     def _playoffs(self, stages):
-        if self.will_page_break(36):
+        # Для пар держим все этапы на одной странице, когда это возможно.
+        if self.will_page_break(24 + 24 * sum(map(len, stages.values())) if self.doubles else 36):
             self.add_page()
         self.ln(4)
         self._section('Стыковые матчи', 'X — страйк     ·     Броски ролл-оффа не входят в сумму игр')
-        with self._grid((34, 12, 55, 15, 42, 28)) as table:
-            table.row(('Этап', 'Матч', 'Спортсмен', 'Игра', 'Ролл-офф', 'Исход'))
+        if self.doubles:
+            widths = (29, 12, 51, 13, 16, 37, 28)
+            scores = ('Игра', 'Пара')
+        else:
+            widths = (34, 12, 55, 15, 42, 28)
+            scores = ('Игра',)
+        with self._grid(widths) as table:
+            table.row(('Этап', 'Матч', 'Спортсмен', *scores, 'Ролл-офф', 'Исход'))
             for stage, matches in stages.items():
                 label = 'За 3-е место' if stage == StageCode.BRONZE else stage.label
                 for number, pair in enumerate(matches, 1):
-                    style = FontFace(fill_color=STRIPE) if len(table.rows) % 4 == 1 else None
+                    size = len(pair[0].scores)
+                    style = FontFace(fill_color=STRIPE) if len(table.rows) % (4 * size) == 1 else None
                     for index, side in enumerate(pair):
-                        row = table.row(style=style)
-                        if index == 0:
-                            row.cell(label, rowspan=2)
-                            row.cell(str(number), rowspan=2)
-                        row.cell(_player_name(side.player), align='L')
-                        row.cell(str(side.pins))
-                        row.cell(side.throws or '—')
-                        row.cell('Победа' if side.won else 'Поражение', style=HIGHLIGHT if side.won else None)
+                        for slot, (player, score) in enumerate(side.games):
+                            row = table.row(style=style)
+                            if index == slot == 0:
+                                row.cell(label, rowspan=2 * size)
+                                row.cell(str(number), rowspan=2 * size)
+                            row.cell(_player_name(player), align='L')
+                            row.cell(str(score))
+                            if slot == 0:
+                                if self.doubles:
+                                    row.cell(str(side.pins), rowspan=size, style=FontFace(emphasis='B'))
+                                row.cell(side.throws or '—', rowspan=size)
+                                row.cell('Победа' if side.won else 'Поражение', rowspan=size,
+                                         style=HIGHLIGHT if side.won else None)
 
     def add_division(self, group):
         self.division = group.code.label
         self.add_page()
-        self._qualification(group.players)
+        self._qualification(group.entries)
         if group.stages:
             self._playoffs(group.stages)
 
 
 def results_pdf(protocol, divisions):
-    pdf = _ProtocolPDF(protocol.tournament)
+    pdf = _ProtocolPDF(protocol)
     for group in divisions:
         pdf.add_division(group)
     return bytes(pdf.output())

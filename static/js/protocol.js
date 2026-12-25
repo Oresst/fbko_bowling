@@ -7,6 +7,7 @@
     const scroller = results.querySelector('.scores');
     const table = scroller.querySelector('table');
     const compact = results.querySelector('.compact-scores');
+    const doubles = !!results.closest('.doubles');
     const normalize = text => text.toLowerCase().replaceAll('ё', 'е');
 
     function filterPlayers() {
@@ -21,36 +22,63 @@
         results.querySelector('.no-player').hidden = scroller.hidden || found;
     }
 
-    function qualificationRow(player) {
+    function qualificationRow(entry) {
         const body = element('tbody');
-        const row = body.insertRow();
-        const name = element('th', 'athlete');
-        name.scope = 'row';
-        name.append(athlete(player));
-        row.append(element('td', 'seed', player.seed), name, element('td', 'grade', player.grade));
-        for (const score of player.games) row.insertCell().textContent = score;
-        row.append(element('td', 'total', player.total), element('td', '', player.average.replace('.', ',')));
+        const players = entry.players || [entry];
+        players.forEach((player, index) => {
+            const row = body.insertRow();
+            if (!index) {
+                const seed = element('td', 'seed', entry.seed);
+                seed.rowSpan = players.length;
+                row.append(seed);
+            }
+            const name = element('th', 'athlete');
+            name.scope = 'row';
+            name.append(athlete(player));
+            row.append(name, element('td', 'grade', player.grade));
+            for (const score of player.games) row.insertCell().textContent = score;
+            if (doubles) row.insertCell().textContent = player.total;
+            if (!index) {
+                const total = element('td', 'total', entry.total);
+                const average = element('td', '', entry.average.replace('.', ','));
+                total.rowSpan = average.rowSpan = players.length;
+                row.append(total, average);
+            }
+        });
         return body;
     }
 
-    function compactRow(player) {
+    function compactRow(entry) {
         const details = element('details');
         const summary = element('summary');
-        summary.append(element('span', 'score-name', player.name), element('strong', '', player.total));
+        const names = element('span');
+        if (doubles) summary.append(element('span', 'pair-position', entry.seed));
+        summary.append(names, element('strong', '', entry.total));
         const content = element('div', 'score-breakdown');
         const meta = element('div', 'score-meta');
-        const average = element('span', '', 'Средний ');
-        average.append(element('b', '', player.average.replace('.', ',')));
-        meta.append(element('span', '', player.seed + '-е место'), average);
+        const average = element('span', '', doubles ? 'Средний пары ' : 'Средний ');
+        average.append(element('b', '', entry.average.replace('.', ',')));
+        meta.append(element('span', '', entry.seed + '-е место'), average);
         content.append(meta);
-        if (player.url) content.append(athlete(player, 'Статистика спортсмена'));
-        const games = element('dl', 'game-scores');
-        player.games.forEach((score, i) => {
-            const game = element('div');
-            game.append(element('dt', '', 'Игра ' + (i + 1)), element('dd', '', score));
-            games.append(game);
-        });
-        content.append(element('div', 'score-meta', player.grade), games);
+        for (const player of entry.players || [entry]) {
+            names.append(element('span', 'score-name', player.name));
+            if (doubles) {
+                const line = element('div', 'score-player');
+                const name = element('b');
+                name.append(athlete(player));
+                line.append(name, element('b', '', player.total));
+                content.append(line);
+            } else if (player.url) {
+                content.append(athlete(player, 'Статистика спортсмена'));
+            }
+            const games = element('dl', 'game-scores');
+            player.games.forEach((score, i) => {
+                const game = element('div');
+                game.append(element('dt', '', 'Игра ' + (i + 1)), element('dd', '', score));
+                games.append(game);
+            });
+            content.append(element('div', 'score-meta', player.grade), games);
+        }
         details.append(summary, content);
         return details;
     }
@@ -60,21 +88,23 @@
         const rules = tools.querySelector('p');
         tools.hidden = scroller.hidden = compact.hidden = !rows.length;
         results.querySelector('.no-results').hidden = !!rows.length;
-        rules.textContent = (women ? 'Участниц' : 'Участников') + ' — ' + rows.length + ' · 6 игр. ';
+        rules.textContent = doubles ? 'Пар — ' + rows.length + ' · По 6 игр у каждого. ' :
+            (women ? 'Участниц' : 'Участников') + ' — ' + rows.length + ' · 6 игр. ';
         if (cutoff) {
-            rules.append(element('strong', '', cutoff === 8 ? 'Восемь лучших' : 'Четыре лучших'),
+            const qualified = doubles ? ['Восемь лучших пар', 'Четыре лучшие пары'] : ['Восемь лучших', 'Четыре лучших'];
+            rules.append(element('strong', '', qualified[cutoff === 8 ? 0 : 1]),
                 cutoff === 8 ? ' выходят в четвертьфинал.' : ' выходят в полуфинал.');
         }
-        table.tHead.querySelector('.athlete').textContent = women ? 'Спортсменка' : 'Спортсмен';
+        if (!doubles) table.tHead.querySelector('.athlete').textContent = women ? 'Спортсменка' : 'Спортсмен';
         table.replaceChildren(table.tHead);
         compact.replaceChildren(compact.querySelector('.score-titles'));
-        for (const player of rows) {
-            const body = qualificationRow(player);
-            const details = compactRow(player);
+        for (const entry of rows) {
+            const body = qualificationRow(entry);
+            const details = compactRow(entry);
             for (const row of [body, details]) {
-                row.dataset.names = player.name;
-                row.classList.toggle('qualified', player.seed <= cutoff);
-                row.classList.toggle('cutoff', player.seed === cutoff);
+                row.dataset.names = (entry.players || [entry]).map(player => player.name).join(' ');
+                row.classList.toggle('qualified', entry.seed <= cutoff);
+                row.classList.toggle('cutoff', entry.seed === cutoff);
             }
             table.append(body);
             compact.append(details);
@@ -85,17 +115,24 @@
     }
 
     function sideNode(side, rows, scoreboard = false) {
-        const player = rows[side.seed - 1];
+        const entry = rows[side.seed - 1];
+        const players = entry.players || [entry];
         const box = element('div', scoreboard ? 'score-side' : 'side');
         const name = element(scoreboard ? 'strong' : 'div');
         if (scoreboard) {
             if (side.won) box.append(document.getElementById('trophy').content.cloneNode(true));
-            name.append(athlete(player));
+            players.forEach((player, i) => {
+                if (i) name.append(element('br'));
+                name.append(athlete(player));
+            });
         } else {
             box.append(element('span', 'seed', side.seed));
-            const line = element('div', 'match-player');
-            line.append(athlete(player));
-            name.append(line);
+            players.forEach((player, i) => {
+                const line = element('div', 'match-player');
+                line.append(athlete(player));
+                if (doubles) line.append(element('small', '', side.scores[i]));
+                name.append(line);
+            });
         }
         if (side.won) box.classList.add(scoreboard ? 'champion' : 'won');
         if (side.throws) name.append(element('small', 'rolloff', 'Ролл-офф · ' + side.throws));
@@ -114,8 +151,9 @@
         bracket.replaceChildren();
         board.querySelectorAll('.score-side').forEach(node => node.remove());
         if (!rounds.length) return;
-        note.querySelector('span').textContent = (women ? 'Участницы ' : 'Участники ') +
-            (cutoff === 8 ? 'четвертьфинала' : 'полуфинала');
+        note.querySelector('span').textContent = doubles ?
+            'Пары, вышедшие в ' + (cutoff === 8 ? 'четвертьфинал' : 'полуфинал') :
+            (women ? 'Участницы ' : 'Участники ') + (cutoff === 8 ? 'четвертьфинала' : 'полуфинала');
         board.querySelector('h2').textContent = 'Финал · ' + label;
         for (const side of rounds.at(-1).matches[0]) board.append(sideNode(side, rows, true));
 
