@@ -429,7 +429,10 @@ class CalendarTests(TestCase):
         for event in self.events[:4]:
             self.assertIn(event.title, marks[7 if event != self.events[3] else 8]['titles'])
         self.assertContains(response, 'class="schedule-day overlap"', count=4)
-        self.assertContains(response, 'Тип не указан')
+        self.assertContains(response, 'class="day-colors" data-count="3"', count=2)
+        self.assertNotContains(response, 'schedule-legend')
+        self.assertNotContains(response, 'Тип не указан')
+        self.assertNotContains(response, 'Несколько турниров')
 
     def test_continuation_across_year_and_filter(self):
         event = self.events[5]

@@ -25,15 +25,6 @@
         <span class="result-count">Сегодня, {{ today|date:"j E Y" }}</span>
     </div>
 
-    {% if months %}
-        <ul class="schedule-legend" aria-label="Обозначения в календаре">
-            {% for kind, label in kinds %}
-                <li data-kind="{{ kind }}">{{ label }}</li>
-            {% endfor %}
-            {% if unclassified %}<li data-kind="">Тип не указан</li>{% endif %}
-            <li class="legend-overlap">Несколько турниров</li>
-        </ul>
-    {% endif %}
     {% for month in months %}
         <section class="schedule-month" aria-labelledby="month-{{ month.date|date:'Y-m' }}">
             <div class="month-panel">

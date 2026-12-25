@@ -18,7 +18,7 @@ from . import content
 from .documents import catalog, require_template_access
 from .news import news_blocks
 from .results import DIVISIONS, result_articles, tournament_results
-from .models import Calendar, CalendarKind, DivisionCode, ExcelTemplate, Gender, News, Photo, Sportsman, TournamentType, Year
+from .models import Calendar, DivisionCode, ExcelTemplate, Gender, News, Photo, Sportsman, TournamentType, Year
 from .statistics import athlete_season, published_games, seasons, standings
 
 STATISTICS_PAGE_SIZE = 15
@@ -148,8 +148,6 @@ def calendar(request):
 
     return render(request, 'core/calendar.html', {
         'months': _calendar_months(events, int(year) if year else None, period == 'past'),
-        'kinds': CalendarKind.choices,
-        'unclassified': any(not event.kind for event in events),
         'years': years,
         'periods': periods,
         'period': period,
