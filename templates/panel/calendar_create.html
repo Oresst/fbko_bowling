@@ -35,7 +35,7 @@
                 {{ form.kind.errors }}
                 <p class="hint">Тип определяет цвет всех дней турнира в календаре. Даты могут пересекаться.</p>
             </div>
-            <div class="field">
+            <div class="field" data-format-kind="{{ form.format_kind }}"{% if not form.tournament_type.field.required %} hidden{% endif %}>
                 <label for="id_tournament_type">Формат <i>*</i></label>
                 <div class="panel-select">{{ form.tournament_type }}</div>
                 {{ form.tournament_type.errors }}

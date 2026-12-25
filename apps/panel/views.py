@@ -93,7 +93,7 @@ def _calendar():
     return [
         {'id': event.pk, 'date': event.starts_on, 'ends_on': event.ends_on,
          'title': event.title, 'venue': event.venue, 'kind': event.get_kind_display(),
-         'format': event.get_tournament_type_display(), 'regulation': event.regulation}
+         'format': event.format_label, 'regulation': event.regulation}
         for event in Calendar.objects.select_related('regulation').order_by('-starts_on', '-pk')
     ]
 

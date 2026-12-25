@@ -1,0 +1,143 @@
+# Самостоятельный файл для сервера. Запуск и обновление описаны в docs/deploy.md.
+x-db: &db
+  POSTGRES_DB: ${POSTGRES_DB:-fbko}
+  POSTGRES_USER: ${POSTGRES_USER:-fbko}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+x-django: &django
+  <<: *db
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  DJANGO_DEBUG: "0"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}
+  MALLOC_ARENA_MAX: "2"
+
+x-minio-root: &minio-root
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER:-fbko-admin}
+  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+
+x-minio-app: &minio-app
+  MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-fbko-web}
+  MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY}
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "2"
+
+services:
+  db:
+    <<: *service
+    image: postgres:17-alpine
+    mem_limit: 144m
+    environment: *db
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - work_mem=1MB
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - max_connections=24
+      - -c
+      - autovacuum_max_workers=1
+      - -c
+      - max_parallel_workers_per_gather=0
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+
+  minio:
+    <<: *service
+    image: fbko-minio:7aac2a2
+    pull_policy: never
+    mem_limit: 192m
+    environment:
+      <<: *minio-root
+      GOMAXPROCS: "1"
+      GOMEMLIMIT: 140MiB
+      MINIO_BROWSER: "off"
+    command: server /data
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+
+  minio-init:
+    image: fbko-minio:7aac2a2
+    pull_policy: never
+    mem_limit: 144m
+    entrypoint: ["/bin/sh", "/usr/local/bin/init-minio"]
+    environment:
+      <<: [*minio-root, *minio-app]
+      GOMAXPROCS: "1"
+    depends_on:
+      minio:
+        condition: service_healthy
+
+  web:
+    <<: *service
+    build:
+      context: .
+      target: web
+    mem_limit: 288m
+    stop_grace_period: 45s
+    environment:
+      <<: [*django, *minio-app]
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:?Set DJANGO_ALLOWED_HOSTS},127.0.0.1"
+      MINIO_ENDPOINT: minio:9000
+      MINIO_PUBLIC_URL: /media
+    depends_on:
+      db:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    volumes:
+      - static_data:/app/staticfiles
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/panel/login/', timeout=4).close()"]
+      start_period: 30s
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  monitor:
+    <<: *service
+    build:
+      context: .
+      target: monitor
+    mem_limit: 96m
+    environment: *django
+    depends_on:
+      web:
+        condition: service_healthy
+
+  proxy:
+    <<: *service
+    image: nginx:1.30-alpine
+    mem_limit: 32m
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "${NGINX_BIND:-0.0.0.0}:${NGINX_PORT:-80}:80"
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - static_data:/srv/static:ro
+
+volumes:
+  postgres_data:
+  minio_data:
+  static_data:

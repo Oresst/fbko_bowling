@@ -111,7 +111,7 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 CSS_VERSION = '70'
-JS_VERSION = '21'
+JS_VERSION = '22'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 

@@ -307,6 +307,7 @@ class TournamentCreateForm(CompetitionForm):
 
 
 class CalendarForm(CompetitionForm):
+    format_kind = CalendarKind.FBKO
     regulation_file = PDFField(required=False)
 
     class Meta(CompetitionForm.Meta):
@@ -316,7 +317,12 @@ class CalendarForm(CompetitionForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['kind'].choices = [('', 'Выберите тип турнира'), *CalendarKind.choices]
-        self.fields['tournament_type'].choices = [('', 'Выберите формат'), *TournamentType.choices]
+        tournament_type = self.fields['tournament_type']
+        tournament_type.choices = [('', 'Выберите формат'), *TournamentType.choices]
+        tournament_type.required = self['kind'].value() == self.format_kind
+        if not tournament_type.required:
+            tournament_type.disabled = True
+            self.initial['tournament_type'] = ''
         regulation = self.fields['regulation']
         regulation.empty_label = 'Без регламента'
         regulation.queryset = regulation.queryset.select_related('year').order_by('-year__year', 'title')

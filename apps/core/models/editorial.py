@@ -266,7 +266,7 @@ class Calendar(Audited):
     year = models.ForeignKey(Year, on_delete=models.PROTECT, related_name='events', verbose_name='Год')
     title = models.CharField('Соревнование', max_length=255)
     kind = models.CharField('Тип турнира', max_length=16, choices=CalendarKind, default='')
-    tournament_type = models.CharField('Формат', max_length=50, choices=TournamentType)
+    tournament_type = models.CharField('Формат', max_length=50, choices=TournamentType, blank=True)
     starts_on = models.DateField('Дата начала')
     ends_on = models.DateField('Дата окончания')
     venue = models.CharField('Место проведения', max_length=255)
@@ -282,8 +282,19 @@ class Calendar(Audited):
         constraints = [
             models.CheckConstraint(condition=Q(ends_on__gte=F('starts_on')), name='calendar_dates'),
             models.CheckConstraint(condition=Q(kind__in=['', *CalendarKind.values]), name='calendar_valid_kind'),
-            models.CheckConstraint(condition=Q(tournament_type__in=TournamentType.values), name='calendar_valid_type'),
+            models.CheckConstraint(
+                condition=Q(tournament_type__in=TournamentType.values)
+                | Q(kind__in=[CalendarKind.NATIONAL, CalendarKind.ALL_RUSSIAN], tournament_type=''),
+                name='calendar_valid_type',
+            ),
         ]
+
+    @property
+    def format_label(self):
+        # У записей до введения типов сохраняем прежний вывод до выбора типа.
+        if self.kind and self.kind != CalendarKind.FBKO:
+            return ''
+        return self.get_tournament_type_display()
 
     def __str__(self):
         return self.title

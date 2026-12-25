@@ -6,6 +6,19 @@
     const remove = form.querySelector('.remove-image');
     let previousRegulation = regulation?.value;
 
+    const formatField = form.querySelector('[data-format-kind]');
+    if (formatField) {
+        const {kind, tournament_type: format} = form.elements;
+        function updateFormat() {
+            const required = kind.value === formatField.dataset.formatKind;
+            formatField.hidden = !required;
+            format.disabled = !required;
+            format.required = required;
+        }
+        kind.addEventListener('change', updateFormat);
+        updateFormat();
+    }
+
     const protocolLink = form.querySelector('#protocol-link');
     if (protocolLink) {
         const listUrl = protocolLink.href;

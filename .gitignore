@@ -7,3 +7,4 @@ staticfiles/
 .idea/
 .DS_Store
 mockups/
+.env.prod

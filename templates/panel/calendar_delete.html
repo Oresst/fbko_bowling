@@ -10,7 +10,7 @@
         {% csrf_token %}
         <div class="field">
             <h2>{{ item.title }}</h2>
-            <p>{{ item.starts_on|date:"d.m.Y" }}{% if item.ends_on != item.starts_on %} – {{ item.ends_on|date:"d.m.Y" }}{% endif %}{% if item.kind %} · {{ item.get_kind_display }}{% endif %} · {{ item.get_tournament_type_display }}</p>
+            <p>{{ item.starts_on|date:"d.m.Y" }}{% if item.ends_on != item.starts_on %} – {{ item.ends_on|date:"d.m.Y" }}{% endif %}{% if item.kind %} · {{ item.get_kind_display }}{% endif %}{% if item.format_label %} · {{ item.format_label }}{% endif %}</p>
             <p class="hint">{{ item.venue }}</p>
         </div>
         <div class="field">

@@ -56,7 +56,41 @@ class CalendarCreateTests(TestCase):
         years = self.client.get('/panel/years/').context['rows']
         self.assertEqual(next(row['calendar'] for row in years if row['year'] == 2029), 1)
 
-    def test_edit_and_search_kind_separately_from_format(self):
+    def test_non_fbko_events_need_no_format(self):
+        data = self.data.copy()
+        del data['tournament_type']
+        for kind in (CalendarKind.NATIONAL, CalendarKind.ALL_RUSSIAN):
+            with self.subTest(kind=kind):
+                self.assertRedirects(self.client.post(self.url, data | {'kind': kind}), '/panel/calendar/')
+                event = Calendar.objects.get(kind=kind)
+                self.assertEqual(event.tournament_type, '')
+                edit = self.client.get(reverse('panel:calendar_edit', args=[event.pk]))
+                self.assertContains(edit, 'data-format-kind="fbko" hidden')
+                self.assertTrue(edit.context['form'].fields['tournament_type'].disabled)
+        page = self.client.get('/calendar/?period=all')
+        self.assertNotContains(page, 'Личные')
+        self.assertNotContains(page, 'Пары')
+        self.assertNotContains(page, 'ВС ·')
+        self.assertNotContains(page, 'ЧР и КР ·')
+
+    def test_format_required_only_for_fbko_on_create_and_edit(self):
+        data = self.data.copy()
+        del data['tournament_type']
+        invalid = self.client.post(self.url, data)
+        self.assertIn('tournament_type', invalid.context['form'].errors)
+        self.assertNotContains(invalid, 'data-format-kind="fbko" hidden')
+        self.assertFalse(Calendar.objects.exists())
+        self.client.post(self.url, data | {'kind': CalendarKind.ALL_RUSSIAN})
+        event = Calendar.objects.get()
+        url = reverse('panel:calendar_edit', args=[event.pk])
+        invalid = self.client.post(url, data)
+        self.assertIn('tournament_type', invalid.context['form'].errors)
+        self.assertRedirects(self.client.post(url, self.data), '/panel/calendar/')
+        event.refresh_from_db()
+        self.assertEqual(event.tournament_type, TournamentType.DOUBLES)
+        self.assertContains(self.client.get('/calendar/?period=all'), 'Турнир ФБКО · Пары')
+
+    def test_changing_kind_clears_previous_format_and_search(self):
         self.client.post(self.url, self.data)
         event = Calendar.objects.get()
         url = reverse('panel:calendar_edit', args=[event.pk])
@@ -64,8 +98,9 @@ class CalendarCreateTests(TestCase):
         self.assertRedirects(self.client.post(url, self.data | {'kind': CalendarKind.NATIONAL}), '/panel/calendar/')
         event.refresh_from_db()
         self.assertEqual(event.kind, CalendarKind.NATIONAL)
-        self.assertEqual(event.tournament_type, TournamentType.DOUBLES)
-        self.assertContains(self.client.get('/panel/calendar/', {'q': 'ЧР пары'}), event.title)
+        self.assertEqual(event.tournament_type, '')
+        self.assertContains(self.client.get('/panel/calendar/', {'q': 'ЧР'}), event.title)
+        self.assertNotContains(self.client.get('/panel/calendar/', {'q': 'пары'}), event.title)
         self.assertNotContains(self.client.get('/panel/calendar/', {'q': 'ФБКО'}), event.title)
 
     @patch('apps.core.storage._client')

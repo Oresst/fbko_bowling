@@ -74,9 +74,8 @@
                         </time>
                         <div class="tournament">
                             <span class="label" data-kind="{{ event.kind }}">
-                                {% if event.kind %}{{ event.get_kind_display }} · {% endif %}
                                 {% if event.starts_on < month.date %}Продолжение · {% endif %}
-                                {% if event.starts_on == today %}Сегодня · {% elif event.starts_on < today and event.ends_on >= today %}Идёт сейчас · {% endif %}{{ event.get_tournament_type_display }}
+                                {% if event.starts_on == today %}Сегодня · {% elif event.starts_on < today and event.ends_on >= today %}Идёт сейчас · {% endif %}{{ event.get_kind_display }}{% if event.kind and event.format_label %} · {% endif %}{{ event.format_label }}
                             </span>
                             <h3>{{ event.title }}</h3>
                             {% if event.starts_on != event.ends_on %}

@@ -12,7 +12,7 @@
             {{ row.title }}
             {% if row.regulation %}<small><a href="{{ row.regulation.url }}" target="_blank" rel="noopener">Регламент PDF {% include 'panel/icon.html' with icon='external' %}</a></small>{% endif %}
         </th>
-        <td data-label="Тип и формат">{{ row.kind|default:"Тип не указан" }}<small>{{ row.format }}</small></td>
+        <td data-label="Тип и формат">{{ row.kind|default:"Тип не указан" }}{% if row.format %}<small>{{ row.format }}</small>{% endif %}</td>
         <td data-label="Место проведения">{{ row.venue }}</td>
         <td data-label="Даты">{{ row.date|date:"d.m.Y" }}{% if row.ends_on != row.date %} – {{ row.ends_on|date:"d.m.Y" }}{% endif %}</td>
         {% include 'panel/row_actions.html' with edit='panel:calendar_edit' delete='panel:calendar_delete' %}
