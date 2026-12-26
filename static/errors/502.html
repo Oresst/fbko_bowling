@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#0f1b23">
+    <title>Технические работы — ФБКО</title>
+    <link rel="icon" href="data:,">
+    <style>
+        * { box-sizing: border-box }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            min-height: 100svh;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(ellipse at 75% 48%, #1b3a4b, transparent 56%), #0f1b23;
+            color: #f6f3ec;
+            font: 16px/1.5 Arial, sans-serif;
+        }
+        header, main { width: min(1160px, 88%); margin-inline: auto }
+        header { padding-block: 26px; border-bottom: 1px solid #ffffff24 }
+        a { color: inherit; text-decoration: none; display: inline-flex; align-items: center }
+        a:focus-visible { outline: 3px solid white; outline-offset: 6px }
+        .brand { gap: 10px; vertical-align: middle }
+        .brand strong, h1 {
+            font-family: Impact, "Arial Narrow", "DejaVu Sans Condensed", sans-serif;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .brand strong { font-size: 30px }
+        .brand span { border-left: 1px solid #66808e; padding-left: 14px; margin-left: 4px; font: bold 13px/1.3 Arial, sans-serif }
+        main {
+            flex: 1;
+            display: grid;
+            align-items: center;
+            grid-template-columns: 1fr 48%;
+            padding-block: 48px clamp(56px, 11vh, 128px);
+        }
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-transform: uppercase;
+            font-size: 14px;
+            font-weight: bold;
+            letter-spacing: .13em;
+            color: #ff906c;
+        }
+        h1 { font-size: clamp(36px, 5.35vw, 78px); line-height: 1.06; margin: 20px 0; letter-spacing: .01em }
+        p { font-size: clamp(18px, 1.6vw, 22px); color: #c6d6df; margin: 0 0 32px; text-wrap: balance }
+        .retry {
+            background: #ff6639;
+            color: #0f1b23;
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-weight: bold;
+            gap: 12px;
+        }
+        .retry:hover { background: #ff895f }
+        .scene { display: block; width: 100%; height: auto }
+        @media (max-width: 800px) {
+            body { background-position: center; background-image: radial-gradient(ellipse at 50% 32%, #1b3a4b, transparent 56%) }
+            header { padding-block: 18px; text-align: center }
+            .brand span { text-align: left; font-size: 11px }
+            .brand strong { font-size: 24px }
+            .brand svg { width: 36px }
+            main { grid-template-columns: 100%; align-content: center; text-align: center; padding-block: 18px 30px; gap: 18px }
+            .scene { grid-row: 1; width: min(88%, 38vh, 360px); margin-inline: auto }
+            .status { justify-content: center; font-size: 12px }
+            h1 { font-size: clamp(30px, 9.8vw, 50px); margin-block: 12px }
+            p { margin-bottom: 22px }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <a class="brand" href="/">
+            <svg width="44" height="44" viewBox="0 0 46 46" aria-hidden="true">
+                <circle cx="23" cy="23" r="23" fill="#ff5a2b"/>
+                <g fill="#0f1b23"><circle cx="17" cy="15" r="3.3"/><circle cx="27" cy="13" r="3.3"/><circle cx="23" cy="23" r="3.3"/></g>
+            </svg>
+            <strong>ФБКО</strong>
+            <span>Федерация боулинга<br>Калужской области</span>
+        </a>
+    </header>
+    <main>
+        <div>
+            <div class="status">
+                <svg width="33" height="16" viewBox="0 0 33 16" aria-hidden="true">
+                    <path fill="currentColor" d="M0 16 7 0h6L6 16Zm10 0 7-16h6l-7 16Zm10 0 7-16h6l-7 16Z"/>
+                </svg>
+                Ошибка 502
+            </div>
+            <h1>Технические<br>работы</h1>
+            <p>Пожалуйста, обновите страницу через пару минут.</p>
+            <a class="retry" href="">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 10a9 9 0 1 0-1 7M21 4v6h-6"/>
+                </svg>
+                Обновить страницу
+            </a>
+        </div>
+        <svg class="scene" viewBox="0 0 560 452" aria-hidden="true">
+            <defs>
+                <radialGradient id="ball" cx=".32" cy=".2" r=".83">
+                    <stop stop-color="#ffab61"/><stop offset=".44" stop-color="#ff692e"/>
+                    <stop offset=".79" stop-color="#ed4319"/><stop offset="1" stop-color="#a52614"/>
+                </radialGradient>
+                <linearGradient id="ivory">
+                    <stop stop-color="#97b1c3"/><stop offset=".3" stop-color="white"/>
+                    <stop offset=".58" stop-color="#fffaf0"/><stop offset="1" stop-color="#81a4bb"/>
+                </linearGradient>
+                <linearGradient id="gold" x2=".95" y2=".35">
+                    <stop stop-color="#ffb02d"/><stop offset=".42" stop-color="#ffe076"/>
+                    <stop offset=".76" stop-color="#ffaf27"/><stop offset="1" stop-color="#e4700f"/>
+                </linearGradient>
+                <g id="pin">
+                    <path fill="url(#ivory)" d="M0 0c-19 0-25 21-18 40 14 35 6 50-8 80-19 41-15 69-2 98q2 5 10 5h36q8 0 10-5c13-29 17-57-2-98C12 90 4 75 18 40 25 21 19 0 0 0"/>
+                    <path fill="#f44926" d="M-14 52q14 4 28 0l-2 11q-12 4-24 0Zm3 17q11 3 22 0v11q-11 3-22 0Z"/>
+                    <path d="M-16 118q-22 38-13 72-1-26 13-54t0-18" fill="white" opacity=".8"/>
+                </g>
+                <g id="hole">
+                    <ellipse rx="17" ry="19" fill="#ff9962"/>
+                    <ellipse cy="-2" rx="17" ry="18" fill="#521e15"/>
+                    <ellipse cy="2" rx="14" ry="13" fill="#161c22"/>
+                </g>
+            </defs>
+            <circle cx="297" cy="224" r="196" fill="#204357" stroke="#396074"/>
+            <circle cx="297" cy="224" r="169" fill="none" stroke="#34596b" stroke-dasharray="3 9" stroke-width="2"/>
+            <path fill="#102532" d="M70 381 184 285h202l126 96q-188 67-442 0Z"/>
+            <ellipse cx="288" cy="383" rx="240" ry="21" fill="#091720" opacity=".7"/>
+            <use href="#pin" transform="translate(437 119) rotate(15) scale(1.09)"/>
+            <use href="#pin" transform="translate(366 71) rotate(4) scale(1.33)"/>
+            <use href="#pin" transform="translate(65 153) rotate(-17) scale(.99)"/>
+            <circle cx="247" cy="254" r="138" fill="url(#ball)"/>
+            <path d="M121 261Q170 218 363 190L346 158 120 206Z" fill="#b92a13" opacity=".48"/>
+            <g transform="translate(218 263) rotate(-13)">
+                <use href="#hole" x="-26" y="-19"/><use href="#hole" x="27" y="-23"/>
+                <use href="#hole" transform="translate(5 29) scale(1.14)"/>
+            </g>
+            <g transform="rotate(-11 231 181)">
+                <path d="M104 180Q110 69 227 65 344 69 350 180Z" fill="url(#gold)"/>
+                <path d="M194 162Q190 94 204 62Q226 54 250 62Q261 95 259 162Z" fill="url(#gold)" stroke="#da7415" stroke-width="4"/>
+                <path d="M134 148Q142 107 176 91M214 79Q205 104 207 131" stroke="#fff1aa" stroke-linecap="round" stroke-width="8" fill="none"/>
+                <path d="M103 162H350Q362 162 362 177L380 186Q390 200 366 201H86Q64 199 75 186L93 177Q93 162 103 162" fill="url(#gold)" stroke="#e48617" stroke-width="3"/>
+                <path d="M98 180H354" stroke="#ffd76a" stroke-width="5" stroke-linecap="round"/>
+                <path d="M85 198H368" stroke="#ba5316" stroke-width="6" stroke-linecap="round"/>
+            </g>
+            <g fill="none" stroke="#ffc85b" stroke-width="6" stroke-linecap="round">
+                <path d="m88 115-27-12m46-11L90 67m49 4-5-26"/>
+            </g>
+            <path fill="#ffca66" d="m478 215 5 17 17 5-17 5-5 17-5-17-17-5 17-5Z"/>
+            <path fill="#93ccdf" d="m447 53 3 12 12 3-12 3-3 12-3-12-12-3 12-3ZM65 264l3 12 12 3-12 3-3 12-3-12-12-3 12-3Z"/>
+        </svg>
+    </main>
+</body>
+</html>
