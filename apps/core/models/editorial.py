@@ -6,7 +6,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
-from django.db.models.signals import post_delete, pre_delete
+from django.db.models.signals import post_delete, post_save, pre_delete
 from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
@@ -84,6 +84,7 @@ class DocumentType(models.TextChoices):
 class Document(Audited):
     title = models.CharField('Название', max_length=255)
     document_type = models.CharField('Тип документа', max_length=30, choices=DocumentType)
+    show_in_documents = models.BooleanField('Показывать в разделе «Документы»', default=False)
     year = models.ForeignKey(Year, on_delete=models.PROTECT, related_name='documents', verbose_name='Год')
     object_key = models.CharField('Ключ MinIO', max_length=1024, unique=True)
     original_name = models.CharField('Имя файла', max_length=255)
@@ -298,3 +299,14 @@ class Calendar(Audited):
 
     def __str__(self):
         return self.title
+
+
+@receiver(post_save, sender=Calendar)
+def show_fbko_regulation(sender, instance, created, raw, **kwargs):
+    if raw or not created or instance.kind != CalendarKind.FBKO or not instance.regulation_id:
+        return
+    regulation = instance.regulation
+    if not regulation.show_in_documents:
+        regulation.show_in_documents = True
+        regulation.updated_by_id = instance.updated_by_id
+        regulation.save(update_fields=['show_in_documents', 'updated_by', 'updated_at'])

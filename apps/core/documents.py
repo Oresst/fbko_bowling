@@ -22,7 +22,7 @@ def catalog_entry(doc):
 
 
 def catalog(*, include_news=False):
-    files = Document.objects.select_related('year').order_by('-created_at')
+    files = Document.objects.filter(show_in_documents=True).select_related('year').order_by('-created_at')
     if not include_news:
         files = files.exclude(document_type=DocumentType.NEWS)
     return [catalog_entry(doc) for doc in files]

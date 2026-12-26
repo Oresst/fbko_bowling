@@ -5,6 +5,7 @@
     const size = form.querySelector('#file-size');
     const remove = form.querySelector('.remove-image');
     const hint = form.querySelector('#type-hint');
+    const visibility = form.querySelector('#document-visibility');
     const defaultHint = hint.textContent;
     const links = form.querySelector('#document-links');
     if (links) {
@@ -13,12 +14,13 @@
         });
     }
     const hints = {
-        federation: 'Документ сразу появится на сайте во вкладке «Документы федерации».',
-        regulation: 'Регламент появится на сайте во вкладке «Регламенты». Его можно прикрепить к событиям календаря.',
+        federation: 'Вкладка на сайте — «Документы федерации».',
+        regulation: 'Вкладка на сайте — «Регламенты». Файл можно прикрепить к событиям календаря.',
         news: 'Документ можно прикрепить к новости. В общем каталоге он скрыт, но доступен по прямой ссылке.',
     };
     function updateType() {
         hint.textContent = hints[type.value] || defaultHint;
+        visibility.hidden = type.value === 'news';
     }
     type.addEventListener('change', updateType);
     updateType();

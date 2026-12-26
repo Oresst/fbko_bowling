@@ -141,6 +141,8 @@
 .cover-library input { position: absolute; margin: 8px; width: 17px; height: 17px; cursor: pointer; }
 .cover-library input:checked + img { outline: 3px solid var(--accent); }
 .editor input { accent-color: var(--accent); }
+#document-visibility label { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; cursor: pointer; }
+#document-visibility input { flex: none; width: 18px; height: 18px; margin: 0; }
 .current-file { color: var(--label); font-size: 15px; font-weight: bold; overflow-wrap: anywhere; }
 .current-file:hover { text-decoration: underline; }
 .saved-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 14px; }

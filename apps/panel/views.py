@@ -78,14 +78,15 @@ def _news():
 def _documents():
     labels = {**content.DOCUMENT_TABS, 'news': DocumentType.NEWS.label}
     documents = Document.objects.select_related('year', 'created_by', 'updated_by').only(
-        'title', 'document_type', 'object_key', 'size', 'created_at', 'year__year',
+        'title', 'document_type', 'show_in_documents', 'object_key', 'size', 'created_at', 'year__year',
         'created_by__first_name', 'created_by__last_name', 'created_by__username',
         'updated_by__first_name', 'updated_by__last_name', 'updated_by__username',
     ).order_by('-created_at', '-pk')
     rows = []
     for doc in documents:
         row = catalog_entry(doc)
-        row.update(group_title=labels[row['group']], creator=_display_name(doc.created_by),
+        row.update(group_title=labels[row['group']], show_in_documents=doc.show_in_documents,
+                   creator=_display_name(doc.created_by),
                    editor=_display_name(doc.updated_by))
         rows.append(row)
     return rows

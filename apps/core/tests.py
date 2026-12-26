@@ -209,10 +209,14 @@ class DocumentTests(TestCase):
         audit = {'created_by': user, 'updated_by': user}
         year = Year.objects.create(year=2026, **audit)
         for kind in DocumentType:
-            Document.objects.create(
+            doc = Document.objects.create(
                 year=year, document_type=kind, title=f'Файл {kind}', size=500,
                 original_name=f'{kind}.pdf', object_key=f'{kind}/2026/example.pdf', **audit,
             )
+            self.assertFalse(doc.show_in_documents)
+        for tab in ['all', 'rules', 'general']:
+            self.assertNotContains(self.client.get('/documents/', {'tab': tab}), 'class="file"')
+        Document.objects.update(show_in_documents=True)
         for tab, expected in [('all', ['regulation', 'federation']), ('rules', ['regulation']),
                               ('general', ['federation']), ('ranks', [])]:
             with self.subTest(tab=tab):

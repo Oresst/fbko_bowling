@@ -61,12 +61,12 @@ class PDFField(forms.FileField):
         return file
 
 
-def save_document(file, kind, season, audit, cleanup, *, title=None):
+def save_document(file, kind, season, audit, cleanup, *, title=None, show_in_documents=False):
     key = storage.upload_document(file, document_type=kind, year=season.year)
     cleanup.callback(storage.remove, settings.MINIO_DOCUMENT_BUCKET, key)
     return Document.objects.create(
         **audit, year=season, title=title or Path(file.name).stem, document_type=kind,
-        object_key=key, original_name=file.name, size=file.size,
+        object_key=key, original_name=file.name, size=file.size, show_in_documents=show_in_documents,
     )
 
 
@@ -163,11 +163,16 @@ class DocumentForm(forms.ModelForm):
 
     class Meta:
         model = Document
-        fields = ['title', 'document_type', 'year']
+        fields = ['title', 'document_type', 'year', 'show_in_documents']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['file'].required = not self.instance.pk
+        if not self.instance.pk:
+            self.initial['show_in_documents'] = True
+
+    def clean_show_in_documents(self):
+        return self.cleaned_data.get('document_type') != DocumentType.NEWS and self.cleaned_data['show_in_documents']
 
     def save(self, user):
         data = self.cleaned_data
@@ -179,6 +184,7 @@ class DocumentForm(forms.ModelForm):
                 else:
                     document = save_document(
                         data['file'], data['document_type'], data['year'], audit, cleanup, title=data['title'],
+                        show_in_documents=data['show_in_documents'],
                     )
             cleanup.pop_all()
         return document
@@ -189,6 +195,7 @@ class DocumentForm(forms.ModelForm):
         moved = document.year_id != self.instance.year_id or document.document_type != self.instance.document_type
         document.title = self.instance.title
         document.document_type = self.instance.document_type
+        document.show_in_documents = self.instance.show_in_documents
         document.year = self.instance.year
         if file or moved:
             old_key = document.object_key

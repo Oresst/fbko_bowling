@@ -18,7 +18,10 @@
             <a href="{{ row.url }}" target="_blank" rel="noopener">{{ row.title }} {% include 'panel/icon.html' with icon='external' %}</a>
             <small>PDF · {{ row.size|filesizeformat }}</small>
         </th>
-        <td data-label="Раздел">{{ row.group_title }}</td>
+        <td data-label="Раздел">
+            {{ row.group_title }}
+            {% if not row.show_in_documents %}<small>Скрыт в каталоге</small>{% endif %}
+        </td>
         <td data-label="Год">{{ row.year }}</td>
         <td data-label="Создатель">{{ row.creator }}</td>
         <td data-label="Редактор">{{ row.editor }}</td>

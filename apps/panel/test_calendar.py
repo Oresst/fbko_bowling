@@ -35,7 +35,7 @@ class CalendarCreateTests(TestCase):
     def test_one_day_event_on_site_and_in_panel(self):
         self.assertContains(self.client.get('/panel/calendar/'), self.url)
         page = self.client.get(self.url)
-        self.assertContains(page, 'Файл сохранится в разделе «Документы» на вкладке «Регламенты».')
+        self.assertContains(page, 'При создании турнира ФБКО регламент автоматически появится в разделе «Документы».')
         for label in TournamentType.labels + CalendarKind.labels:
             self.assertContains(page, label)
         self.assertRedirects(self.client.post(self.url, self.data), '/panel/calendar/')
@@ -109,6 +109,7 @@ class CalendarCreateTests(TestCase):
         self.assertRedirects(self.client.post(self.url, data), '/panel/calendar/')
         doc = Document.objects.get()
         self.assertEqual(doc.document_type, DocumentType.REGULATION)
+        self.assertTrue(doc.show_in_documents)
         self.assertTrue(doc.object_key.startswith('regulation/2029/'))
         self.assertContains(self.client.get(self.url), 'Кубок · 2029')
         with patch('apps.core.views.timezone.localdate', return_value=date(2029, 3, 3)):
@@ -125,6 +126,31 @@ class CalendarCreateTests(TestCase):
         self.assertEqual(client().put_object.call_count, 1)
         invalid = self.client.post(self.url, second | {'regulation_file': pdf()})
         self.assertIn('regulation_file', invalid.context['form'].errors)
+        self.assertEqual(client().put_object.call_count, 1)
+
+    @patch('apps.core.storage._client')
+    def test_only_new_fbko_event_enables_regulation_visibility(self, client):
+        national = self.data | {'kind': CalendarKind.NATIONAL, 'regulation_file': pdf()}
+        self.assertRedirects(self.client.post(self.url, national), '/panel/calendar/')
+        doc = Document.objects.get()
+        self.assertFalse(doc.show_in_documents)
+        self.assertNotContains(self.client.get('/documents/?tab=rules'), doc.url)
+        self.assertContains(self.client.get('/calendar/?period=all'), doc.url)
+
+        data = self.data | {'regulation': doc.pk}
+        self.assertRedirects(self.client.post(self.url, data), '/panel/calendar/')
+        doc.refresh_from_db()
+        self.assertTrue(doc.show_in_documents)
+        self.assertContains(self.client.get('/documents/?tab=rules'), doc.url, count=1)
+
+        doc.show_in_documents = False
+        doc.save()
+        event = Calendar.objects.get(kind=CalendarKind.FBKO)
+        edit = reverse('panel:calendar_edit', args=[event.pk])
+        self.assertRedirects(self.client.post(edit, data | {'title': 'Новое название'}), '/panel/calendar/')
+        doc.refresh_from_db()
+        self.assertFalse(doc.show_in_documents)
+        self.assertNotContains(self.client.get('/documents/'), doc.url)
         self.assertEqual(client().put_object.call_count, 1)
 
     @patch('apps.core.storage._client')

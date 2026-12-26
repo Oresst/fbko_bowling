@@ -47,6 +47,11 @@
                     <div class="panel-select">{{ form.year }}</div>
                     {{ form.year.errors }}
                 </div>
+                <div id="document-visibility">
+                    <label>{{ form.show_in_documents }} {{ form.show_in_documents.label }}</label>
+                    {{ form.show_in_documents.errors }}
+                    <p class="hint">Если снять галочку, файл останется доступен по прямой ссылке, в новостях и календаре.</p>
+                </div>
             </section>
             <section class="editor-card">
                 <h2>Файл PDF {% if not item %}<i>*</i>{% endif %}</h2>

@@ -37,6 +37,8 @@ class DocumentCreateTests(TestCase):
         latest = Year.objects.create(year=2032, **self.audit)
         page = self.client.get(self.url)
         self.assertContains(page, f'<option value="{latest.pk}" selected>2032</option>', html=True)
+        self.assertContains(page, 'Показывать в разделе «Документы»')
+        self.assertIn('checked', str(page.context['form']['show_in_documents']))
         Year.objects.all().delete()
         page = self.client.get(self.url)
         self.assertContains(page, reverse('panel:year_create'))
@@ -49,10 +51,13 @@ class DocumentCreateTests(TestCase):
                           (DocumentType.NEWS, None)]:
             with self.subTest(kind=kind):
                 title = f'Документ {kind}'
-                response = self.client.post(self.url, self.data | {'file': pdf(), 'document_type': kind, 'title': title})
+                response = self.client.post(self.url, self.data | {
+                    'file': pdf(), 'document_type': kind, 'title': title, 'show_in_documents': 'on',
+                })
                 self.assertRedirects(response, self.index)
                 doc = Document.objects.get(document_type=kind)
                 self.assertEqual(doc.title, title)
+                self.assertEqual(doc.show_in_documents, bool(tab))
                 self.assertEqual(doc.year, self.year)
                 self.assertEqual(doc.created_by, self.user)
                 self.assertEqual(doc.updated_by, self.user)
@@ -72,6 +77,24 @@ class DocumentCreateTests(TestCase):
         self.assertEqual(client().put_object.call_count, 3)
         rows = self.client.get('/panel/years/').context['rows']
         self.assertEqual([row['documents'] for row in rows], [0, 3])
+
+    @patch('apps.core.storage._client')
+    def test_toggle_catalog_visibility_without_replacing_pdf(self, client):
+        self.assertRedirects(self.client.post(self.url, self.data | {'file': pdf()}), self.index)
+        doc = Document.objects.get()
+        edit = reverse('panel:document_edit', args=[doc.pk])
+        client.reset_mock()
+        for visible in [False, True, False]:
+            with self.subTest(visible=visible):
+                data = self.data | ({'show_in_documents': 'on'} if visible else {})
+                self.assertRedirects(self.client.post(edit, data), self.index)
+                doc.refresh_from_db()
+                self.assertEqual(doc.show_in_documents, visible)
+                self.assertEqual(self.client.get(edit).context['form']['show_in_documents'].value(), visible)
+                self.assertContains(self.client.get(self.index), doc.url)
+                for url in ['/documents/', '/documents/?tab=general']:
+                    self.assertContains(self.client.get(url), doc.url, count=int(visible))
+        client.assert_not_called()
 
     @patch('apps.core.storage._client')
     def test_invalid_input_never_reaches_storage(self, client):
