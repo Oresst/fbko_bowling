@@ -2,6 +2,10 @@
     width: min(100%, 400px);
 }
 
+.month-nav {
+    display: none;
+}
+
 .schedule {
     --national: #ff9068;
     --all-russian: #73baff;
@@ -256,6 +260,68 @@
 
     .month-panel h2 {
         font-size: 25px;
+    }
+
+    .month-nav {
+        position: relative;
+        top: 10px;
+        z-index: 1;
+        height: 0;
+        margin-inline: 10px;
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .month-nav button {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: var(--button-radius);
+        background: #ffffff12;
+        color: var(--paper);
+    }
+
+    .month-nav button:disabled {
+        opacity: .34;
+        cursor: default;
+    }
+
+    .month-nav button:enabled:is(:active, :focus-visible) {
+        background: var(--accent);
+        color: var(--navy);
+    }
+
+    .month-nav [role="status"] {
+        position: absolute;
+        clip-path: inset(50%);
+    }
+
+    .month-nav:not([hidden]) ~ .schedule-month {
+        display: none;
+        margin-top: 0;
+    }
+
+    .month-nav:not([hidden]) ~ .schedule-month.is-active {
+        display: block;
+    }
+
+    .month-nav:not([hidden]) ~ .schedule-month .month-panel {
+        touch-action: pan-y pinch-zoom;
+        user-select: none;
+    }
+
+    .month-nav:not([hidden]) ~ .schedule-month h2 {
+        min-height: 40px;
+        margin-inline: 40px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-size: clamp(17px, 5.6vw, 25px);
+    }
+
+    .month-nav:not([hidden]) ~ .schedule-month h2 span {
+        font-size: .9em;
     }
 
     .schedule .result-count {

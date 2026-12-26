@@ -25,6 +25,17 @@
         <span class="result-count">Сегодня, {{ today|date:"j E Y" }}</span>
     </div>
 
+    {% if months|length > 1 %}
+        <div class="month-nav" hidden>
+            <button type="button" aria-label="Предыдущий месяц">
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+            </button>
+            <span role="status"></span>
+            <button type="button" aria-label="Следующий месяц">
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+        </div>
+    {% endif %}
     {% for month in months %}
         <section class="schedule-month" aria-labelledby="month-{{ month.date|date:'Y-m' }}">
             <div class="month-panel">
@@ -96,4 +107,8 @@
         </div>
     {% endfor %}
 </section>
+{% endblock %}
+
+{% block scripts %}
+    {% if months|length > 1 %}{% script 'js/calendar.js' %}{% endif %}
 {% endblock %}

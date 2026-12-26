@@ -435,6 +435,18 @@ class CalendarTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'Турниров пока нет')
         self.assertNotContains(response, 'name="year"')
+        self.assertNotContains(response, 'class="month-nav"')
+
+    def test_month_navigation_only_for_multiple_months(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'class="month-nav" hidden', count=1)
+        self.assertContains(response, static('js/calendar.js'), count=1)
+        self.assertContains(response, 'class="schedule-month"', count=3)
+        Calendar.objects.filter(starts_on__month__in=[2, 3]).delete()
+        response = self.client.get(self.url)
+        self.assertContains(response, 'class="schedule-month"', count=1)
+        self.assertNotContains(response, 'class="month-nav"')
+        self.assertNotContains(response, static('js/calendar.js'))
 
     def test_months_and_marked_days(self):
         response = self.client.get(self.url)

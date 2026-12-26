@@ -1,5 +1,5 @@
 #!/bin/sh
-# Выполняется на сервере из уже обновлённой рабочей копии.
+# Сборка на сервере из origin/main. Режим remote запускается с Mac.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -30,6 +30,35 @@ finish_release() {
 Код завершения — $status"
     fi
     exit "$status"
+}
+
+update_code() {
+    branch=$(git branch --show-current)
+    if [ "$branch" != main ]; then
+        echo "Для релиза на сервере нужна ветка main." >&2
+        exit 1
+    fi
+    changes=$(git status --porcelain)
+    if [ -n "$changes" ]; then
+        echo "На сервере есть незакоммиченные изменения. Обновление отменено." >&2
+        printf '%s\n' "$changes" >&2
+        exit 1
+    fi
+
+    before=$(git rev-parse HEAD)
+    GIT_TERMINAL_PROMPT=0 git pull --ff-only origin main
+    current=$(git rev-parse HEAD)
+    fetched=$(git rev-parse FETCH_HEAD)
+    if [ "$current" != "$fetched" ]; then
+        echo "Серверная ветка main опережает origin/main. Сборка отменена." >&2
+        exit 1
+    fi
+
+    # При обновлении самого скрипта продолжаем с новой версией под той же блокировкой.
+    if ! git diff --quiet "$before" "$current" -- deploy/release.sh; then
+        export FBKO_UPDATED_PID=$$
+        exec ./deploy/release.sh deploy
+    fi
 }
 
 cleanup_images() {
@@ -79,7 +108,9 @@ case "$action" in
     *) usage ;;
 esac
 
-exec 8>/var/lock/fbko-release.lock
+if [ "${FBKO_UPDATED_PID:-}" != "$$" ]; then
+    exec 8>/var/lock/fbko-release.lock
+fi
 flock -n 8 || { echo "Уже выполняется релиз или очистка ФБКО." >&2; exit 1; }
 if [ "$action" = cleanup ]; then
     cleanup_images "${2-}"
@@ -88,13 +119,16 @@ fi
 
 release=$(date -u +%Y%m%d%H%M%S)
 export FBKO_RELEASE="$release"
-stage="Проверка конфигурации"
 if [ "$action" = deploy ]; then
+    stage="Обновление кода из Git"
     trap 'finish_release "$?"' 0
     trap 'exit 129' HUP
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    commit=$(git log -1 --format='%h %B' 2>/dev/null || echo 'Коммит недоступен')
+    if [ "${FBKO_UPDATED_PID:-}" != "$$" ]; then
+        update_code
+    fi
+    commit=$(git log -1 --format='%h %B')
     printf 'Последний коммит Git\n%s\n' "$commit"
     notify "🚀 ФБКО · Старт релиза $release
 🌐 https://fb40.ru
@@ -102,6 +136,7 @@ if [ "$action" = deploy ]; then
 📝 Последний коммит Git
 $commit"
 fi
+stage="Проверка конфигурации"
 echo "Сборка релиза $release"
 deploy/compose config --quiet
 deploy/compose exec -T proxy nginx -t
