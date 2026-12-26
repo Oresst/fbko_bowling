@@ -99,7 +99,7 @@ def _calendar_months(events, year, reverse):
         month = start.replace(day=1)
         while month <= end:
             panel = by_month.setdefault(month, {'date': month, 'events': [], 'days': defaultdict(list)})
-            panel['events'].append((event, max(start, month)))
+            panel['events'].append(event)
             last = month.replace(day=monthrange(month.year, month.month)[1])
             for day in range(max(start, month).day, min(end, last).day + 1):
                 panel['days'][day].append(event)
@@ -112,6 +112,7 @@ def _calendar_months(events, year, reverse):
         markers = {}
         for day, entries in panel['days'].items():
             markers[day] = {
+                'events': entries,
                 'kinds': list(dict.fromkeys(event.kind for event in entries)),
                 'overlap': len(entries) > 1,
                 'titles': ' · '.join(f'{event.get_kind_display() or "Без типа"} — {event.title}' for event in entries),
@@ -145,9 +146,15 @@ def calendar(request):
     if period != 'upcoming':
         filters['period'] = period
 
+    kind = request.GET.get('kind')
+    if kind in CalendarKind.values:
+        filters['kind'] = kind
+        events = events.filter(kind=kind)
+
     return render(request, 'core/calendar.html', {
         'months': _calendar_months(events, int(year) if year else None, period == 'past'),
         'years': years,
+        'kinds': CalendarKind.choices,
         'periods': periods,
         'period': period,
         'filters': filters,

@@ -1,15 +1,75 @@
 (() => {
     const schedule = document.querySelector('.schedule');
+    const mobile = window.matchMedia('(max-width: 800px)');
+    let activeDay;
+
+    function hideEvents() {
+        if (!activeDay) return;
+        activeDay.nextElementSibling.hidden = true;
+        activeDay = null;
+    }
+
+    function showEvents(day) {
+        if (day === activeDay || !day.getClientRects().length) return;
+        hideEvents();
+        activeDay = day;
+        const tooltip = day.nextElementSibling;
+        const cell = day.parentElement.getBoundingClientRect();
+        tooltip.hidden = false;
+        const above = cell.top - 12;
+        const below = window.innerHeight - cell.bottom - 12;
+        const height = tooltip.scrollHeight + 2;
+        const onTop = mobile.matches
+            ? below < height && above > below
+            : above >= height || above > below;
+        tooltip.style.maxHeight = `${onTop ? above : below}px`;
+        tooltip.style.bottom = onTop ? '100%' : 'auto';
+        tooltip.style.top = onTop ? 'auto' : '100%';
+        const width = tooltip.offsetWidth;
+        const centered = cell.left + (cell.width - width) / 2;
+        const left = Math.max(12, Math.min(centered, document.documentElement.clientWidth - width - 12));
+        tooltip.style.left = `${left - cell.left}px`;
+    }
+
+    for (const day of schedule.querySelectorAll('.schedule-day')) {
+        const cell = day.parentElement;
+        cell.removeAttribute('title');
+        cell.addEventListener('pointerenter', event => {
+            if (event.pointerType === 'mouse') showEvents(day);
+        });
+        cell.addEventListener('pointerleave', event => {
+            if (event.pointerType === 'mouse' && day === activeDay) hideEvents();
+        });
+        day.addEventListener('focus', () => {
+            if (day.matches(':focus-visible')) showEvents(day);
+        });
+        day.addEventListener('blur', () => {
+            if (day === activeDay) hideEvents();
+        });
+        day.addEventListener('click', event => {
+            if (day === activeDay && event.pointerType !== 'mouse') hideEvents();
+            else showEvents(day);
+        });
+    }
+    document.addEventListener('pointerdown', event => {
+        if (activeDay && !activeDay.parentElement.contains(event.target)) hideEvents();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') hideEvents();
+    });
+    window.addEventListener('resize', hideEvents);
+
     const nav = schedule.querySelector('.month-nav');
+    if (!nav) return;
     const months = [...schedule.querySelectorAll('.schedule-month')];
     const [previous, next] = nav.querySelectorAll('button');
     const status = nav.querySelector('[role="status"]');
-    const mobile = window.matchMedia('(max-width: 800px)');
     const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
     let index = Math.max(0, months.findIndex(month => month.querySelector('[aria-current="date"]')));
 
     function show(target) {
         if (!months[target]) return;
+        hideEvents();
         const direction = target - index;
         months[index].classList.remove('is-active');
         index = target;
@@ -39,7 +99,8 @@
 
     let start;
     schedule.addEventListener('pointerdown', event => {
-        if (!mobile.matches || !event.isPrimary || !event.target.closest('.month-panel')) return;
+        if (!mobile.matches || !event.isPrimary || !event.target.closest('.month-panel') ||
+            event.target.closest('.day-tooltip')) return;
         start = event;
         event.target.setPointerCapture(event.pointerId);
     });

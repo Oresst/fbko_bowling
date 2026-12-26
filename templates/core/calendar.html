@@ -25,6 +25,17 @@
         <span class="result-count">Сегодня, {{ today|date:"j E Y" }}</span>
     </div>
 
+    {% if has_events %}
+        <nav class="kind-filter" aria-label="Тип турнира">
+            <a href="{{ request.path }}{% querystring filters kind=None %}"{% if not filters.kind %} aria-current="page"{% endif %}>Все типы</a>
+            {% for key, label in kinds %}
+                <a href="{{ request.path }}{% querystring filters kind=key %}" data-kind="{{ key }}"{% if filters.kind == key %} aria-current="page"{% endif %}>
+                    {% if key == 'fbko' %}ФБКО{% else %}{{ label }}{% endif %}
+                </a>
+            {% endfor %}
+        </nav>
+    {% endif %}
+
     {% if months|length > 1 %}
         <div class="month-nav" hidden>
             <button type="button" aria-label="Предыдущий месяц">
@@ -48,14 +59,23 @@
                         {% for week in month.weeks %}
                             <tr>
                                 {% for day, marker in week %}
-                                    <td{% if day == today.day and month.date.month == today.month and month.date.year == today.year %} aria-current="date"{% endif %}{% if marker %} title="{{ marker.titles }}" aria-label="{{ day }} {{ month.date|date:'E Y' }}. {{ marker.titles }}"{% endif %}>
+                                    <td{% if day == today.day and month.date.month == today.month and month.date.year == today.year %} aria-current="date"{% endif %}{% if marker %} title="{{ marker.titles }}"{% endif %}>
                                         {% if marker %}
-                                            <span class="schedule-day{% if marker.overlap %} overlap{% endif %}">
+                                            <button type="button" class="schedule-day{% if marker.overlap %} overlap{% endif %}"
+                                                    aria-describedby="events-{{ month.date|date:'Y-m' }}-{{ day }}">
                                                 <span class="day-colors" data-count="{{ marker.kinds|length }}" aria-hidden="true">
                                                     {% for kind in marker.kinds %}<span data-kind="{{ kind }}"></span>{% endfor %}
                                                 </span>
                                                 <time datetime="{{ month.date|date:'Y-m' }}-{{ day|stringformat:'02d' }}" aria-label="Турниры {{ day }} {{ month.date|date:'E Y' }}">{{ day }}</time>
-                                            </span>
+                                            </button>
+                                            <div class="day-tooltip" id="events-{{ month.date|date:'Y-m' }}-{{ day }}" role="tooltip" hidden>
+                                                <strong>{{ day }} {{ month.date|date:"E Y" }}</strong>
+                                                <ul>
+                                                    {% for event in marker.events %}
+                                                        <li data-kind="{{ event.kind }}">{{ event.title }}</li>
+                                                    {% endfor %}
+                                                </ul>
+                                            </div>
                                         {% elif day %}
                                             {{ day }}
                                         {% endif %}
@@ -67,22 +87,27 @@
                 </table>
             </div>
             <ul class="schedule-events">
-                {% for event, first_day in month.events %}
-                    <li>
-                        <time datetime="{{ first_day|date:'Y-m-d' }}">
-                            <strong>{{ first_day|date:"d" }}</strong>
-                            <span class="weekday-long">{{ first_day|date:"l" }}</span>
-                            <span class="weekday-short">{{ first_day|date:"D" }}</span>
-                        </time>
+                {% for event in month.events %}
+                    <li{% if event.starts_on != event.ends_on %} class="multi-day"{% endif %}>
+                        {% if event.starts_on == event.ends_on %}
+                            <time class="event-date" datetime="{{ event.starts_on|date:'Y-m-d' }}">
+                                <strong>{{ event.starts_on|date:"d" }}</strong>
+                                <span class="weekday-long">{{ event.starts_on|date:"l" }}</span>
+                                <span class="weekday-short">{{ event.starts_on|date:"D" }}</span>
+                            </time>
+                        {% else %}
+                            <div class="event-range" title="{{ event.starts_on|date:'d.m.Y' }} – {{ event.ends_on|date:'d.m.Y' }}">
+                                <time datetime="{{ event.starts_on|date:'Y-m-d' }}">{{ event.starts_on|date:"j E" }}{% if event.starts_on.year != event.ends_on.year %} <span>{{ event.starts_on.year }}</span>{% endif %}</time>
+                                <span class="range-dash">—</span>
+                                <time datetime="{{ event.ends_on|date:'Y-m-d' }}">{{ event.ends_on|date:"j E" }}{% if event.starts_on.year != event.ends_on.year %} <span>{{ event.ends_on.year }}</span>{% endif %}</time>
+                            </div>
+                        {% endif %}
                         <div class="tournament">
                             <span class="label" data-kind="{{ event.kind }}">
                                 {% if event.starts_on < month.date %}Продолжение · {% endif %}
                                 {% if event.starts_on == today %}Сегодня · {% elif event.starts_on < today and event.ends_on >= today %}Идёт сейчас · {% endif %}{{ event.get_kind_display }}{% if event.kind and event.format_label %} · {% endif %}{{ event.format_label }}
                             </span>
                             <h3>{{ event.title }}</h3>
-                            {% if event.starts_on != event.ends_on %}
-                                <span class="event-range">{{ event.starts_on|date:"d.m.Y" }} – {{ event.ends_on|date:"d.m.Y" }}</span>
-                            {% endif %}
                         </div>
                         <div class="venue">
                             {{ event.venue }}
@@ -99,6 +124,9 @@
                 {% if not has_events %}
                     <h2>Турниров пока нет</h2>
                     <p>Здесь появятся даты и места проведения соревнований.</p>
+                {% elif filters.kind %}
+                    <h2>За выбранный период нет турниров этого типа</h2>
+                    <a class="arrow" href="{{ request.path }}{% querystring filters kind=None %}">Показать все типы</a>
                 {% else %}
                     <h2>Нет турниров за выбранный период</h2>
                     <a class="arrow" href="{% url 'core:calendar' %}?period=all">Все турниры за все годы</a>
@@ -110,5 +138,5 @@
 {% endblock %}
 
 {% block scripts %}
-    {% if months|length > 1 %}{% script 'js/calendar.js' %}{% endif %}
+    {% if months %}{% script 'js/calendar.js' %}{% endif %}
 {% endblock %}

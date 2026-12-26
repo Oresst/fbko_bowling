@@ -436,6 +436,7 @@ class CalendarTests(TestCase):
         self.assertContains(response, 'Турниров пока нет')
         self.assertNotContains(response, 'name="year"')
         self.assertNotContains(response, 'class="month-nav"')
+        self.assertNotContains(response, static('js/calendar.js'))
 
     def test_month_navigation_only_for_multiple_months(self):
         response = self.client.get(self.url)
@@ -446,7 +447,9 @@ class CalendarTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'class="schedule-month"', count=1)
         self.assertNotContains(response, 'class="month-nav"')
-        self.assertNotContains(response, static('js/calendar.js'))
+        self.assertContains(response, static('js/calendar.js'), count=1)
+        self.assertContains(response, 'aria-describedby="events-2027-01-17"')
+        self.assertNotContains(response, 'aria-describedby="events-2027-01-18"')
 
     def test_months_and_marked_days(self):
         response = self.client.get(self.url)
@@ -481,12 +484,34 @@ class CalendarTests(TestCase):
             self.assertIn(event.title, marks[7 if event != self.events[3] else 8]['titles'])
         self.assertContains(response, 'class="schedule-day overlap"', count=4)
         self.assertContains(response, 'class="day-colors" data-count="3"', count=2)
+        html = response.content.decode()
+        for day, indexes in [(4, [0]), (7, [0, 1, 2]), (8, [2, 3])]:
+            with self.subTest(day=day):
+                tooltip = html.split(f'id="events-2027-03-{day}"', 1)[1].split('</div>', 1)[0]
+                self.assertIn('role="tooltip"', tooltip)
+                self.assertEqual(tooltip.count('<li '), len(indexes))
+                for index in indexes:
+                    self.assertIn(self.events[index].title, tooltip)
         for kind in CalendarKind.values:
             self.assertContains(response, f'<span class="label" data-kind="{kind}">')
             self.assertContains(response, f'<span data-kind="{kind}"></span>')
         self.assertNotContains(response, 'schedule-legend')
         self.assertNotContains(response, 'Тип не указан')
         self.assertNotContains(response, 'Несколько турниров')
+
+    def test_calendar_shows_true_dates_in_both_months(self):
+        event = self.events[0]
+        Calendar.objects.exclude(pk=event.pk).delete()
+        Calendar.objects.update(starts_on=date(2027, 4, 29), ends_on=date(2027, 5, 8))
+        self.today.return_value = date(2027, 5, 3)
+        response = self.client.get(self.url)
+        april, may = response.context['months']
+        self.assertEqual(sorted(april['days']), [29, 30])
+        self.assertEqual(sorted(may['days']), list(range(1, 9)))
+        self.assertContains(response, '<time datetime="2027-04-29">29 апреля</time>', count=2)
+        self.assertContains(response, '<time datetime="2027-05-08">8 мая</time>', count=2)
+        self.assertNotContains(response, '<time datetime="2027-05-01">')
+        self.assertContains(response, 'Продолжение ·', count=1)
 
     def test_continuation_across_year_and_filter(self):
         event = self.events[5]
@@ -499,7 +524,8 @@ class CalendarTests(TestCase):
         self.assertEqual([m['date'].month for m in response.context['months']], [1, 2])
         self.assertNotContains(response, 'month-2026-12')
         self.assertContains(response, 'Продолжение', count=2)
-        self.assertContains(response, '31.12.2026 – 01.02.2027', count=2)
+        self.assertContains(response, '<time datetime="2026-12-31">31 декабря <span>2026</span></time>', count=2)
+        self.assertContains(response, '<time datetime="2027-02-01">1 февраля <span>2027</span></time>', count=2)
         self.assertNotContains(response, 'Тип не указан')
         self.today.return_value = date(2027, 2, 2)
         past = self.client.get(self.url, {'period': 'past'})
@@ -527,12 +553,45 @@ class CalendarTests(TestCase):
         self.assertContains(response, self.events[5].regulation.url)
         self.assertNotContains(response, self.events[4].title)
 
+    def test_calendar_kind_filters_dates_tooltips_and_list(self):
+        first, second, third = self.events[:3]
+        for event, kind in zip((first, second, third), CalendarKind.values):
+            Calendar.objects.filter(pk=event.pk).update(
+                kind=kind, starts_on=date(2027, 3, 7), ends_on=date(2027, 3, 7),
+            )
+        for event, kind in zip((first, second, third), CalendarKind.values):
+            with self.subTest(kind=kind):
+                response = self.client.get(self.url, {'kind': kind})
+                march = response.context['months'][-1]
+                self.assertEqual(march['events'], [event])
+                self.assertEqual(march['days'][7], [event])
+                self.assertContains(response, f'data-kind="{kind}" aria-current="page"')
+                self.assertContains(response, event.title)
+                self.assertNotContains(response, 'class="schedule-day overlap"')
+                for other in (first, second, third):
+                    if other != event:
+                        self.assertNotContains(response, other.title)
+
+    def test_calendar_kind_with_period_and_year(self):
+        Calendar.objects.filter(pk=self.events[5].pk).update(kind=CalendarKind.NATIONAL)
+        query = {'year': 2026, 'period': 'past', 'kind': 'national'}
+        response = self.client.get(self.url, query)
+        self.assertEqual([m['date'].month for m in response.context['months']], [12])
+        self.assertContains(response, 'name="kind" value="national"')
+        self.assertContains(response, 'href="/calendar/?year=2026&amp;period=all&amp;kind=national"')
+        self.assertContains(response, 'href="/calendar/?year=2026&amp;period=past">Все типы')
+        empty = self.client.get(self.url, query | {'kind': 'all_russian'})
+        self.assertContains(empty, 'За выбранный период нет турниров этого типа')
+        self.assertContains(empty, 'href="/calendar/?year=2026&amp;period=past">Показать все типы')
+        self.assertNotContains(empty, 'class="schedule-month"')
+
     def test_empty_period_and_invalid_filters(self):
         response = self.client.get(self.url, {'year': 2026})
         self.assertContains(response, 'Нет турниров за выбранный период')
         self.assertContains(response, 'href="/calendar/?period=all"')
-        response = self.client.get(self.url, {'year': 'bad', 'period': 'bad'})
+        response = self.client.get(self.url, {'year': 'bad', 'period': 'bad', 'kind': 'bad'})
         self.assertEqual(response.context['period'], 'upcoming')
+        self.assertNotIn('kind', response.context['filters'])
         self.assertContains(response, self.events[2].title)
 
 
