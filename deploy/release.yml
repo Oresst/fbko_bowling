@@ -1,0 +1,8 @@
+# Сборка и тесты не меняют latest до прохождения проверок.
+services:
+  web:
+    image: fbko-web:${FBKO_RELEASE:?}
+    pull_policy: never
+  monitor:
+    image: fbko-monitor:${FBKO_RELEASE:?}
+    pull_policy: never

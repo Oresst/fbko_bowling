@@ -21,6 +21,10 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# Только за прокси, который сам устанавливает X-Forwarded-Proto.
+if os.getenv('DJANGO_TRUST_PROXY_PROTO') == '1':
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',

@@ -97,6 +97,7 @@ services:
     environment:
       <<: [*django, *minio-app]
       DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:?Set DJANGO_ALLOWED_HOSTS},127.0.0.1"
+      DJANGO_TRUST_PROXY_PROTO: "1"
       MINIO_ENDPOINT: minio:9000
       MINIO_PUBLIC_URL: /media
     depends_on:

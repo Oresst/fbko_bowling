@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+
+# На fb40.ru дополнительные настройки домена хранятся вне Git.
+if [ -n "${FBKO_RELEASE:-}" ]; then
+    set -- -f deploy/release.yml "$@"
+fi
+if [ -f /etc/fbko/compose-domain.yml ]; then
+    set -- -f /etc/fbko/compose-domain.yml "$@"
+fi
+exec docker compose --project-name fbko --env-file .env.prod -f docker-compose.prod.yml "$@"
